@@ -28,6 +28,7 @@ Fig. 7.2 and on the exact discrete sum (Eq. 7.17) that the curve approximates. O
 Physics expected (D1, D4): every ball run satisfies Eq. 7.17 exactly; `J_r` depends on `eps` only (every `F_r` on
 one curve); the points leave the continuous curve Eq. 7.20 only through the finite `Z` (A1), and at small `eps`
 the discrete value tends to `1/Z` (one element loaded).
+Rollers: `Z Q_max / F_r` and `J_r` depend on the load: the ISO reference profile (crowning) shortens the contact at light load, so the roller behaves close to point contact (`n = 1.5`) at 2 kN and moves toward line contact (`n = 1.1`) as the load rises (F3: the points lie between the two curves). The difference to Stribeck 4.08 is the profile and the finite `Z`, not `Z` alone.
 
 ## 4. Files and public API
 - `inputs.py`: `deep_groove(s_mm, ...)`, `cylindrical_roller(s_mm, ...)` (unsolved), `S_UM`, `SWEEPS`
@@ -58,13 +59,18 @@ the discrete value tends to `1/Z` (one element loaded).
 | C5 | ring axially centred (balls) | `delta_a = -A sin(alpha_0)` under `F_a = 0` (D1 step 1: ISO (12) -> Harris 7.10) | `1e-6` mm |
 | R1 | distance to the continuous curve Eq. 7.20 | `J_r / J_r,cont - 1` | reported (finite `Z`; rollers also the profile) |
 
+R1, balls: near `eps = 0.5` the points are within 0.5 % of Eq. 7.20. The difference changes sign with `eps` (the finite-`Z` effect A1 of derivation D1, `Z = 9`) and grows at small `eps`, where only one or two balls are loaded and `J_r` tends to `1/Z = 0.111` (-11 % at `eps = 0.12`). C3 (exact discrete sum) is at 3e-8: not an AxisForge error.
+
+C4 and R1, rollers: `Z Q_max / F_r` and `J_r` depend on the load: the ISO reference profile (crowning) shortens the contact at light load, so the roller behaves close to point contact (`n = 1.5`) at 2 kN and moves toward line contact (`n = 1.1`) as the load rises (F3: the points lie between the two curves). The difference to Stribeck 4.08 is the profile and the finite `Z`, not `Z` alone.
+
 ## 7. Figures (drawn by `studies/outputs/l000_axisforge/plots/bearing_loads.py`)
 - F0 `ring_displacement`: before / after `delta_r` (Harris Fig. 7.1 type), overlap = ball compression (Eq. 7.10).
 - F1 `load_field`: zero clearance and clearance, same force scale (Harris Fig. 7.3 type); balls AxisForge, field
   Eq. 7.15.
-- F2 `element_loads(polar=True)`: `Q_j(phi_j)` for three clearances (Romax GRC GB3 type).
-- F3 `load_zone_sweep(x="epsilon")`, one per family: AxisForge points by `F_r` on Eq. 7.20 (rollers: `n` = 10/9
-  and 1.1).
+- F2 `element_loads(polar=True)`: `Q_j(phi_j)` for three clearances, markers joined by thin lines, `F_r`
+  dash-dotted (Romax GRC GB3 type).
+- F3 `load_zone_sweep(x="epsilon")`, one per family: AxisForge points by `F_r` on Eq. 7.20 (rollers: `n` = 1.5,
+  10/9 and 1.1).
 Style of F0, F1: the grey style of the 2026-11-25 drafts (`thesis_gray.mplstyle`), indicative.
 
 ## 8. Depends on

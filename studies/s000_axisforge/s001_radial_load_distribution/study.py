@@ -159,7 +159,8 @@ def criteria(cases: list[dict], judged: list[dict]) -> list[dict]:
             st = sorted({round(c["stribeck"], 4) for c in zero})
             add("C4", "s = 0: eps = 0.5; Z Q_max / F_r vs Stribeck (Harris Eq. 7.23 / 7.25)", e <= 1e-9,
                 f"max |eps - 0.5| = {e:.1e}; Z Q_max/F_r = {st} vs {stribeck_constant(n=spec['n']):.4f} "
-                f"(continuous; the difference is the finite-Z effect A1, derivation D1)")
+                "(continuous; the difference is " + ("the finite-Z effect A1, derivation D1)" if ball else
+                                                     "the ISO profile and the finite Z, README sec. 6)"))
         if ball:
             c5 = max(c["C5_delta_a_err_mm"] for c in solved)
             add("C5", "ring axially centred under F_a = 0: delta_a = -A sin(alpha_0) (Eq. (12) -> Harris 7.10)",
@@ -207,11 +208,11 @@ def figures(out: dict, results=RESULTS) -> list[Path]:
         recs = [{"epsilon": k["epsilon"], "quantity": "J_r", "y": k["J_r_AF"],
                  "series": f"F_r = {k['Fr_N'] / 1e3:g} kN", "source": "AxisForge"}
                 for k in judged if k["family"] == family and k["judged"]]
-        ns = (spec["n"],) if spec["kind"] == "ball" else (spec["n"], 1.1)
+        ns = (spec["n"],) if spec["kind"] == "ball" else (1.5, spec["n"], 1.1)   # rollers: point, Eq. 7.9, Table 7.1
         for n in ns:
             for e in np.linspace(0.01, 0.5, 100):
                 recs.append({"epsilon": float(e), "quantity": "J_r", "y": sjovall_integrals(float(e), n=n)["J_r"],
-                             "series": f"Eq. 7.20, n = {n:.3g}", "source": "r03"})
+                             "series": f"Eq. 7.20, n = {'10/9' if n == 10 / 9 else f'{n:g}'}", "source": "r03"})
         figs.append(plots.load_zone_sweep(recs, results, "s001", x="epsilon", x_label=r"$\varepsilon$",
                                           panels={"J_r": r"$J_r = F_r / (Z\,Q_{max})$"},
                                           limits={"J_r": sjovall_integrals(0.5, n=spec["n"])["J_r"]},
@@ -244,8 +245,9 @@ def figures(out: dict, results=RESULTS) -> list[Path]:
     recs = [{"series": f"s = {e['s_um']:.0f} um", "source": "AxisForge", "phi_deg": e["phi_deg"], "Q_N": e["Q_N"]}
             for e in elements if e["family"] == "deep_groove" and e["Fr_N"] == 5_000.0 and e["s_um"] in pick]
     if recs:
-        figs.append(plots.element_loads(recs, results, "s001", polar=True, variant="clearance",
-                                        caption="6210-like, Z = 9, F_r = 5 kN; phi local, 0 on the load line (R-003)"))
+        figs.append(plots.element_loads(recs, results, "s001", polar=True, marks_deg=(0.0,), variant="clearance",
+                                        caption="6210-like, Z = 9, F_r = 5 kN; phi local, 0 on the load line (R-003)"
+                                                "; dash-dot: F_r"))
     return figs
 
 

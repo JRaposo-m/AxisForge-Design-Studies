@@ -38,7 +38,7 @@ def _style(source: str, k: int, refs: int, colour, open_sources=(), filled_sourc
 
 
 def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = False, marks_deg=(),
-                  variant: str = "", caption: str = "") -> Path:
+                  connect: bool | None = None, variant: str = "", caption: str = "") -> Path:
     """Rolling-element loads around the bearing: computed elements on the judge's continuous load zone.
 
     Shows: the normal load ``Q`` [N] of each element against its azimuth ``phi`` [deg]; per ``series`` (a
@@ -48,7 +48,8 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
     the same series dotted. Cartesian (default): ``phi`` in [-180, 180] deg, ``Q = 0`` drawn thin, so the
     load-zone edge ``psi_l`` shows where the line meets 0. Polar: ``Q`` as the radius at the angle ``phi``
     (0 at the top, counter-clockwise: the frame named in ``caption``); ``marks_deg`` (a load direction) are
-    drawn as dash-dotted radial lines.
+    drawn as dash-dotted radial lines. With ``connect`` (default in polar) the markers of each series are joined
+    by a thin line of their colour, closed around the ring in polar.
 
     Parameters
     ----------
@@ -64,6 +65,9 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
         Polar axes instead of Cartesian.
     marks_deg : sequence of float, optional
         Azimuths [deg] to mark (applied load direction, expected Q_max).
+    connect : bool or None, optional
+        Join the computed (and published) markers of each series with a thin line of the same colour, closed
+        around the ring in polar axes (as the Romax GRC GB3 figures). None: True in polar, False in Cartesian.
     variant, caption : str, optional
         Last part of the file name; caption line under the axes.
 
@@ -73,6 +77,7 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
         ``<case>_bearing_loads_element_loads[_<variant>].png``. Called by v003, s001, s002, s102, s003.
     """
     series = list(dict.fromkeys(r["series"] for r in records))
+    connect = polar if connect is None else connect
     with plt.style.context(PAPER):
         if polar:
             fig, ax = plt.subplots(figsize=(4.6, 4.6), subplot_kw={"projection": "polar"})
@@ -93,6 +98,10 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
                 style = _style(source, k, refs, colour)
                 if source not in (_COMPUTED, _PUBLISHED):
                     refs += 1
+                elif connect:                                       # thin line through the elements
+                    style = dict(style, linestyle="-", linewidth=0.7)
+                    if polar and len(phi) > 1:                      # close the ring
+                        phi, Q = np.r_[phi, phi[0] + 360.0], np.r_[Q, Q[0]]
                 ax.plot(np.radians(phi) if polar else phi, Q, label=f"{s}, {source}", **style)
         for m in marks_deg:
             if polar:
@@ -105,7 +114,13 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
             ax.set_xticks(range(-180, 181, 45))
             ax.set_xlabel(r"azimuth $\varphi$ [deg]")
             ax.set_ylabel(r"element load $Q$ [N]")
-        ax.legend(fontsize=6, loc="upper right" if not polar else "lower left")
+        if polar:
+            ax.set_rlabel_position(157.5)                           # radial labels in the unloaded half
+            ax.text(np.radians(157.5), ax.get_ylim()[1] * 1.12, r"$Q$ [N]", fontsize=7, ha="center", va="center")
+            ax.legend(fontsize=6, loc="upper center", bbox_to_anchor=(0.5, -0.06), ncol=min(3, len(series)),
+                      frameon=False)
+        else:
+            ax.legend(fontsize=6, loc="upper right")
         return save(fig, figure_path(results_dir, case, "bearing_loads", "element_loads", variant), caption)
 
 

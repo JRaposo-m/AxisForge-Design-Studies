@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from studies.s000_axisforge.s001_radial_load_distribution import (SWEEPS, deep_groove, j_r_discrete, judge, records,
-                                                                  solve_bearing)
+from studies.s000_axisforge.s001_radial_load_distribution import SWEEPS, deep_groove
+from studies.s000_axisforge.s001_radial_load_distribution.study import j_r_discrete, judge, records, solve_bearing
 
 
 def _ball(s_mm, Fr):
