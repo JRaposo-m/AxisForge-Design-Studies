@@ -5,19 +5,22 @@ Every function takes records (``list[dict]``, units in the keys), draws with the
 ``<case>_bearing_loads_<function>[_<variant>].png`` (D-0036 amendment item 10); it returns that path.
 Semantics of the style sheet: a computed result (AxisForge) is a filled marker, a formula (r03) a line, a
 published value an open marker. An optional ``caption`` (inputs, convention tags such as R-003) is written
-under the axes.
+under the axes. ``load_field`` and ``ring_displacement`` (Harris Fig. 7.3 / 7.1 type drawings, s001) use the
+grey style ``common.style.THESIS`` instead.
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.patches import Arc, Circle, FancyArrowPatch
 
 from ...common.figures import MARKERS, figure_path, save
-from ...common.style import PAPER
+from ...common.style import PAPER, THESIS
 
-__all__ = ["element_loads", "load_zone_sweep", "lamina_map"]
+__all__ = ["element_loads", "load_zone_sweep", "lamina_map", "load_field", "ring_displacement"]
 
 _COMPUTED = "AxisForge"     # the source drawn as filled markers
 _PUBLISHED = "published"    # the source drawn as open markers
@@ -237,3 +240,132 @@ def lamina_map(records: list[dict], results_dir, case: str, *, panel: str, panel
         axes[0, 0].set_ylabel(r"lamina $x_k$ [mm]")
         fig.colorbar(mesh, ax=axes[0].tolist(), label=r"$q_{jk}$ [N]")
         return save(fig, figure_path(results_dir, case, "bearing_loads", "lamina_map", variant), caption)
+
+def _pt(r, psi):
+    """Point at radius ``r`` and azimuth ``psi`` [rad] from the load line (pointing down), counter-clockwise."""
+    return np.array([r * math.sin(psi), -r * math.cos(psi)])
+
+
+def _arrow(ax, a, b, lw, color="k", ms=8):
+    ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=ms, lw=lw, color=color, shrinkA=0, shrinkB=0))
+
+
+def load_field(records: list[dict], results_dir, case: str, *, variant: str = "", caption: str = "") -> Path:
+    """Load field on the inner ring, one panel per ``panel`` (Harris Fig. 7.3 type).
+
+    Shows: the inner ring, the radial load ``F_r`` on the load line, and the ball loads as arrows pointing at
+    the ring, length proportional to ``Q`` (one force scale for all panels): records with ``source``
+    "AxisForge" (or any computed source) are thick arrows at the balls; a source starting with "r03" is the
+    continuous field (thin arrows and the envelope line); a ``source`` "meta" record per panel carries
+    ``epsilon``, ``psi_l_deg``, ``Q_max_N``, ``s_um`` for the angle mark and the panel note.
+
+    Record fields: ``panel``, ``source``, ``phi_deg`` (local, 0 on the load line), ``Q_N``; meta: see above.
+    """
+    with plt.style.context(THESIS):
+        return _load_field(records, results_dir, case, variant=variant, caption=caption)
+
+
+def _load_field(records, results_dir, case, *, variant, caption):
+    panels = list(dict.fromkeys(r["panel"] for r in records))
+    qmax = max(r["Q_N"] for r in records if r["source"] != "meta")
+    R, L = 1.0, 0.95 / qmax
+    fig, axs = plt.subplots(1, len(panels), figsize=(3.7 * len(panels), 4.4), squeeze=False)
+    for k, (ax, name) in enumerate(zip(axs[0], panels)):
+        rec = [r for r in records if r["panel"] == name]
+        meta = next((r for r in rec if r["source"] == "meta"), {})
+        ax.set_aspect("equal"); ax.axis("off")
+        ax.add_patch(Circle((0, 0), R, fc="0.93", ec="k", lw=1.0))
+        ax.plot([-1.25, 1.25], [0, 0], "k-.", lw=0.5); ax.plot([0, 0], [-0.2, 1.2], "k-.", lw=0.5)
+        field = sorted((r for r in rec if str(r["source"]).startswith("r03")), key=lambda r: r["phi_deg"])
+        if field:
+            env = np.array([_pt(R + L * r["Q_N"], math.radians(r["phi_deg"])) for r in field])
+            ax.plot(env[:, 0], env[:, 1], "k-", lw=0.8)
+            for r in field[::4]:
+                if r["Q_N"] > 0.02 * qmax:
+                    p = math.radians(r["phi_deg"]); _arrow(ax, _pt(R + L * r["Q_N"], p), _pt(R, p), 0.5, "0.45", 6)
+        for r in rec:
+            if r["source"] in ("meta",) or str(r["source"]).startswith("r03"):
+                continue
+            p = math.radians(r["phi_deg"])
+            if r["Q_N"] > 0:
+                _arrow(ax, _pt(R + L * r["Q_N"], p), _pt(R, p), 1.6, "k", 10)
+            ax.plot(*_pt(R, p), "o", ms=3, color="k")
+        _arrow(ax, (0, 0.55), (0, -0.35), 1.6); ax.text(-0.28, 0.25, "$F_r$", fontsize=11)
+        if meta and meta.get("psi_l_deg", 180) < 180:
+            pl = math.radians(meta["psi_l_deg"])
+            ax.plot(*np.array([[0, 0], _pt(R, pl)]).T, "k-", lw=0.6)
+            ax.add_patch(Arc((0, 0), 0.9, 0.9, theta1=-90, theta2=-90 + meta["psi_l_deg"], lw=0.7))
+            m = _pt(0.58, pl / 2); ax.text(m[0], m[1], r"$\psi_l$", fontsize=10, ha="center", va="center")
+        ax.set_xlim(-2.2, 2.2); ax.set_ylim(-2.35, 1.35)
+        ax.set_title(f"({chr(97 + k)}) {name}", fontsize=10, loc="left")
+        if meta:
+            ax.text(0, -2.3, rf"$\varepsilon$ = {meta['epsilon']:.3f},  $\psi_l$ = {meta['psi_l_deg']:.0f}°,  "
+                    rf"$Q_{{max}}$ = {meta['Q_max_N']:.0f} N", ha="center", fontsize=8.5)
+    fig.tight_layout()
+    return save(fig, figure_path(results_dir, case, "bearing_loads", "load_field", variant), caption)
+
+
+def ring_displacement(record: dict, results_dir, case: str, *, variant: str = "", caption: str = "") -> Path:
+    """Inner ring before and after the radial displacement (Harris Fig. 7.1 type), deflections exaggerated.
+
+    Shows: (a) the fixed outer raceway and the circle "inner raceway + ball diameter" at ``P_d / 2``;
+    (b) the same after ``delta_r``: the overlap (grey) is the ball compression
+    ``delta_psi = delta_r cos(psi) - P_d / 2`` (Harris Eq. 7.10), ``delta_max`` and ``delta_psi`` marked, the
+    ends of the loaded zone ticked (``cos psi_l = P_d / (2 delta_r)``, Eq. 7.13). The drawing keeps the true
+    ratio ``delta_r / (P_d / 2)``; absolute sizes are exaggerated.
+
+    Record fields: ``s_um`` (> 0), ``delta_r_um``, ``psi_l_deg``.
+    """
+    with plt.style.context(THESIS):
+        return _ring_displacement(record, results_dir, case, variant=variant, caption=caption)
+
+
+def _ring_displacement(record, results_dir, case, *, variant, caption):
+    Ro, g = 1.0, 0.10
+    dr = g * record["delta_r_um"] / (record["s_um"] / 2.0)
+    rd = Ro - g
+    psi_l = math.acos(g / dr)
+
+    def rad_dashed(p):
+        return dr * math.cos(p) + math.sqrt(rd ** 2 - (dr * math.sin(p)) ** 2)
+
+    fig, axs = plt.subplots(1, 2, figsize=(10, 5.6))
+    for k, ax in enumerate(axs):
+        ax.set_aspect("equal"); ax.axis("off"); ax.set_xlim(-1.45, 1.75); ax.set_ylim(-1.75, 1.25)
+        ax.add_patch(Circle((0, 0), Ro, fc="none", ec="k", lw=1.2))
+        cy = 0 if k == 0 else -dr
+        ax.add_patch(Circle((0, cy), rd, fc="none", ec="0.35", lw=1.0, ls="--"))
+        ax.plot([-0.1, 0.1], [0, 0], "k-", lw=0.6); ax.plot([0, 0], [-0.1, 0.1], "k-", lw=0.6)
+        if k == 0:
+            ax.set_title("(a) before displacement", fontsize=10, loc="left")
+            ax.plot([0, 1.25], [-Ro, -Ro], "k-", lw=0.4); ax.plot([0, 1.25], [-rd, -rd], "k-", lw=0.4)
+            ax.annotate("", (1.2, -Ro), (1.2, -Ro - 0.18), arrowprops=dict(arrowstyle="->", lw=0.8))
+            ax.annotate("", (1.2, -rd), (1.2, -rd + 0.18), arrowprops=dict(arrowstyle="->", lw=0.8))
+            ax.text(1.28, -(Ro + rd) / 2, r"$\frac{1}{2}P_d$", fontsize=11, va="center")
+            ax.text(-1.4, -1.45, "solid: outer raceway (fixed)\ndashed: inner raceway + ball diameter",
+                    fontsize=8.5, va="top")
+            continue
+        ax.set_title(r"(b) after radial displacement $\delta_r$", fontsize=10, loc="left")
+        ax.plot([-0.1, 0.1], [cy, cy], "k-", lw=0.6); ax.plot([0, 0], [cy - 0.1, cy + 0.1], "k-", lw=0.6)
+        ax.annotate("", (-0.25, cy), (-0.25, 0), arrowprops=dict(arrowstyle="->", lw=0.9))
+        ax.plot([-0.32, -0.05], [0, 0], "k-", lw=0.4); ax.plot([-0.32, -0.05], [cy, cy], "k-", lw=0.4)
+        ax.text(-0.36, cy / 2, r"$\delta_r$", fontsize=11, ha="right", va="center")
+        ps = np.linspace(-psi_l, psi_l, 200)
+        outer = np.array([_pt(Ro, p) for p in ps]); inner = np.array([_pt(rad_dashed(p), p) for p in ps[::-1]])
+        ax.fill(np.r_[outer[:, 0], inner[:, 0]], np.r_[outer[:, 1], inner[:, 1]], color="0.7", lw=0)
+        for p, lab, dx in [(0.0, r"$\delta_{max}$", 0.0), (math.radians(40), r"$\delta_\psi$", 0.05)]:
+            ax.plot(*np.array([[0, 0], _pt(Ro, p)]).T, "k-", lw=0.4)
+            ax.plot(*np.array([_pt(Ro, p), _pt(rad_dashed(p), p)]).T, "k-", lw=2.4)
+            q = _pt(rad_dashed(p) + 0.12, p); ax.text(q[0] + dx, q[1], lab, fontsize=11, ha="center", va="center")
+        ax.add_patch(Arc((0, 0), 0.7, 0.7, theta1=-90, theta2=-50, lw=0.7))
+        m = _pt(0.48, math.radians(20)); ax.text(*m, r"$\psi$", fontsize=10, ha="center", va="center")
+        for sgn in (1, -1):
+            ax.plot(*np.array([_pt(Ro - 0.06, sgn * psi_l), _pt(Ro + 0.08, sgn * psi_l)]).T, "k-", lw=1)
+        e = _pt(Ro + 0.2, psi_l); ax.text(*e, r"$\psi_l$", fontsize=10, ha="center", va="center")
+        ax.text(-1.4, -1.45, r"grey: overlap = ball compression, $\delta_\psi = \delta_r\cos\psi - \frac{1}{2}P_d$"
+                "\n" r"ticks: ends of the loaded zone, $\cos\psi_l = P_d/(2\delta_r)$", fontsize=8.5, va="top")
+    note = (f"deflections exaggerated, true ratios: s = {record['s_um']:.0f} um, delta_r = {record['delta_r_um']:.1f} um, "
+            f"psi_l = {record['psi_l_deg']:.0f} deg")
+    fig.tight_layout()
+    return save(fig, figure_path(results_dir, case, "bearing_loads", "ring_displacement", variant),
+                caption + ("; " if caption else "") + note)

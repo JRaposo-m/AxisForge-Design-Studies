@@ -7,7 +7,8 @@ only when a case needs more than that.
 
 ```text
 outputs/
-  common/style/      paper.mplstyle (house paper style, ported from figures/paper-style 19cc689), PAPER
+  common/style/      paper.mplstyle (house paper style, ported from figures/paper-style 19cc689), PAPER;
+                     thesis_gray.mplstyle (grey style of s001 load_field / ring_displacement), THESIS
   common/figures.py  figure_path, save, MARKERS: file naming and saving shared by every plot module
   common/plots/      convergence.py (Newton residual history)
   l000_axisforge/    plots/shaft.py, plots/bearing_loads.py
@@ -31,6 +32,8 @@ outputs/
 | `element_loads` | `l000_axisforge/plots/bearing_loads.py` | rolling-element load Q [N] vs azimuth phi [deg] (Cartesian -180..180 or polar): computed elements (filled), published (open), judge's continuous load zone and zero-clearance cos^n shape (lines); load directions dash-dotted; frame and R-003 tag in the caption | `series`, `source`, `phi_deg`, `Q_N` | v003, s001, s002, s102, s003 |
 | `load_zone_sweep` | `l000_axisforge/plots/bearing_loads.py` | load-zone quantities (eps, Stribeck `Z Q_max / F_r`) vs a swept parameter (clearance), one panel per quantity: computed (filled) on the judge's curves (lines), limit values dotted; opt. vertical marks (validity limits), hatched spans (kept points outside a validity range), open-marker sources (another case's point) and filled-marker sources (a BEM result) | `<x>`, `quantity`, `y`, `series`, `source` | v003, s001, s002, v105, s104, s103, s102, s005 |
 | `lamina_map` | `l000_axisforge/plots/bearing_loads.py` | roller lamina loads q_jk [N] in colour, element azimuth phi [deg] by lamina x_k [mm], one panel per value of a swept key (tilt) | `<panel>`, `phi_deg`, `x_mm`, `q_N` | s002 |
+| `load_field` | `l000_axisforge/plots/bearing_loads.py` | load field on the inner ring (Harris Fig. 7.3 type), one panel per case: ball loads as thick arrows (computed), continuous field Eq. 7.15 as thin arrows and envelope (r03), F_r and psi_l marked; one force scale | `panel`, `source`, `phi_deg`, `Q_N`; meta `epsilon`, `psi_l_deg`, `Q_max_N`, `s_um` | s001 |
+| `ring_displacement` | `l000_axisforge/plots/bearing_loads.py` | ring before / after the radial displacement (Harris Fig. 7.1 type), overlap = ball compression (Eq. 7.10), zone ends (Eq. 7.13); deflections exaggerated, true ratios | `s_um`, `delta_r_um`, `psi_l_deg` | s001 |
 | `newton_history` | `common/plots/convergence.py` | scaled residual norm [-] (log) vs Newton iteration, one line per solve, stopping tolerance dashed; opt. axis labels for another iteration (s004: fixed-point max abs(delta psi) [rad] vs pass) | `label`, `k`, `residual_norm` (`NewtonResult.records()`) | s102, v005, s004, s003, s005 |
 | `relative_errors` | `l100_dry_contact/plots/contact.py` | `abs(rel_err)` [%] of BEM quantities vs a swept parameter, one panel per series, tolerances dashed, optional slope guide | `<x>`, `quantity`, `series`, `rel_err`, opt. `tol`, `verdict`; opt. caption | v101, v102, v103, v104, v003, v105, v002, v005, s101, s103, s003, s005 |
 | `pressure_cut` | `l100_dry_contact/plots/contact.py` | BEM `p/p0_H` along cuts through the centre vs the Hertz profile `sqrt(1 - xi^2)` | `axis`, `xi`, `p_over_p0_ref` | v101, v102, v103, s104 |

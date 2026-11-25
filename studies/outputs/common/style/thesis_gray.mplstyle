@@ -1,0 +1,35 @@
+## thesis_gray.mplstyle -- figure style of the s001 rework (José, 2026-11-25: "manter como me mostraste")
+## Replaces common/style/paper.mplstyle for the new figures (decision proposed, see the note of 2026-11-25).
+## Captured from the drafts fig_load_field.png, fig_displacement.png, sketch_bearing_polar.png (matplotlib 3.11).
+## Grey scale: identity by marker / line style, never by colour alone. Panel labels "(a) ..." left, no other titles.
+
+font.family        : sans-serif
+font.sans-serif    : Inter, Segoe UI, Arial, DejaVu Sans   # Inter (SIL OFL, free) gives the exact look of the drafts
+font.size          : 10
+mathtext.fontset   : dejavusans
+
+axes.titlesize     : 10
+axes.titlelocation : left
+axes.labelsize     : 10
+axes.linewidth     : 0.8
+axes.edgecolor     : black
+axes.grid          : False
+axes.prop_cycle    : cycler('color', ['black', '0.35', '0.6']) + cycler('linestyle', ['-', '--', ':'])
+
+grid.color         : 0.85
+grid.linewidth     : 0.3
+
+lines.linewidth    : 1.0
+lines.markersize   : 4
+
+xtick.labelsize    : 9
+ytick.labelsize    : 9
+xtick.direction    : out
+ytick.direction    : out
+
+legend.fontsize    : 7.5
+legend.frameon     : False
+
+figure.dpi         : 100
+savefig.dpi        : 170
+savefig.bbox       : standard
