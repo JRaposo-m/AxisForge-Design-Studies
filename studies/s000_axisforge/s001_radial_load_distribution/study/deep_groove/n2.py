@@ -200,7 +200,7 @@ def axisforge_in_band(n1_dir: Path, n: float = 1.5) -> list[dict]:
     if not path.exists():
         raise FileNotFoundError(f"{path}: N2b checks the AxisForge N1 points; run level N1 first")
     out = []
-    for k in read_records_csv(path, text_fields=("case_id", "family", "level", "kind")):
+    for k in read_records_csv(path, text_fields=("case_id", "family", "level", "kind"), bool_fields=("judged",)):
         if not k["judged"] or k["s_um"] == 0.0:
             continue
         Z, eps = int(k["Z"]), float(k["epsilon"])

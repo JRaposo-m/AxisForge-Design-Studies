@@ -50,7 +50,8 @@ class Rule:
 RULES = (
     Rule("A1", "St = Z Q_max / F_r above the rating hypothesis",
          "Eq. 7.24 (Q_max = 5 F_r / Z) and the ratings built on it (Eq. 9.5)",
-         "St > 5 (continuous curve: s_hat > 1.32); St / 5 recorded in bands",
+         "St > 5 (balls, continuous curve: s_hat > 1.32; rollers: a line in (s_hat_p, F_hat), R12); St / 5 recorded "
+         "in bands",
          "Harris 2007 vol. 1 Eq. 7.24 (PDF p. 159), Eq. 9.5 (PDF p. 194); rating condition 4 'only a nominal "
          "internal clearance' (PDF p. 259)",
          "Eq. 7.24 assumes the load zone of a nominal clearance (St = 5: eps = 0.345, a load zone of about 144 deg; "

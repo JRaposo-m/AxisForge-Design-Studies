@@ -12,8 +12,8 @@ import numpy as np
 
 from scipy.optimize import brentq
 
-from studies.r00_analytical_references.r03_load_zone import (n_eff_roller, ring_roller, solve_ring_displacement,
-                                                              stribeck_constant)
+from studies.r00_analytical_references.r03_load_zone import (n_eff_roller, phi_roller, ring_roller,
+                                                              solve_ring_displacement, stribeck_constant)
 
 from .._base import Level
 from ..common import S_UM
@@ -222,6 +222,8 @@ def n1_extra(fam, level, out: dict, results) -> tuple[dict, list[dict]]:
         b["F_hat_A4"] = brentq(lambda F: F * ring_roller(s, F)["St"] - 5.0 * f1, 0.2 * f1, 2.0 * f1, xtol=1e-8)
         b["k_A4"] = b["F_hat_A4"] / f1
     cat = [g["C_over_catalogue"] for g in geo.values()], [g["C0_over_catalogue"] for g in geo.values()]
+    # A4 in u: Q_max = Q_lim = C0 / (0.2 Z) is Phi(u_max) = 5 F_hat(k = 1), per geometry
+    u_a4 = [brentq(lambda u: phi_roller(u) - 5.0 * g["F_hat_per_k"], 1.0, 100.0, xtol=1e-10) for g in geo.values()]
     rows = [{"family": fam.name, "level": level.name, "id": "C8", "verdict": "PASS" if spread <= TOL_C8 else "FAIL",
              "what": "similarity: equal (s_hat_p, F_hat, Z, n_s) on every envelope give equal eps and St (D5)",
              "detail": f"max relative spread {spread:.1e} over {len(ENVELOPES)} envelopes x {len(C8_STATES)} states"},
@@ -230,8 +232,9 @@ def n1_extra(fam, level, out: dict, results) -> tuple[dict, list[dict]]:
              "detail": f"C/C_cat {min(cat[0]):.2f}-{max(cat[0]):.2f}; C0/C0_cat {min(cat[1]):.2f}-{max(cat[1]):.2f} "
                        f"over {len(geo)} geometries"},
             {"family": fam.name, "level": level.name, "id": "R12", "verdict": "RECORD",
-             "what": "A1 boundary St = 5 on the continuous surface: s_hat_p at F_hat",
-             "detail": "; ".join(f"F_hat {b['F_hat']:.3g}: {b['s_hat_p_A1']:.2f}" for b in bounds[::3])}]
+             "what": "A1 boundary St = 5 on the continuous surface: s_hat_p at F_hat; A4 in u_max",
+             "detail": "; ".join(f"F_hat {b['F_hat']:.3g}: {b['s_hat_p_A1']:.2f}" for b in bounds[::3])
+                       + f"; A4 at u_max {min(u_a4):.1f}-{max(u_a4):.1f} (Phi(u) = 5 F_hat(k = 1))"}]
     return {"s001_N1_geometries": list(geo.values()), "s001_N1_C8": sim, "s001_N1_surface": surface,
             "s001_N1_boundaries": bounds}, rows
 

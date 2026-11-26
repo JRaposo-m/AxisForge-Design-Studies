@@ -204,7 +204,7 @@ def _n2(fam, lv, out, fig_dir):
     J_r,disc / J_r,cont - 1 against N_zone per F_hat, the ball band and the AxisForge N1 points; F18 St / 5 of the N2c
     AxisForge cases."""
     tag, figs, t = f"{fam.name}_{lv}", [], out["tables"]
-    sweep, bnd, comp, af = t["s001_N2_phase"], t["s001_N2_band"], t["s001_N2_band_vs_ball"], t["s001_N2_axisforge"]
+    sweep, bnd, balls, af = t["s001_N2_phase"], t["s001_N2_band"], t["s001_N2_ball_band"], t["s001_N2_axisforge"]
     fhs = sorted({r["F_hat"] for r in sweep})
     zs = sorted({r["Z"] for r in sweep})
     zdraw = [z for z in zs if z in (9, 12, 15, 19)] or zs[:: max(1, len(zs) // 4)]
@@ -231,7 +231,8 @@ def _n2(fam, lv, out, fig_dir):
                 f"({len({r['phase_frac'] for r in sweep})} phases); dashed max, dotted min over the phase;\n"
                 f"Z {', '.join(map(str, zdraw))} drawn of {zs[0]}-{zs[-1]}; line the continuous ring"))
     by_f = {f"F_hat = {F:g}": c for F, c in zip(fhs, ("tab:blue", "tab:green", "tab:red"))}
-    cols = {"AxisForge N1 (phase 0)": "0.6", "balls (deep groove N2b), |dev| max": "k", **by_f}
+    ball_name = "balls, law u^1.5 (same procedure)"
+    cols = {"AxisForge N1 (phase 0)": "0.6", ball_name: "k", **by_f}
     recs = [{"N_zone": a["N_zone"], "quantity": "dev", "y": 100.0 * a["dev_AF"], "series": "AxisForge N1 (phase 0)",
              "source": "AxisForge"} for a in af]
     for F in fhs:
@@ -239,11 +240,9 @@ def _n2(fam, lv, out, fig_dir):
             for src, key in (("max over phase", "dev_max"), ("min over phase", "dev_min")):
                 recs.append({"N_zone": r["N_zone"], "quantity": "dev", "y": 100.0 * r[key], "series": f"F_hat = {F:g}",
                              "source": src})
-    for r in comp:
-        for sign in (1.0, -1.0):
-            recs.append({"N_zone": 0.5 * (r["N_zone_from"] + r["N_zone_to"]), "quantity": "dev",
-                         "y": sign * 100.0 * r["ball_dev_abs_max"], "series": "balls (deep groove N2b), |dev| max",
-                         "source": "+" if sign > 0 else "-"})
+    recs = [{"N_zone": r["N_zone"], "quantity": "dev", "y": 100.0 * r[key], "series": ball_name, "source": src}
+            for r in balls if r["s_hat_p"] > 0.0
+            for src, key in (("max over phase", "dev_max"), ("min over phase", "dev_min"))] + recs   # balls below
     lim5 = next(r for r in t["s001_N2_limits"] if r["F_hat"] == "all")
     figs.append(plots.load_zone_sweep(
         recs, fig_dir, "F17_s001", variant=f"band_{tag}", x="N_zone", x_label=r"$N_{zone} = Z \psi_l / \pi$",
@@ -253,7 +252,7 @@ def _n2(fam, lv, out, fig_dir):
                  if np.isfinite(lim5[f"N_zone_{tol:g}"])},
         panels={"dev": r"$J_{r,disc} / J_{r,cont} - 1$ [%]"},
         caption=f"N2b, r03 1-DOF ring, law Phi: max and min over the phase for each (Z {zs[0]}-{zs[-1]}, s_hat_p), "
-                f"by F_hat; black: the ball band (|dev| max per N_zone bin);\ngrey: {len(af)} AxisForge N1 runs "
+                f"by F_hat; black: the same for balls (law u^1.5);\ngrey: {len(af)} AxisForge N1 runs "
                 "(phase 0) against the continuous ring; vertical: N_zone above which every phase, Z and F_hat stays "
                 "within the tolerance"))
     cases = [c for c in out["cases"] if c.get("s_hat_p", 0.0) > 0.0 and "St_over_5" in c]

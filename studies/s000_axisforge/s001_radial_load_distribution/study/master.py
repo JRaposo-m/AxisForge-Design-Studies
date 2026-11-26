@@ -98,7 +98,8 @@ def law_check(bearing) -> dict:
 
     ``C7a_rel``: max ``|Q_AF / Q_sum - 1|`` (``roller_law`` against :func:`roller_lamina_sum`); ``C7_e_max``: max
     ``|e|``, ``e = Q_AF / (c_L delta_p^(10/9) Phi(u)) - 1`` (r03 ``phi_roller``); ``C7_ratio``: max ``|e| / bound``,
-    ``bound = min(0.15, 0.8 / max(u, 1)) / n_s``; ``C7_u_worst`` the ``u`` of that maximum.
+    ``bound = min(0.15, 0.8 / max(u, 1)) / n_s``; ``C7_u_worst``, ``C7_e_worst`` the ``u`` and ``|e|`` of that maximum,
+    ``C7_u_emax`` the ``u`` of the largest ``|e|``.
     """
     key = (float(bearing.Dwe), float(bearing.Lwe), int(bearing.n_s))
     if key not in _LAW_CHECKS:
@@ -109,10 +110,10 @@ def law_check(bearing) -> dict:
         q_sum = np.array([roller_lamina_sum(Dwe, Lwe, n_s, dp * x) for x in u])
         e = q_af / (cL * dp ** (10.0 / 9.0) * phi_roller(u)) - 1.0
         ratio = np.abs(e) / (np.minimum(0.15, 0.8 / np.maximum(u, 1.0)) / n_s)
-        i = int(np.argmax(ratio))
+        i, j = int(np.argmax(ratio)), int(np.argmax(np.abs(e)))
         _LAW_CHECKS[key] = {"C7a_rel": float(np.max(np.abs(q_af / q_sum - 1.0))),
-                            "C7_e_max": float(np.max(np.abs(e))), "C7_ratio": float(ratio[i]),
-                            "C7_u_worst": float(u[i]), "roller_law": f"{Dwe:g}/{Lwe:g}/{n_s}"}
+                            "C7_e_max": float(abs(e[j])), "C7_u_emax": float(u[j]), "C7_ratio": float(ratio[i]),
+                            "C7_e_worst": float(abs(e[i])), "C7_u_worst": float(u[i]), "roller_law": f"{Dwe:g}/{Lwe:g}/{n_s}"}
     return _LAW_CHECKS[key]
 
 
@@ -287,7 +288,8 @@ def criteria(family: Family, level: str, cases: list[dict], judged: list[dict]) 
         worst = max(js, key=lambda k: k["C7_ratio"])
         add("C7", "one roller: AxisForge Q = c_L delta_p^(10/9) Phi(u) within the midpoint bound "
             "min(0.15, 0.8/max(u,1))/n_s (u 0.3-20)", c7 <= 1.0,
-            f"max |e|/bound = {c7:.2f} (|e| {worst['C7_e_max']:.2e}, at u = {worst['C7_u_worst']:.2f})")
+            f"max |e|/bound = {c7:.2f} at u = {worst['C7_u_worst']:.2f} (|e| {worst['C7_e_worst']:.2e}); largest "
+            f"|e| {worst['C7_e_max']:.2e} at u = {worst['C7_u_emax']:.2f}")
         c9 = [k["C9_St_rel"] for k in js]
         add("C9", "St(AxisForge, Z rollers, n_s laminae, phase 0) / St(continuous ring of D5 at s_hat_p, F_hat) - 1",
             None, f"from {min(c9):+.2%} to {max(c9):+.2%} (finite Z and n_s; judged in N2)")

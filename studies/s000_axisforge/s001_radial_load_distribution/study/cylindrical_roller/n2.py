@@ -11,7 +11,9 @@ values (``N2_F_HAT``, the concept review section 4).
   continuous ``Phi`` (:func:`phi_fast`), so the deviation from the continuous ring is the finite ``Z`` alone.
 - N2b (:func:`band`): per ``(Z, F_hat, s_hat_p)`` the deviation ``J_r,disc / J_r,cont - 1`` (1-DOF, as the ball
   N2b) over the phase against ``N_zone = Z psi_l / pi`` of the continuous ring (r03 ``ring_roller``, phase-free);
-  :func:`compare_ball_band` against the ball band table of the deep groove N2 at equal ``N_zone``.
+  :func:`ball_band` the same procedure with the ball law ``u^(3/2)`` and :func:`compare_ball_band` the two at equal
+  ``N_zone`` (the deep groove N2b band is at fixed ``eps`` on a ``psi_l`` grid, Z 6-30: below ``N_zone`` 4 it is not
+  the same quantity, close review I-1).
 - B1 (:func:`axisforge_in_band`): every AxisForge N1 point (phase 0) against its own band, computed with the
   40-lamina law (:func:`lamina_phi`, = AxisForge's law by C7a) at its ``(Z, s_hat_p, F_hat)``.
 - N2c: the AxisForge cases of the level (``levels.cases_n2``) and ``st5_table``.
@@ -155,21 +157,42 @@ def limits(bnd: list[dict]) -> list[dict]:
     for F_hat in N2_F_HAT:
         lim = n_zone_limits([r for r in bnd if r["F_hat"] == F_hat], "N_zone", "dev_abs_max")
         out.append({"F_hat": F_hat, **{f"N_zone_{t:g}": lim[t] for t in N2_TOLERANCES}})
-    # over all F_hat: the limit of a union is the largest limit of its parts (exact; n_zone_limits on the merged
-    # records would depend on the order of records with equal N_zone, e.g. s = 0 of one Z at every F_hat)
+    # over all F_hat (0.1-2; N1 reaches 0.015): the largest limit of the parts, an upper bound of the union limit within
+    # one grid step (n_zone_limits on the merged records would depend on the order of records with equal N_zone, e.g.
+    # s = 0 of one Z at every F_hat)
     out.append({"F_hat": "all", **{f"N_zone_{t:g}": max(r[f"N_zone_{t:g}"] for r in out) for t in N2_TOLERANCES}})
     return out
 
 
-def compare_ball_band(bnd: list[dict], ball_dir: Path) -> list[dict]:
-    """Band half-width and largest ``|dev|`` per ``N_zone`` bin: rollers per ``F_hat`` (``band_table``) beside the
-    ball band of the deep groove N2 (``s001_N2b_band_table.csv``; run the deep groove N2 first)."""
-    path = Path(ball_dir) / "s001_N2b_band_table.csv"
-    if not path.exists():
-        raise FileNotFoundError(f"{path}: the comparison reads the ball band; run deep_groove N2 first")
-    ball = {(r["N_zone_from"], r["N_zone_to"]): r for r in read_records_csv(path)}
+def ball_band() -> list[dict]:
+    """The band of :func:`band` with the ball law ``Q = u^(3/2)`` (1-DOF, ``N2_Z_BAND``, ``N2_S_HAT_P``, the phases):
+    a power law has no load scale, so one ``F_hat`` (1) covers every load; the continuous reference is r03's
+    continuous ring (``solve_ring_displacement(continuous=True)``, Eq. 7.20) at the same ``s``, ``F_r``. Fields as
+    :func:`band` (``F_hat`` = 1)."""
     out = []
-    for (lo, hi), b in ball.items():
+    for s_hat_p in N2_S_HAT_P:
+        for Z in N2_Z_BAND:
+            c = solve_ring_displacement(float(Z), psi_rad=azimuths(Z, 0.0), K_n=1.0, n=1.5, clearance_m=2.0 * s_hat_p,
+                                        continuous=True)
+            st_cont = 1.0 / c["J_r"]
+            dev = [st_cont / _one(Z, i / (N2_PHASES - 1), s_hat_p, 1.0, _ball_law)["St"] - 1.0
+                   for i in range(N2_PHASES)]
+            out.append({"Z": Z, "F_hat": 1.0, "s_hat_p": s_hat_p, "N_zone": Z * c["psi_l_rad"] / math.pi,
+                        "dev_phase0": dev[0], "dev_min": min(dev), "dev_max": max(dev),
+                        "half_width": 0.5 * (max(dev) - min(dev)), "dev_abs_max": max(abs(x) for x in dev)})
+    return out
+
+
+def _ball_law(u):
+    return np.clip(np.asarray(u, dtype=float), 0.0, None) ** 1.5
+
+
+def compare_ball_band(bnd: list[dict], ball: list[dict]) -> list[dict]:
+    """Band half-width and largest ``|dev|`` per ``N_zone`` bin (``band_table``): rollers per ``F_hat`` beside the
+    balls of :func:`ball_band` (same procedure)."""
+    out = []
+    for b in band_table(ball):
+        lo, hi = b["N_zone_from"], b["N_zone_to"]
         row = {"N_zone_from": lo, "N_zone_to": hi, "ball_half_width_max": b["half_width_max"],
                "ball_dev_abs_max": b["dev_abs_max"]}
         for F_hat in N2_F_HAT:
@@ -182,8 +205,9 @@ def compare_ball_band(bnd: list[dict], ball_dir: Path) -> list[dict]:
 
 def axisforge_in_band(n1_dir: Path) -> list[dict]:
     """Every AxisForge N1 case with ``s > 0`` against its own r03 band (1-DOF, ``N2_PHASES`` phases, law
-    :func:`lamina_phi` with the case's ``n_s``): the AxisForge ``St`` equals the phase-0 member and lies inside the
-    band (``TOL_B1``, relative). Deviations are against the continuous ring (``St_cont`` of the N1 judge)."""
+    :func:`lamina_phi` with the case's ``n_s``): the AxisForge ``St`` equals the phase-0 member (``TOL_B1``,
+    relative), hence lies inside the band. Deviations are against the continuous ring (``St_cont`` of the N1 judge).
+    The ``s = 0`` points are skipped (no clearance: the band of the zero-clearance ring is N0's F12)."""
     path = Path(n1_dir) / "s001_judge.csv"
     if not path.exists():
         raise FileNotFoundError(f"{path}: B1 checks the AxisForge N1 points; run level N1 first")
@@ -192,7 +216,8 @@ def axisforge_in_band(n1_dir: Path) -> list[dict]:
                                                                      "clearance", "gap_over_dwe", "rules_failed",
                                                                      "St_band", "C_source", "C0_source"))}
     out = []
-    for k in read_records_csv(path, text_fields=("case_id", "family", "level", "kind", "roller_law")):
+    for k in read_records_csv(path, text_fields=("case_id", "family", "level", "kind", "roller_law"),
+                              bool_fields=("judged",)):
         if not k["judged"] or k["s_um"] == 0.0:
             continue
         Z, s_hat_p, F_hat, n_s = int(k["Z"]), float(k["s_hat_p"]), float(k["F_hat"]), int(cases[k["case_id"]]["n_s"])
@@ -218,7 +243,8 @@ def analyses(fam, level, out: dict, results: Path) -> tuple[dict, list[dict]]:
     sweep = phase_sweep()
     bnd = band(sweep)
     lims = limits(bnd)
-    comp = compare_ball_band(bnd, Path(results) / "deep_groove" / "N2")
+    balls = ball_band()
+    comp = compare_ball_band(bnd, balls)
     af = axisforge_in_band(Path(results) / fam.name / "N1")
     table = st5_table(out["cases"])
     rows = []
@@ -227,7 +253,7 @@ def analyses(fam, level, out: dict, results: Path) -> tuple[dict, list[dict]]:
         rows.append({"family": fam.name, "level": level.name, "id": cid, "what": what,
                      "verdict": "PASS" if ok is True else "FAIL" if ok is False else "RECORD", "detail": detail})
     outside, p0 = max(a["outside"] for a in af), max(a["phase0_err"] for a in af)
-    add("B1", "AxisForge N1 points (phase 0) = phase-0 member of their r03 band (40-lamina law) and inside it",
+    add("B1", "AxisForge N1 points (phase 0, s > 0) = phase-0 member of their r03 band (40-lamina law)",
         outside <= TOL_B1 and p0 <= TOL_B1, f"{len(af)} points; max outside {outside:.1e}, max phase-0 error {p0:.1e}")
     at0 = sum(r["max_at_phase0_2dof"] for r in bnd)
     add("R3", "phase of the largest St (2-DOF ring, law Phi)", None,
@@ -242,11 +268,12 @@ def analyses(fam, level, out: dict, results: Path) -> tuple[dict, list[dict]]:
         "; ".join(f"F_hat {r['F_hat']}: " + ", ".join(f"{t:.0%} {r[f'N_zone_{t:g}']:.2f}" for t in N2_TOLERANCES)
                   for r in lims))
     full = [r for r in comp if all(math.isfinite(r[f"roller_half_width_max_F{f:g}"]) for f in N2_F_HAT)]
-    add("R13", "band half-width, rollers (per F_hat) / balls, at equal N_zone (bins of 1)", None,
+    add("R13", "band half-width, rollers (per F_hat) / balls (same procedure, law u^1.5), at equal N_zone", None,
         "; ".join(f"N_zone {r['N_zone_from']:g}-{r['N_zone_to']:g}: balls {r['ball_half_width_max']:.1%}, rollers "
                   + "/".join(f"{r[f'roller_half_width_max_F{f:g}']:.1%}" for f in N2_F_HAT) for r in full[:8]))
     inside = [t for t in table if t["St5_max"] <= 1.0]
     add("R6", "N2c: St <= 5 (St/5 <= 1 at both group limits)", None, f"{len(inside)}/{len(table)} cells "
         "(envelope x group x P/C)")
-    return {"s001_N2_phase": sweep, "s001_N2_band": bnd, "s001_N2_limits": lims, "s001_N2_band_vs_ball": comp,
+    return {"s001_N2_phase": sweep, "s001_N2_band": bnd, "s001_N2_limits": lims, "s001_N2_ball_band": balls,
+            "s001_N2_band_vs_ball": comp,
             "s001_N2_axisforge": af, "s001_N2c_St5_table": table}, rows
