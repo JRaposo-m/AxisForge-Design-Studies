@@ -10,7 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from ._base import Family
-from .application import RULES
+from .application import RULES, ST_BANDS
 
 _W = 100
 _RULE = {r.id: r for r in RULES}
@@ -32,13 +32,18 @@ def write_report(fam: Family, lv: str, out: dict, path: Path) -> Path:
              f"commits  design-studies {run['repo_commit'][:10]}{' (dirty)' if run['repo_dirty'] else ''}"
              f"   AxisForge {run['axisforge_commit'][:10]}{' (dirty)' if run['axisforge_dirty'] else ''}",
              f"date     {run['date']}      solver tol {run['tol']}",
-             f"ratings  C from '{run['C_source']}', C0 from '{run['C0_source']}' (declared by the level, never "
+             f"ratings  C {run['C_source_text']}, C0 {run['C0_source_text']} (declared by the level, never "
              "switched)",
-             f"cases    {run['n_cases']} run, {run['n_solved']} solved, {run['n_correct']} correct applications "
-             "(no rule fires)",
-             "rules    " + "   ".join(f"{k}: {v}" for k, v in run["n_rule"].items()), ""]
+             f"cases    {run['n_cases']} distinct cases, {run['n_solved']} solved, {run['n_correct']} inside every "
+             "limit (no rule fires)",
+             "rules    " + "   ".join(f"{k}: {v}" for k, v in run["n_rule"].items())
+             + "   (counts set by the chosen domain, not by the family)",
+             "St / 5   " + "   ".join(f"{name}: {sum(c['St_band'] == name for c in solved)}" for _, name in ST_BANDS)
+             + "   (factor on Q_max that Eq. 7.24 ignores)", "",
+             "Application limits of the ratings and of the continuous load integral:"]
     for r in RULES:
-        lines += [f"  {r.id}  {r.name}: finding when {r.limit_text}"] + _wrap("source", r.source)
+        lines += [f"  {r.id}  {r.name}: finding when {r.limit_text}"] + _wrap("limits", r.limits) \
+            + _wrap("source", r.source)
     lines += ["", "=" * _W]
 
     groups = defaultdict(list)
@@ -64,7 +69,7 @@ def write_report(fam: Family, lv: str, out: dict, path: Path) -> Path:
                          f"  ({len(hit)} cases)")
             by_load = defaultdict(list)
             for c in hit:
-                by_load[(round(c["k"], 6), c["Fr_N"])].append(c["s_um"])   # set below: N1 repeats some s
+                by_load[(round(c["k"], 6), c["Fr_N"])].append(c["s_um"])   # one bearing geometry: s per load
             for (k, Fr), ss in sorted(by_load.items()):
                 lines += textwrap.wrap(f"k {k:<7g} F_r {Fr:>9.1f} N   s [um] = {', '.join(f'{s:g}' for s in sorted(set(ss)))}",
                                        _W, initial_indent=" " * 6, subsequent_indent=" " * 33)

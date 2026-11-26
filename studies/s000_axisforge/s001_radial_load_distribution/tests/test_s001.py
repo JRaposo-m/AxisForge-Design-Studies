@@ -1,7 +1,7 @@
 """Tests of s001: single solves, the case lists, ratings, application rules, report, results architecture.
 
-The full N1 run is not here (``python -m ...s001_radial_load_distribution.study``); N0 of both families is run
-once into a temporary folder (about 4 s).
+The full N1 run is not here (``python -m ...s001_radial_load_distribution.study``); N0 of both families and a
+reduced N1 (one envelope, one D_w) are run into temporary folders (a few seconds).
 """
 import dataclasses
 import json
@@ -10,22 +10,27 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from axisforge.core.machine_elements.bearings.families.capacity import PointContactCapacityRadial
 from axisforge.outputs._format import read_records_csv
 
 from studies.r00_analytical_references.r02_hertz_contact.hertz import hertz
 from studies.s000_axisforge.s001_radial_load_distribution.study import FAMILIES, Level
+from studies.s000_axisforge.s001_radial_load_distribution.study.application import (A3_N_ZONE_LIMIT, RULES,
+                                                                                    apply_rules, st_band)
 from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller import figures as roller_figures
-from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove import figures as ball_figures
-from studies.s000_axisforge.s001_radial_load_distribution.study.application import RULES, apply_rules
 from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller.inputs import bearing as roller
+from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove import figures as ball_figures
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inputs import bearing as ball_bearing
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inputs import conrad_Z
-from studies.s000_axisforge.s001_radial_load_distribution.study.master import (eps_master, j_r_discrete, judge,
+from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.levels import cases_n1
+from studies.s000_axisforge.s001_radial_load_distribution.study.master import (TOL_C1, TOL_C3, TOL_C5, TOL_C6,
+                                                                               eps_master, j_r_discrete, judge,
                                                                                s_hat_master)
-from studies.s000_axisforge.s001_radial_load_distribution.study.ratings import (P_LIMIT_MPA, c0_study, c_study,
-                                                                                q_limit_ball, rating, ratings)
-from studies.s000_axisforge.s001_radial_load_distribution.study.results import (records, run_level, solve_bearing,
-                                                                                write_summary)
+from studies.s000_axisforge.s001_radial_load_distribution.study.ratings import (P_LIMIT_MPA, RATING_STEEL, c0_study,
+                                                                                c_study, q_limit_ball, rating,
+                                                                                ratings)
+from studies.s000_axisforge.s001_radial_load_distribution.study.results import (export, records, run_level,
+                                                                                solve_bearing, write_summary)
 
 BALL, ROLLER = FAMILIES["deep_groove"], FAMILIES["cylindrical_roller"]
 README = Path(__file__).resolve().parents[1] / "README.md"
@@ -44,12 +49,14 @@ def test_base_case_matches_old_s001_and_r03():
     b, case, elements = _ball(0.020, 5000.0)
     assert case["balanced"]
     assert case["Q_max_N"] == pytest.approx(2629.719, abs=1e-3)
+    assert case["Q_line_N"] == pytest.approx(case["Q_max_N"], rel=1e-6)      # phase 0: a ball on the load line
     assert case["epsilon"] == pytest.approx(0.392686, abs=1e-6)
-    assert case["C5_delta_a_err_mm"] <= 1e-6
+    assert case["N_zone"] == pytest.approx(9 * np.arccos(1 - 2 * case["epsilon"]) / np.pi, rel=1e-12)
+    assert case["C5_delta_a_err_mm"] <= TOL_C5
     assert case["level"] == "N0" and elements[0]["level"] == "N0"
-    k = judge(BALL, b, case, elements)
+    k = judge(BALL, b, {**case, "family": "deep_groove"}, elements)
     assert k["C0_spacing_err_rad"] <= 1e-9 and abs(k["C0_phi0_rad"]) <= 1e-9
-    assert k["C1_dQ_over_Qmax"] <= 1e-4 and k["C3_rel"] <= 1e-4
+    assert k["C1_dQ_over_Qmax"] <= TOL_C1 and k["C3_rel"] <= TOL_C3 and abs(k["C6_cp_rel"]) <= TOL_C6
 
 
 def test_zero_clearance_is_half_ring():
@@ -68,6 +75,8 @@ def test_j_r_depends_on_eps_only():
 def test_master_curve_inverse():
     for eps in (0.05, 0.2, 0.4, 0.49):
         assert eps_master(s_hat_master(eps)) == pytest.approx(eps, abs=1e-10)
+    assert eps_master(1e-6) == pytest.approx(0.5, abs=1e-5)                 # bracket ends
+    assert 0.0 < eps_master(1e4) < 0.002
 
 
 def test_roller_solves():
@@ -75,39 +84,76 @@ def test_roller_solves():
     result = solve_bearing("roller", b, 10_000.0)
     case, elements = records(ROLLER, b, result, 10_000.0)
     assert case["balanced"] and len(elements) == b.Z
-    assert np.isnan(case["s_hat"])
+    assert np.isnan(case["s_hat"]) and np.isnan(case["Q_line_N"])
 
 
 def test_conrad_Z():
     assert conrad_Z(12.7, 70, 180) == 9
 
 
-@pytest.mark.parametrize("family, level, count", [("deep_groove", "N0", 39), ("deep_groove", "N1", 5040),
+@pytest.mark.parametrize("family, level, count", [("deep_groove", "N0", 39), ("deep_groove", "N1", 3402),
                                                   ("cylindrical_roller", "N0", 39)])
 def test_case_counts(family, level, count):
-    assert len(FAMILIES[family].levels[level].cases()) == count
+    lv = FAMILIES[family].levels[level]
+    assert len(lv.cases(lv)) == count
+
+
+def test_n1_cases_are_distinct_and_keep_their_origins():
+    """Review F4.1: one case per (envelope, D_w, Z, s, k); the repeated origins are joined in the tags."""
+    lv = BALL.levels["N1"]
+    cases = lv.cases(lv)
+    keys = [(c["tags"]["envelope"], c["tags"]["Dw_mm"], c["tags"]["Z"], c["tags"]["s_um"], c["tags"]["k"])
+            for c in cases]
+    assert len(set(keys)) == len(keys)
+    assert any(";" in c["tags"]["phi_max_deg"] for c in cases) and any(";" in c["tags"]["clearance"] for c in cases)
+    c = cases[0]
+    assert c["Fr_N"] == pytest.approx(c["tags"]["k"] * c["C0_declared_N"], rel=1e-15)
+    assert c["C0_declared_N"] == pytest.approx(c0_study("ball", c["bearing"]), rel=1e-12)   # one C0, declared source
 
 
 # ------------------------------------------------------------------------------------------- ratings
 def test_ball_limit_load_is_4200_mpa_by_r02():
-    """Q_lim of the 6210-like gives p_max = 4200 MPa at the inner contact by r02 (exact Hertz), inner governs."""
+    """Q_lim of the 6210-like gives p_max = 4200 MPa at the inner contact by r02 (exact Hertz, rating steel)."""
     b = ball_bearing(0.0, envelope="6210", Dw=12.7, Z=9)
     Qi, Qe = q_limit_ball(b)
     assert Qi < Qe
     r_ball, r_roll = 0.5 * b.Dw * 1e-3, 0.5 * (b.Dpw - b.Dw) * 1e-3
-    h = hertz((r_ball, r_ball), (r_roll, -b.ri * 1e-3), 210e9, 0.3, Qi)
+    h = hertz((r_ball, r_ball), (r_roll, -b.ri * 1e-3), 1e6 * RATING_STEEL["E_MPA"], RATING_STEEL["nu"], Qi)
     assert h.p0_Pa / 1e6 == pytest.approx(P_LIMIT_MPA["ball"], rel=1e-6)
     assert c0_study("ball", b) == pytest.approx(0.2 * 9 * Qi)
+
+
+def test_c_study_of_the_real_6210():
+    """Review F2.6: 6210, Z 10, D_w 12.7 mm: C = 35.1 kN (ISO 281 with b_m; reviewer's recomputation) within 0.5 %."""
+    b = ball_bearing(0.0, envelope="6210", Dw=12.7, Z=10)
+    assert c_study("ball", b) == pytest.approx(35_100.0, rel=5e-3)
+
+
+def test_c_study_above_25_4_mm_uses_the_d_1_4_branch():
+    b = ball_bearing(0.0, envelope="6220", Dw=26.0, Z=10)
+    calc = PointContactCapacityRadial(Z=10, Dw=26.0, alpha_0=0.0, ri=b.ri, re=b.re, gamma=b.Dw / b.Dpw,
+                                      reduction_factor=b.reduction_factor, i=1)
+    assert c_study("ball", b) == pytest.approx(1.3 * 3.647 * calc._fc * 10 ** (2 / 3) * 26.0 ** 1.4, rel=1e-12)
+
+
+def test_c0_study_roller_is_eq_9_9():
+    g = roller(0.0)
+    assert c0_study("roller", g) == pytest.approx(44.0 * (1 - 11.0 / 70.0) * 12.0 * 14 * 11.0, rel=1e-12)
 
 
 def test_declared_source_is_the_one_used():
     b = ball_bearing(0.040, envelope="6210", Dw=12.7, Z=9)
     lv = Level("X", "", list, C_source="axisforge", C0_source="input")
     out = ratings(lv, "ball", b, {"C0_N": 12345.0}, "x")
-    assert out["C_N"] == b.C and out["C_source"] == "axisforge"
-    assert out["C0_N"] == 12345.0 and out["C0_source"] == "input"
+    assert out["C_N"] == b.C and out["C_source"].startswith("axisforge")
+    assert out["C0_N"] == 12345.0 and out["C0_source"].startswith("input")
     assert out["C_study_N"] == pytest.approx(c_study("ball", b))        # cross-check recorded, not used
     assert out["C0_study_N"] == pytest.approx(c0_study("ball", b))
+    assert out["C_iso281_N"] == pytest.approx(c_study("ball", b))       # rule A2 reads it whatever the source
+    lv = Level("Y", "", list)
+    out = ratings(lv, "ball", b, {"C0_declared_N": 999.0}, "y")
+    assert out["C0_N"] == 999.0 and out["C0_source"] == "study (Harris 9.5, Hertz 4200 MPa, 207 GPa)"
+    assert out["C_source"] == "study (ISO 281, Harris 11.172)"
 
 
 def test_missing_declared_source_raises():
@@ -129,22 +175,36 @@ def test_c_study_is_b_m_times_axisforge_at_zero_clearance():
 
 
 # ------------------------------------------------------------------------------------------- rules
-NOMINAL = {"stribeck": 4.4, "Fr_N": 5000.0, "C_N": 30000.0, "C0_N": 20000.0, "n_loaded": 5, "Q_max_N": 2400.0,
-           "Z": 9, "s_um": 10.0, "k": 0.25}
+NOMINAL = {"stribeck": 4.4, "Fr_N": 5000.0, "C_iso281_N": 30000.0, "C0_N": 20000.0, "N_zone": 4.6,
+           "Q_max_N": 2400.0, "Q_lim_N": 11000.0, "Z": 9, "s_um": 10.0, "k": 0.25}
 
 
 def test_nominal_case_fires_no_rule():
     case = dict(NOMINAL)
     assert apply_rules(case, "ball") == [] and case["correct"] and case["rules_failed"] == ""
+    assert case["St_over_5"] == pytest.approx(0.88) and case["St_band"] == "<= 1"
 
 
 @pytest.mark.parametrize("rule, change", [("A1", {"stribeck": 5.2}), ("A2", {"Fr_N": 250.0}),
-                                          ("A3", {"n_loaded": 2}), ("A4", {"Q_max_N": 12000.0})])
+                                          ("A3", {"N_zone": A3_N_ZONE_LIMIT - 0.01}),
+                                          ("A4", {"Q_max_N": 12000.0})])
 def test_each_rule_fires_on_a_synthetic_case(rule, change):
     case = {**NOMINAL, **change}
     found = apply_rules(case, "ball")
     assert [f["rule"] for f in found] == [rule]
-    assert case["first_rule"] == rule and not case["correct"]
+    assert case["rules_failed"] == rule and not case["correct"]
+
+
+def test_all_fired_rules_are_recorded():
+    case = {**NOMINAL, "stribeck": 6.0, "N_zone": 2.9, "Fr_N": 250.0}
+    apply_rules(case, "ball")
+    assert case["rules_failed"] == "A1;A2;A3" and case["St_band"] == "1.1-1.25"
+
+
+def test_a3_is_on_n_zone_not_on_the_loaded_count():
+    """N_zone at the limit does not fire (strict <); the number of loaded balls is not read."""
+    case = {**NOMINAL, "N_zone": A3_N_ZONE_LIMIT, "n_loaded": 1}
+    assert apply_rules(case, "ball") == []
 
 
 def test_a2_limit_by_kind():
@@ -152,6 +212,10 @@ def test_a2_limit_by_kind():
     assert apply_rules(dict(case), "ball") == []
     assert [f["rule"] for f in apply_rules(dict(case), "roller")] == ["A2"]
     assert {r.id for r in RULES} == {"A1", "A2", "A3", "A4"}
+
+
+def test_st_bands():
+    assert [st_band(v) for v in (0.9, 1.0, 1.05, 1.2, 1.3)] == ["<= 1", "<= 1", "1-1.1", "1.1-1.25", "> 1.25"]
 
 
 # ------------------------------------------------------------------------------------------- results
@@ -165,15 +229,16 @@ def n0_runs(tmp_path_factory):
     return root, outs, stale
 
 
-def test_n0_reproduces_previous_numbers(n0_runs):
-    """The criteria of N0 deep groove as in the run of f63d1f1 (before the restructure)."""
+def test_n0_criteria_within_tolerances(n0_runs):
+    """The criteria of N0 deep groove pass, and the residuals are within the tolerances (not pinned strings)."""
     _, outs, _ = n0_runs
     crit = {r["id"]: r for r in outs["deep_groove"]["criteria"]}
-    assert all(crit[i]["verdict"] == "PASS" for i in ("S0", "C0", "C1", "C2", "C3", "C4", "C5"))
+    assert all(crit[i]["verdict"] == "PASS" for i in ("S0", "C0", "C1", "C2", "C3", "C4", "C5", "C6"))
     judged = [k for k in outs["deep_groove"]["judge"] if k["judged"]]
-    assert max(k["C1_dQ_over_Qmax"] for k in judged) == pytest.approx(2.85e-8, rel=0.05)
-    assert max(k["C3_rel"] for k in judged) == pytest.approx(2.97e-8, rel=0.05)
-    assert max(c["C5_delta_a_err_mm"] for c in outs["deep_groove"]["cases"]) == pytest.approx(6.8e-9, rel=0.05)
+    assert max(k["C1_dQ_over_Qmax"] for k in judged) <= TOL_C1
+    assert max(k["C3_rel"] for k in judged) <= TOL_C3
+    assert max(abs(k["C6_cp_rel"]) for k in judged) <= TOL_C6
+    assert max(c["C5_delta_a_err_mm"] for c in outs["deep_groove"]["cases"]) <= TOL_C5
 
 
 def test_level_folder_written_and_cleared(n0_runs):
@@ -185,12 +250,18 @@ def test_level_folder_written_and_cleared(n0_runs):
         assert (d / name).exists(), name
     run = json.loads((d / "_run.json").read_text())
     assert run["C_source"] == "study" and run["n_cases"] == 39 and run["repo_commit"]
+    assert {"python", "numpy", "scipy"} <= set(run["versions"]) and "C6" in run["criteria_tolerances"]
+    assert {"B_M", "P_LIMIT_MPA", "RATING_STEEL"} <= set(run["constants"]["ratings"])
+    assert "N0_FR_N" in run["constants"]["inputs"] and run["date"][-6] in "+-"      # time zone recorded
+    roller_run = json.loads((root / "cylindrical_roller" / "N0" / "_run.json").read_text())
+    assert roller_run["constants"]["inputs"]["NU210"]["Z"] == 14
     found = read_records_csv(d / "findings.csv")
     assert len(found) == sum(run["n_rule"].values())
     text = (d / "s001_application_report.txt").read_text(encoding="ascii")
-    assert "BEARING  6210" in text and "A1" in text
+    assert "BEARING  6210" in text and "A1" in text and "St / 5" in text
     cases = read_records_csv(d / "s001_cases.csv")
-    assert {"C_N", "C_source", "C0_N", "C0_source", "rules_failed", "first_rule", "k"} <= set(cases[0])
+    assert {"C_N", "C_source", "C0_N", "C0_source", "rules_failed", "k", "Q_line_N", "N_zone",
+            "St_over_5"} <= set(cases[0])
     summary = write_summary(root).read_text()
     assert "| deep_groove | N0 | 39 |" in summary and (root / "_criteria_all.csv").exists()
 
@@ -206,6 +277,33 @@ def test_readme_figure_index(n0_runs):
     for fam, m in mods.items():
         made = {p.name.split("_")[0] for p in (root / fam / "N0" / "figures").glob("*.png")}
         assert made == set(m.FIGURES["N0"])
+
+
+def test_reduced_n1_end_to_end_and_export(tmp_path, monkeypatch):
+    """One envelope, one D_w: solves, judges, draws the N1 figures, writes the report; export refuses a dirty
+    run, writes a clean one and refuses a non-empty target."""
+    lv = dataclasses.replace(BALL.levels["N1"], cases=lambda level: cases_n1(level, envelopes=("6210",),
+                                                                             dw_over_section=(0.60,)))
+    fam = dataclasses.replace(BALL, levels={**BALL.levels, "N1": lv})
+    out = run_level(fam, "N1", tmp_path / "results")
+    crit = {r["id"]: r["verdict"] for r in out["criteria"]}
+    assert all(crit[i] == "PASS" for i in ("S0", "C0", "C1", "C2", "C3", "C5", "C6"))
+    made = {p.name.split("_")[0] for p in (out["dir"] / "figures").glob("*.png")}
+    assert made == set(ball_figures.FIGURES["N1"])
+    monkeypatch.delenv("TESE_VAULT", raising=False)
+    with pytest.raises(RuntimeError, match="TESE_VAULT"):
+        export("deep_groove", "N1", tmp_path / "results")
+    vault = tmp_path / "vault"
+    run_path = out["dir"] / "_run.json"
+    run = json.loads(run_path.read_text())
+    run_path.write_text(json.dumps({**run, "repo_dirty": False, "axisforge_dirty": True}))
+    with pytest.raises(RuntimeError, match="committed"):
+        export("deep_groove", "N1", tmp_path / "results", vault)
+    run_path.write_text(json.dumps({**run, "repo_dirty": False, "axisforge_dirty": False}))
+    dst = export("deep_groove", "N1", tmp_path / "results", vault)
+    assert (dst / "s001_cases.csv").exists() and dst.is_relative_to(vault / "07_Data" / "studies" / "s001")
+    with pytest.raises(RuntimeError, match="not empty"):
+        export("deep_groove", "N1", tmp_path / "results", vault)
 
 
 def test_level_rejects_unknown_source():

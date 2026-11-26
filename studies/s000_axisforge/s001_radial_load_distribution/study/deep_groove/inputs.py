@@ -34,11 +34,18 @@ CLEARANCE = [
     (80, 100, {"C2": (1, 18), "CN": (12, 36), "C3": (30, 58), "C4": (53, 84), "C5": (75, 120)}),
 ]
 
+# ---- N0: the 6210-like of v003 and its loads
+N0_GEOMETRY = {"envelope": "6210", "Dw": 12.7, "Z": 9}
+N0_FR_N = (1_000.0, 5_000.0, 20_000.0)
+N0_FIGURE_FR_N, N0_FIGURE_S_UM = 5_000.0, (0.0, 40.0, 120.0)   # base load and clearances of F0-F2
+
 # ---- N1 domain (OPEN: José fixes the ranges)
 DW_OVER_SECTION = (0.55, 0.60, 0.65)     # ASSUMED: Dw / ((D - d)/2); the 6210-like of v003 has 12.7/20 = 0.635
 PHI_MAX_DEG = (165.0, 180.0, 195.0)      # ASSUMED: Conrad assembly limit; the 6210-like has 166 deg
-K_CLASSES = (0.002, 0.005, 0.01, 0.03, 0.1, 0.3, 1.0, 1.5)   # ASSUMED: load classes k = F_r / C0 (C0 of the
-                                         # level's C0_source); low k fires A2 (minimum load), high k A4 (static)
+# ASSUMED, from practice (review F3.1): load classes k = F_r / C0 (C0 of the level's C0_source); P / C about
+# 0.02-0.25 is k about 0.03-0.4. 0.005 (below: minimum load, A2) and 1.5 (above: static overload, A4) are the
+# demonstrations outside that range.
+K_CLASSES = (0.005, 0.03, 0.06, 0.1, 0.2, 0.4, 1.5)
 
 
 def clearance_groups(d_mm: float) -> dict[str, tuple[int, int]]:

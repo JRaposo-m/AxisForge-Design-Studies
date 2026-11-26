@@ -17,7 +17,8 @@ def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description="s001 by family and level")
     parser.add_argument("--family", choices=sorted(FAMILIES))
     parser.add_argument("--level")
-    parser.add_argument("--export", action="store_true", help="copy the level folders to the vault 07_Data")
+    parser.add_argument("--export", action="store_true",
+                        help="copy the level folders to <TESE_VAULT>/07_Data/studies/s001 (environment variable)")
     args = parser.parse_args(argv)
     crit = []
     for f in [args.family] if args.family else FAMILIES:
@@ -26,8 +27,8 @@ def main(argv=None) -> None:
                 continue
             out = run_level(FAMILIES[f], lv)
             r = out["run"]
-            print(f"{f} {lv}: {r['n_cases']} cases, {r['n_solved']} solved, {r['n_correct']} correct, "
-                  f"rules {r['n_rule']}, {r['seconds_solve']:.1f} s solve, {r['seconds_total']:.1f} s total")
+            print(f"{f} {lv}: {r['n_cases']} cases, {r['n_solved']} solved, {r['n_correct']} with no rule, "
+                  f"rules {r['n_rule']}, {r['seconds_cases']:.1f} s cases, {r['seconds_total']:.1f} s total")
             crit += out["criteria"]
             if args.export:
                 print("exported to", export(f, lv))

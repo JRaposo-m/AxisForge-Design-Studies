@@ -26,11 +26,11 @@ _COMPUTED = "AxisForge"     # the source drawn as filled markers
 _PUBLISHED = "published"    # the source drawn as open markers
 
 
-def _style(source: str, k: int, refs: int, colour, open_sources=(), filled_sources=()) -> dict:
+def _style(source: str, k: int, refs: int, colour, open_sources=(), filled_sources=(), markersize=4.0) -> dict:
     """Marker / line style of one (series, source): computed (or ``filled_sources``) filled, published (or
     ``open_sources``) open, formulas lines."""
     if source == _COMPUTED or source in filled_sources:
-        return dict(linestyle="none", marker=MARKERS[k % len(MARKERS)], markersize=4, color=colour)
+        return dict(linestyle="none", marker=MARKERS[k % len(MARKERS)], markersize=markersize, color=colour)
     if source == _PUBLISHED or source in open_sources:
         return dict(linestyle="none", marker=MARKERS[k % len(MARKERS)], markersize=6, markerfacecolor="none",
                     color=colour)
@@ -38,7 +38,8 @@ def _style(source: str, k: int, refs: int, colour, open_sources=(), filled_sourc
 
 
 def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = False, marks_deg=(),
-                  connect: bool | None = None, variant: str = "", caption: str = "") -> Path:
+                  connect: bool | None = None, theta_zero: str = "N", variant: str = "",
+                  caption: str = "") -> Path:
     """Rolling-element loads around the bearing: computed elements on the judge's continuous load zone.
 
     Shows: the normal load ``Q`` [N] of each element against its azimuth ``phi`` [deg]; per ``series`` (a
@@ -68,6 +69,9 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
     connect : bool or None, optional
         Join the computed (and published) markers of each series with a thin line of the same colour, closed
         around the ring in polar axes (as the Romax GRC GB3 figures). None: True in polar, False in Cartesian.
+    theta_zero : str, optional
+        Polar only: where ``phi = 0`` points, a matplotlib compass location ("N" top, default; "S" bottom, the load
+        line drawn downwards as in ``load_field``). The angle runs counter-clockwise in both.
     variant, caption : str, optional
         Last part of the file name; caption line under the axes.
 
@@ -81,7 +85,7 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
     with plt.style.context(PAPER):
         if polar:
             fig, ax = plt.subplots(figsize=(4.6, 4.6), subplot_kw={"projection": "polar"})
-            ax.set_theta_zero_location("N")
+            ax.set_theta_zero_location(theta_zero)
             ax.set_theta_direction(1)
         else:
             fig, ax = plt.subplots(figsize=(5.9, 3.2))
@@ -127,8 +131,9 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
 def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_label: str, panels: dict,
                     limits: dict | None = None, log_x: bool = False, x_marks: dict | None = None,
                     x_spans: dict | None = None, open_sources: tuple = (), filled_sources: tuple = (),
-                    x_lim: tuple | None = None, y_lim: dict | None = None, variant: str = "",
-                    caption: str = "") -> Path:
+                    x_lim: tuple | None = None, y_lim: dict | None = None, log_y: tuple = (),
+                    y_spans: dict | None = None, colours: dict | None = None, markersize: float = 4.0,
+                    variant: str = "", caption: str = "") -> Path:
     """Load-zone quantities along a sweep: computed points on the judge's curves, with their limit values.
 
     Shows: one panel per ``quantity`` (e.g. the load distribution factor ``eps`` and Stribeck's
@@ -164,6 +169,16 @@ def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_la
         ``(x_min, x_max)``: fixed x limits (several figures on the same axes, e.g. s001 F4a / F4b).
     y_lim : dict, optional
         ``quantity -> (y_min, y_max)``: fixed y limits of that panel.
+    log_y : tuple of str, optional
+        Quantities whose panel has a logarithmic y axis.
+    y_spans : dict, optional
+        ``quantity -> {label: (y_start, y_end)}``: horizontal grey bands in that panel, darker one after the other
+        (bands of a value, e.g. s001 St / 5), the label at the left inside the band.
+    colours : dict, optional
+        ``series -> colour``: fixed colours (e.g. a sequential map over a parameter, s001 F5); series not named
+        keep the style cycle.
+    markersize : float, optional
+        Size of the filled markers (default 4; smaller for dense scatters).
     results_dir, case, variant, caption
         As :func:`element_loads`.
 
@@ -173,19 +188,19 @@ def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_la
         ``<case>_bearing_loads_load_zone_sweep[_<variant>].png``. Called by v003, s001, s002, v105, s104, s102, s005.
     """
     series = list(dict.fromkeys(r["series"] for r in records))
-    limits = limits or {}
+    limits, colours_fixed = limits or {}, colours
     with plt.style.context(PAPER):
         fig, axes = plt.subplots(len(panels), 1, sharex=True, squeeze=False, figsize=(5.0, 1.0 + 2.0 * len(panels)))
         colours = plt.rcParams["axes.prop_cycle"].by_key()["color"]
         for ax, (quantity, y_label) in zip(axes[:, 0], panels.items()):
             for k, s in enumerate(series):
-                colour, refs = colours[k % len(colours)], 0
+                colour, refs = (colours_fixed or {}).get(s, colours[k % len(colours)]), 0
                 for source in dict.fromkeys(r["source"] for r in records if r["series"] == s):
                     rows = sorted((r for r in records if r["series"] == s and r["source"] == source
                                    and r["quantity"] == quantity), key=lambda r: r[x])
                     if not rows:
                         continue
-                    style = _style(source, k, refs, colour, open_sources, filled_sources)
+                    style = _style(source, k, refs, colour, open_sources, filled_sources, markersize)
                     if source not in (_COMPUTED, _PUBLISHED, *open_sources, *filled_sources):
                         refs += 1
                     ax.plot([r[x] for r in rows], [r["y"] for r in rows], label=f"{s}, {source}", **style)
@@ -199,6 +214,10 @@ def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_la
                 if ax is axes[-1, 0]:
                     ax.annotate(name, (0.5 * (x0 + x1), 0.02), xycoords=("data", "axes fraction"), fontsize=5,
                                 ha="center", va="bottom", rotation=90)
+            for i, (name, (y0, y1)) in enumerate((y_spans or {}).get(quantity, {}).items()):
+                ax.axhspan(y0, y1, facecolor=str(0.93 - 0.06 * i), edgecolor="none", zorder=0)
+                ax.annotate(name, (0.01, 0.5 * (y0 + y1)), xycoords=("axes fraction", "data"), fontsize=5,
+                            ha="left", va="center", color="0.3")
             if quantity in limits:
                 ax.axhline(limits[quantity], color="k", linestyle=":", linewidth=0.6)
                 ax.annotate(f"{limits[quantity]:g}", (1.0, limits[quantity]), xycoords=("axes fraction", "data"),
@@ -206,6 +225,8 @@ def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_la
             ax.set_ylabel(y_label)
             if log_x:
                 ax.set_xscale("log")
+            if quantity in log_y:
+                ax.set_yscale("log")
             if quantity in (y_lim or {}):
                 ax.set_ylim(*y_lim[quantity])
         if x_lim:

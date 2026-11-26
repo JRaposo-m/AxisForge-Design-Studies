@@ -11,9 +11,12 @@ RATING_SOURCES = ("input", "axisforge", "study")   # declared source of C and C0
 class Level:
     """One level of a family: what is varied, what is fixed, the question (README section 1).
 
-    ``cases()`` returns ``[{"bearing": Bearing, "Fr_N": float, "tags": dict}, ...]``, the bearings NOT solved;
-    ``tags`` carry the domain of each case (family, level, envelope, gamma, ...) so results subdivide by them.
-    A case of a level with source ``input`` also carries ``C_N`` / ``C0_N``.
+    ``cases(level)`` (called with this level, so a level changed by ``dataclasses.replace`` generates its cases
+    with its own declared sources) returns ``[{"bearing": Bearing, "Fr_N": float, "tags": dict}, ...]``, the
+    bearings NOT solved; ``tags`` carry the domain of each case (family, level, envelope, gamma, ...) so results
+    subdivide by them. A case of a level with source ``input`` also carries ``C_N`` / ``C0_N``; a level that
+    computes a declared rating once per bearing passes it as ``C_declared_N`` / ``C0_declared_N``
+    (``ratings.ratings``).
 
     ``C_source``, ``C0_source``: the declared source of the basic dynamic and static radial ratings, one of
     ``RATING_SOURCES`` (``ratings.rating``); never switched at run time. ``tol``: the AxisForge solver tolerance
@@ -21,7 +24,7 @@ class Level:
     """
     name: str
     question: str
-    cases: Callable[[], list[dict]]
+    cases: Callable[["Level"], list[dict]]
     C_source: str = "study"
     C0_source: str = "study"
     tol: float | None = None
