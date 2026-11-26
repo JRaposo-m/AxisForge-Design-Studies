@@ -15,8 +15,11 @@ import operator
 from dataclasses import dataclass
 from typing import Callable
 
-A3_PROVISIONAL = True   # the A3 limit is a first value (review F3.2) until N2b fixes it from the phase band
-A3_N_ZONE_LIMIT = 4.0
+# A3 limit from the phase band of N2b (deep groove N2, criterion B2 checks it against each run): the N_zone above
+# which J_r,disc / J_r,cont - 1 stays within +-5 % over every phase of the ball set (run of 2026-11-26: 6.04, Z 6-30,
+# 1-DOF band; 2 %: 9.5, 10 %: 4.5). Under pure radial load N_zone <= Z/2, so every bearing with Z <= 12 is below it.
+A3_PROVISIONAL = False
+A3_N_ZONE_LIMIT = 6.05
 ST_BANDS = ((1.0, "<= 1"), (1.1, "1-1.1"), (1.25, "1.1-1.25"), (float("inf"), "> 1.25"))   # St / 5, rule A1
 
 
@@ -66,7 +69,7 @@ RULES = (
          lambda c, k: c["Fr_N"] / c["C_iso281_N"], lambda c, k: 0.01 if k == "ball" else 0.02, operator.lt),
     Rule("A3", "few elements in the load zone", "the continuous integral J_r(eps) of Eq. 7.20 (sum -> integral)",
          f"N_zone = Z psi_l / pi < {A3_N_ZONE_LIMIT:g}" + (" (PROVISIONAL, fixed by N2b)" if A3_PROVISIONAL else ""),
-         "derivation D1 (approximation A1: sum to integral); limit from the phase band of N2b",
+         "derivation D1 (approximation A1: sum to integral); limit: +-5 % band over the phase, s001 N2b",
          "with few elements in the load zone the discrete sum of Eq. 7.17 departs from the integral J_r of Eq. 7.20 "
          "and depends on the phase of the element set (an element on the load line or not); N_zone, the mean "
          "number of elements in the zone, does not depend on the phase",

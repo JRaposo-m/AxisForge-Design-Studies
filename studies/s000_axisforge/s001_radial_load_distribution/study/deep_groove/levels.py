@@ -1,4 +1,7 @@
-"""Deep groove ball bearings: the levels of s001 (N0 one bearing, N1 the family) and their cases.
+"""Deep groove ball bearings: the levels of s001 (N0 one bearing, N1 the family, N2 the limits) and their cases.
+
+N2 has AxisForge cases (N2c, the St / 5 table) and the r03 analyses of ``n2`` (N2a phase, N2b band) as its
+``Level.extra``.
 
 Ratings: both levels declare C and C0 from ``study`` (``ratings``; the decision note of 2026-11-26 leaves the
 default open). N1 computes C0 once per geometry from the level's declared source, sets the load by
@@ -11,8 +14,9 @@ from __future__ import annotations
 from .._base import Level
 from ..common import E_STAR, S_UM
 from ..ratings import rating
-from .inputs import (DW_OVER_SECTION, ENVELOPES, K_CLASSES, N0_FR_N, N0_GEOMETRY, PHI_MAX_DEG, bearing,
-                     clearance_groups, conrad_Z)
+from . import n2
+from .inputs import (CATALOGUE_C_C0_KN, DW_OVER_SECTION, ENVELOPES, K_CLASSES, N0_FR_N, N0_GEOMETRY,
+                     N2_DW_OVER_SECTION, N2_P_OVER_C, N2_PHI_MAX_DEG, PHI_MAX_DEG, bearing, clearance_groups, conrad_Z)
 
 C_SOURCE, C0_SOURCE = "study", "study"
 N1_TOL = 1e-8
@@ -70,10 +74,35 @@ def cases_n1(level: Level, envelopes=None, dw_over_section=DW_OVER_SECTION) -> l
     return list(keys.values())
 
 
+def cases_n2(level: Level) -> list[dict]:
+    """N2c: one ASSUMED geometry per envelope (``N2_DW_OVER_SECTION``, ``N2_PHI_MAX_DEG``), every clearance group at
+    both limits, ``F_r = (P/C) C`` with C of the declared source (computed once per geometry, ``C_declared_N``)."""
+    out = []
+    for env, (d, D, _) in ENVELOPES.items():
+        Dpw, section = 0.5 * (d + D), 0.5 * (D - d)
+        Dw = round(N2_DW_OVER_SECTION * section, 3)
+        Z = conrad_Z(Dw, Dpw, N2_PHI_MAX_DEG)
+        label = f"{env}_Dw{Dw:g}_Z{Z}"
+        C = rating("C", level.C_source, "ball", bearing(0.0, envelope=env, Dw=Dw, Z=Z), {}, label)
+        cat_c, cat_c0 = CATALOGUE_C_C0_KN[env]
+        for group, limits in clearance_groups(d).items():
+            for bound, s in zip(("min", "max"), limits):
+                for p in N2_P_OVER_C:
+                    out.append({"bearing": bearing(1e-3 * s, envelope=env, Dw=Dw, Z=Z, label=label),
+                                "Fr_N": p * C, "C_declared_N": C,
+                                "tags": _tags(level.name, env, Dw, Z, float(s), p * C, clearance_group=group,
+                                              clearance_bound=bound, P_over_C=p, C_catalogue_kN=cat_c,
+                                              C0_catalogue_kN=cat_c0)})
+    return out
+
+
 LEVELS = {
     "N0": Level("N0", "Does the clearance sweep of one bearing follow Harris Eq. 7.22?", cases_n0,
                 C_source=C_SOURCE, C0_source=C0_SOURCE),
     "N1": Level("N1", "Do the geometries of the family collapse on eps(s_hat), and where do the ratings and the "
                       "continuous integral stop applying?",
                 cases_n1, C_source=C_SOURCE, C0_source=C0_SOURCE, tol=N1_TOL),
+    "N2": Level("N2", "Where do the continuous integral (phase of the ball set) and the rating approximation "
+                      "Eq. 7.24 stop holding?",
+                cases_n2, C_source=C_SOURCE, C0_source=C0_SOURCE, tol=N1_TOL, extra=n2.analyses),
 }

@@ -22,13 +22,13 @@ from ..common import E_MPA, E_STAR, NU
 from ..master import cp_hertz, jr_line, s_hat_master
 from .inputs import N0_FIGURE_FR_N, N0_FIGURE_S_UM
 
-FIGURES = {"N0": ("F0", "F1", "F2", "F3"), "N1": ("F4a", "F4b", "F5", "F6")}
+FIGURES = {"N0": ("F0", "F1", "F2", "F3"), "N1": ("F4a", "F4b", "F5", "F6"), "N2": ("F7", "F8", "F9")}
 F_GROOVE = 0.52   # r_i = r_e = f D_w, the AxisForge deep groove family (inputs.py)
 
 
 def figures(fam: Family, lv: str, out: dict, fig_dir: Path) -> list[Path]:
     """The figures of level ``lv`` (``FIGURES``) from the records of ``results.run_level``."""
-    return {"N0": _n0, "N1": _n1}[lv](fam, lv, out, Path(fig_dir))
+    return {"N0": _n0, "N1": _n1, "N2": _n2}[lv](fam, lv, out, Path(fig_dir))
 
 
 def colours_by(values, cmap: str = "viridis", fmt=str) -> dict:
@@ -185,4 +185,73 @@ def _n1(fam, lv, out, fig_dir):
                                               rf"$\tilde c_p = c_p/(E^* D_w^{{1/2}})$, mean {mean:.4f}; f = 0.52; "
                                               "the spread along gamma within one envelope is the clearance, "
                                               r"through AxisForge's $\cos\alpha_0$ (free contact angle)"))
+    return figs
+
+
+def _n2(fam, lv, out, fig_dir):
+    """F7 St(s_hat) over the phase by Z (2-DOF ring) and the 1-DOF error; F8 J_r,disc / J_r,cont - 1 against N_zone,
+    band over the phase by Z, AxisForge N1 points; F9 St / 5 on s_hat with the N2c AxisForge cases."""
+    tag, figs, t = f"{fam.name}_{lv}", [], out["tables"]
+    sweep, bnd, af, lims = t["s001_N2a_phase"], t["s001_N2b_band"], t["s001_N2b_axisforge"], t["s001_N2b_limits"]
+    cont = "continuous Eq. 7.20"
+    zs = sorted({r["Z"] for r in sweep})
+    by_z = {cont: "k", **colours_by(zs, fmt=lambda z: f"Z = {z}")}
+    recs = []
+    for Z in zs:
+        for sh in sorted({r["s_hat"] for r in sweep}):
+            rows = [r for r in sweep if r["Z"] == Z and r["s_hat"] == sh]
+            for src, f in (("max over phase", max), ("min over phase", min)):
+                recs.append({"s_hat": sh, "quantity": "St", "y": f(r["St_2dof"] for r in rows), "series": f"Z = {Z}",
+                             "source": src})
+            recs.append({"s_hat": sh, "quantity": "err", "series": f"Z = {Z}", "source": "max over phase",
+                         "y": 100.0 * max(abs(r["St"] / r["St_2dof"] - 1.0) for r in rows)})
+    line = [r for r in _master_line(fam.n, eps_lo=0.02) if r["quantity"] == "St5"]
+    recs = [{"s_hat": r["s_hat"], "quantity": "St", "y": r["St"], "series": cont, "source": "r03"} for r in line] + recs
+    figs.append(plots.load_zone_sweep(
+        recs, fig_dir, "F7_s001", variant=f"phase_{tag}", x="s_hat", x_label=r"$\hat s = (s/2)/\delta^*$",
+        log_x=True, colours=by_z, x_lim=(min(r["s_hat"] for r in sweep), max(r["s_hat"] for r in sweep)),
+        y_lim={"St": (3.0, 1.05 * max(r["St_2dof"] for r in sweep))},
+        panels={"St": r"$St = Z Q_{max} / F_r$ (2-DOF ring)", "err": r"$|St_{1DOF}/St_{2DOF} - 1|$ [%]"},
+        caption=f"N2a, r03: ball set rotated by psi_0 in [0, pi/Z] ({len(sweep) // len(zs) // len({r['s_hat'] for r in sweep})}"
+                " phases); dashed max (phase 0), dotted min over the phase;\nlower: error of the 1-DOF ring "
+                "(displacement along the load line, D1 H6) off the symmetric phases"))
+    zb = (6, 9, 12, 20, 30)                         # drawn; the limits use every Z of the band (N2_Z_BAND)
+    by_zb = {"AxisForge N1 (phase 0)": "0.5", **colours_by(zb, fmt=lambda z: f"Z = {z}")}
+    recs = [{"N_zone": a["N_zone"], "quantity": "dev", "y": 100.0 * a["R1"], "series": "AxisForge N1 (phase 0)",
+             "source": "AxisForge"} for a in af]
+    for r in (r for r in bnd if r["Z"] in zb):
+        recs += [{"N_zone": r["N_zone"], "quantity": "dev", "y": 100.0 * r["dev_max"], "series": f"Z = {r['Z']}",
+                  "source": "max over phase"},
+                 {"N_zone": r["N_zone"], "quantity": "dev", "y": 100.0 * r["dev_min"], "series": f"Z = {r['Z']}",
+                  "source": "min over phase"}]
+    figs.append(plots.load_zone_sweep(
+        recs, fig_dir, "F8_s001", variant=f"band_{tag}", x="N_zone", x_label=r"$N_{zone} = Z \psi_l / \pi$",
+        colours=by_zb, markersize=1.5, y_lim={"dev": (-30.0, 30.0)}, limits={"dev": 0.0},
+        x_marks={f"{r['tol']:.0%}: {r['N_zone_limit']:.2f}": r["N_zone_limit"] for r in lims
+                 if math.isfinite(r["N_zone_limit"])},
+        panels={"dev": r"$J_{r,disc} / J_{r,cont} - 1$ [%]"},
+        caption=f"N2b, r03 1-DOF ring at fixed eps, band over the phase, Z {', '.join(map(str, zb))} of "
+                f"{len(sorted({r['Z'] for r in bnd}))} (dashed max, dotted min);\ngrey: {len(af)} AxisForge N1 runs "
+                "(phase 0); vertical: N_zone above which every phase and Z stays within the tolerance (A3: 5 %)"))
+    st5 = [r for r in line]
+    recs = [{"s_hat": r["s_hat"], "quantity": "St5", "y": r["y"], "series": cont, "source": "r03"} for r in st5]
+    for sh in sorted({r["s_hat"] for r in sweep}):
+        rows = [r for r in sweep if r["s_hat"] == sh]
+        for src, f in (("max over phase and Z", max), ("min over phase and Z", min)):
+            recs.append({"s_hat": sh, "quantity": "St5", "y": f(r["St_2dof"] for r in rows) / 5.0,
+                         "series": "r03, Z 6-12", "source": src})
+    cases = [c for c in out["cases"] if c.get("s_hat", 0.0) > 0.0]
+    envs = list(dict.fromkeys(c["envelope"] for c in cases))
+    recs += [{"s_hat": c["s_hat"], "quantity": "St5", "y": c["St_over_5"], "series": c["envelope"],
+              "source": "AxisForge"} for c in cases]
+    top = max(r["y"] for r in recs if r["quantity"] == "St5" and r["s_hat"] <= max(c["s_hat"] for c in cases))
+    figs.append(plots.load_zone_sweep(
+        recs, fig_dir, "F9_s001", variant=f"st5_{tag}", x="s_hat", x_label=r"$\hat s = (s/2)/\delta^*$",
+        log_x=True, limits={"St5": 1.0}, colours={cont: "k", "r03, Z 6-12": "0.4"},
+        x_lim=(0.8 * min(c["s_hat"] for c in cases), 1.25 * max(c["s_hat"] for c in cases)),
+        y_lim={"St5": (0.75, 1.05 * top)},
+        y_spans={"St5": {"1-1.1": (1.0, 1.1), "1.1-1.25": (1.1, 1.25), "> 1.25": (1.25, 1.05 * top)}},
+        panels={"St5": r"$St/5 = Z Q_{max} / (5 F_r)$"},
+        caption=f"N2c: {len(cases)} AxisForge runs (phase 0), {len(envs)} envelopes (ASSUMED Z, D_w), clearance "
+                "groups C2-C5 at both limits,\nP/C 0.02-0.2; grey: r03 range over phase and Z 6-12 (2-DOF)"))
     return figs

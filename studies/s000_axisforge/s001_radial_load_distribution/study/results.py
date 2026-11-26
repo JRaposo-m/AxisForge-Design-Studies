@@ -172,18 +172,22 @@ def run_level(fam: Family, lv: str, results=RESULTS, *, draw: bool = True) -> di
         elements += rows
         judged.append({"case_id": cid, **judge(fam, bearing, case, rows)})
     crit = criteria(fam, lv, cases, judged)
-    seconds_cases = time.perf_counter() - t0          # generation, solves, ratings, judge and criteria
+    out = {"cases": cases, "elements": elements, "judge": judged, "criteria": crit, "findings": findings}
+    tables = {}
+    if level.extra is not None:                      # the level's own analyses (N2: r03), before the folder is cleared
+        tables, more = level.extra(fam, level, out, Path(results))
+        crit += more
+    seconds_cases = time.perf_counter() - t0          # generation, solves, ratings, judge, criteria, extra analyses
 
     out_dir = Path(results) / fam.name / lv
     if out_dir.exists():
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
     for name, recs in (("s001_cases", cases), ("s001_elements", elements), ("s001_judge", judged),
-                       ("s001_criteria", crit), ("findings", findings)):
+                       ("s001_criteria", crit), ("findings", findings), *tables.items()):
         write_records_csv(out_dir / f"{name}.csv", recs,
                           fields=None if recs else ["case_id", "rule", "name", "value", "limit", "source"])
-    out = {"cases": cases, "elements": elements, "judge": judged, "criteria": crit, "findings": findings,
-           "dir": out_dir}
+    out.update(tables=tables, dir=out_dir)
     figs = []
     if draw:
         figs = importlib.import_module(f"{__package__}.{fam.name}.figures").figures(fam, lv, out, out_dir / "figures")

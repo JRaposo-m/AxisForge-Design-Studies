@@ -20,6 +20,7 @@ from studies.s000_axisforge.s001_radial_load_distribution.study.application impo
 from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller import figures as roller_figures
 from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller.inputs import bearing as roller
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove import figures as ball_figures
+from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove import n2
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inputs import bearing as ball_bearing
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inputs import conrad_Z
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.levels import cases_n1
@@ -92,7 +93,7 @@ def test_conrad_Z():
 
 
 @pytest.mark.parametrize("family, level, count", [("deep_groove", "N0", 39), ("deep_groove", "N1", 3402),
-                                                  ("cylindrical_roller", "N0", 39)])
+                                                  ("deep_groove", "N2", 280), ("cylindrical_roller", "N0", 39)])
 def test_case_counts(family, level, count):
     lv = FAMILIES[family].levels[level]
     assert len(lv.cases(lv)) == count
@@ -175,7 +176,7 @@ def test_c_study_is_b_m_times_axisforge_at_zero_clearance():
 
 
 # ------------------------------------------------------------------------------------------- rules
-NOMINAL = {"stribeck": 4.4, "Fr_N": 5000.0, "C_iso281_N": 30000.0, "C0_N": 20000.0, "N_zone": 4.6,
+NOMINAL = {"stribeck": 4.4, "Fr_N": 5000.0, "C_iso281_N": 30000.0, "C0_N": 20000.0, "N_zone": A3_N_ZONE_LIMIT + 0.5,
            "Q_max_N": 2400.0, "Q_lim_N": 11000.0, "Z": 9, "s_um": 10.0, "k": 0.25}
 
 
@@ -290,6 +291,9 @@ def test_reduced_n1_end_to_end_and_export(tmp_path, monkeypatch):
     assert all(crit[i] == "PASS" for i in ("S0", "C0", "C1", "C2", "C3", "C5", "C6"))
     made = {p.name.split("_")[0] for p in (out["dir"] / "figures").glob("*.png")}
     assert made == set(ball_figures.FIGURES["N1"])
+    inside = n2.axisforge_in_band(out["dir"])                  # criterion B1 of N2 on these points
+    assert inside and max(a["outside"] for a in inside) <= n2.TOL_BAND
+    assert max(a["phase0_err"] for a in inside) <= n2.TOL_BAND
     monkeypatch.delenv("TESE_VAULT", raising=False)
     with pytest.raises(RuntimeError, match="TESE_VAULT"):
         export("deep_groove", "N1", tmp_path / "results")
@@ -304,6 +308,33 @@ def test_reduced_n1_end_to_end_and_export(tmp_path, monkeypatch):
     assert (dst / "s001_cases.csv").exists() and dst.is_relative_to(vault / "07_Data" / "studies" / "s001")
     with pytest.raises(RuntimeError, match="not empty"):
         export("deep_groove", "N1", tmp_path / "results", vault)
+
+
+# ------------------------------------------------------------------------------------------- N2 (r03)
+def test_2dof_ring_balances_and_equals_1dof_at_symmetric_phases():
+    from studies.r00_analytical_references.r03_load_zone import solve_ring_displacement
+    for frac in (0.0, 1.0, 0.37):
+        psi = n2.azimuths(9, frac)
+        one = solve_ring_displacement(9.0, psi_rad=psi, K_n=1.0, n=1.5, clearance_m=2.0)
+        two = n2.solve_2dof(9.0, psi, n=1.5, clearance=2.0, guess=one["delta_r_m"])
+        Q = two["Q_N"]
+        assert two["converged"] and abs(np.sum(Q * np.cos(psi)) - 9.0) <= 1e-9 and abs(np.sum(Q * np.sin(psi))) <= 1e-9
+        if frac in (0.0, 1.0):                       # symmetric set: no transverse force, same solution
+            assert np.max(np.abs(Q - one["Q_N"])) <= 1e-8 * Q.max()
+
+
+def test_band_phase0_is_the_discrete_sum():
+    """At phase 0 the band member is Eq. 7.17 (j_r_discrete) over the continuous J_r: AxisForge's R1."""
+    from studies.r00_analytical_references.r03_load_zone import sjovall_integrals
+    eps = 0.3
+    assert n2._dev_at(eps, 9, 0.0, 1.5) == pytest.approx(
+        j_r_discrete(eps, 2 * np.pi * np.arange(9) / 9) / sjovall_integrals(eps)["J_r"] - 1.0, abs=1e-12)
+
+
+def test_n_zone_limits_take_the_tail():
+    recs = [{"N": 1.0, "d": 0.3}, {"N": 2.0, "d": 0.01}, {"N": 3.0, "d": -0.06}, {"N": 4.0, "d": 0.04},
+            {"N": 5.0, "d": 0.01}]
+    assert n2.n_zone_limits(recs, "N", "d") == {0.02: 5.0, 0.05: 4.0, 0.10: 2.0}
 
 
 def test_level_rejects_unknown_source():

@@ -24,14 +24,16 @@ approximation Eq. 7.24, the static ratings)?
   `solve_contact` on the assembled bearing. Hypotheses H1-H6 of D1 hold by construction.
 - The cases are organised by **family** and **level** (`study.FAMILIES`): a family fixes the AxisForge solver
   (`kind`) and Harris's exponent `n`; a level fixes what is varied and the question.
-  - `deep_groove` (balls, `n = 3/2`): N0 one bearing, clearance sweep; N1 the geometries of the family.
+  - `deep_groove` (balls, `n = 3/2`): N0 one bearing, clearance sweep; N1 the geometries of the family; N2 the
+    limits of the continuous integral (phase of the ball set, r03) and of the rating approximation Eq. 7.24.
   - `cylindrical_roller` (`n = 10/9`): N0 one bearing, clearance sweep; N1 deferred (no catalogue geometry source).
 - Angular contact bearings are out: a single row with `alpha_0 > 0` carries no pure radial load (Harris
   Sec. 7.5.1); combined load is study s002 (D3).
 - Pure radial load, untilted rings, static. Clearance `s >= 0` (the families reject `s < 0`): branch `eps <= 0.5`.
 - **Phase 0 only in AxisForge.** AxisForge places the elements at `phi_j = 2 pi j / Z` from the load line whatever
   the load direction (`family.py`, `contact_solver.py`): an element always sits on the load line, the phase with the
-  largest `Q_max` (review F1.1; flagged as an AxisForge limitation). Every AxisForge statement below is at phase 0.
+  largest `Q_max` (review F1.1; flagged as an AxisForge limitation). Every AxisForge statement below is at phase 0;
+  N2 varies the phase with r03 (any azimuths) and confirms phase 0 as the phase of the largest `Q_max` (6.4).
 - Rollers: the family always applies the ISO reference profile (Eq. (41), R5-BE3), so the roller law is not a pure
   `delta^(10/9)`; roller runs are recorded against r03, not judged.
 
@@ -53,7 +55,9 @@ Package `study/` (run: section 9), one sub-package per family:
 - `<family>/inputs.py` the data and the bearing builder (`deep_groove`: `ENVELOPES`, `CLEARANCE`, N0 geometry and
   loads, N1 ranges, `K_CLASSES`, `bearing`, `conrad_Z`, `clearance_groups`; `cylindrical_roller`: `NU210`, N0 loads);
   `<family>/levels.py` the levels, their cases and declared rating sources; `<family>/figures.py` the figures
-  (`FIGURES`, section 7); `<family>/__init__.py` `FAMILY`.
+  (`FIGURES`, section 7); `<family>/__init__.py` `FAMILY`. `deep_groove/n2.py` the r03 analyses of N2 (a different
+  tool from the AxisForge cases, hence its own module): `phase_sweep`, `solve_2dof`, `band`, `n_zone_limits`,
+  `axisforge_in_band`, `st5_table`, `analyses` (the level's `Level.extra`, run by `run_level` after the cases).
 - `master.py` Harris's side, shared by the families: `j_r_discrete` (r03 Eq. 7.17 at a given `eps`), `s_hat_master` /
   `eps_master` (the master curve of D2 and its inverse), `cp_hertz` (exact Hertz `cp`, r02), `judge` (r03 at the
   same azimuths, `K_n`, `s`, `F_r`; r02 for C6), `criteria` (section 6), `jr_line`.
@@ -90,6 +94,17 @@ the load and the record), `Lambda = F_r / (Z E* D_w^2)` (the exact collapse grou
 
 The N1 ranges are first proposals (OPEN: José fixes them).
 
+**Deep groove, N2** (`study/deep_groove/inputs.py`, `N2_*`).
+- N2a, r03, dimensionless (`K_n = 1`, `delta* = 1`, `F_r = Z`, `s = 2 s_hat`): `Z` 6-12, 41 `s_hat` from 0.005 to 50
+  (the N1 range), 11 phases `psi_0 = i/10 pi/Z` (3157 states), each with r03's 1-DOF ring and a 2-DOF ring.
+- N2b, r03 1-DOF ring at fixed `eps` (`psi_l` 0.5-90 deg, 180 values), `Z` 6-12, 14, 16, 20, 24, 30 (the larger `Z`
+  because `N_zone <= Z/2` under pure radial load), 11 phases.
+- N2c, AxisForge (280 cases): one geometry per envelope, **ASSUMED** (`D_w / section` 0.60, `phi_max` 180 deg; no
+  printed `Z`, `D_w` of the 62xx bearings in the vault: searched Harris vol. 1-2, Hamrock 1983, ISO/TR 1281, ISO/TS
+  16281 and the SKF extract on 2026-11-26), every clearance group at both limits, `P / C` = 0.02, 0.05, 0.1, 0.2 with
+  `P = F_r` and C of ISO 281 (study). The SKF catalogue C, C0 (Explorer) are recorded beside the study ratings for
+  comparison only: the ASSUMED geometries give C 10-20 % and C0 8-18 % below the catalogue.
+
 **Cylindrical roller, N0** (39 runs): NU210-like (`NU210`), `D_we` 11, `L_we` 12, `D_pw` 70 mm, `Z` 14, 40 laminae
 (ASSUMED geometry); same `s`; `F_r` = 2, 10, 40 kN.
 
@@ -125,8 +140,8 @@ error.
 R1, balls, N1 (3402 cases, phase 0): `J_r / J_r,cont - 1` from -12.7 % to +132 %. By ball count: `Z = 6` -6.2 % to
 +132 %, `Z = 9` -11.3 % to +38 %, `Z = 12` -11.4 % to +2.4 %. The large positive values are the light loads with
 clearance: one ball loaded, `J_r = 1/Z`, while the continuous `J_r(eps)` tends to 0 (worst: 6204, `D_w` 8.1, `Z` 6,
-`s` 48 um, `k` 0.005, `eps` 0.037). Over the 542 cases where no rule fires (6.3) R1 lies between -0.61 % and
-+0.56 % and R2 between -0.0001 and +0.0004. R2 over all cases: -0.019 to +0.006 (figure F4a, lower panel).
+`s` 48 um, `k` 0.005, `eps` 0.037). Over the 1084 cases where only A3 fires (A1, A2, A4 pass; 6.3) R1 lies between
+-3.7 % and +1.4 % and R2 between -0.0009 and +0.0022. R2 over all cases: -0.019 to +0.006 (figure F4a, lower panel).
 
 C4 and R1, rollers: `Z Q_max / F_r` and `J_r` depend on the load: the ISO reference profile (crowning) shortens the
 contact at light load, so the roller behaves close to point contact (`n = 1.5`) at 2 kN and moves toward line contact
@@ -172,18 +187,24 @@ rule names the equation it limits. A rule fires (a finding) when its condition i
 |---|---|---|---|---|
 | A1 | `St = Z Q_max / F_r > 5` (continuous curve: `s_hat > 1.32`); `St / 5` in bands <= 1, 1-1.1, 1.1-1.25, > 1.25 | Eq. 7.24 and the ratings on it | Harris Eqs 7.24, 9.5; rating condition 4 "only a nominal internal clearance" (PDF p. 259) | `Q_max` of the discrete solver, not `5 F_r / Z` |
 | A2 | `F_r < 0.01 C` (balls), `0.02 C` (rollers), always the ISO 281 C | the static model | SKF PUB BU/P1 10000/2 (2015) p. 86 (roller value to confirm) | skidding check, minimum load |
-| A3 | `N_zone = Z psi_l / pi < 4` (**PROVISIONAL**, fixed by N2b) | the continuous integral (sum -> integral) | D1 (A1) | discrete solver over the phase |
+| A3 | `N_zone = Z psi_l / pi < 6.05` (N2b: +-5 % over every phase) | the continuous integral (sum -> integral) | D1 (A1), s001 N2b | discrete solver over the phase |
 | A4 | `Q_max > Q_lim` (balls 4200 MPa; rollers `C0 / (0.2 Z)` of Eq. 9.9) | the static rating and the elastic law | Harris Eqs 9.5-9.9, Table 9.1 | static safety `s0 = C0 / P0` (ISO 76) |
 
 A1: `St = 5` is `eps` = 0.345, a load zone of about 144 deg (zero clearance: 4.37, 180 deg); above it the most loaded
 element carries `St / 5` times what Eq. 7.24 and the ratings assume. The clearances of N1 are unmounted (ISO 5753-1):
 fits and temperature reduce them in service. A2: the SKF general rule; the speed- and viscosity-dependent minimum load
-of deep groove bearings is not evaluated by a static study. A4 for rollers is the rating's condition on the total
-roller load, not a computed contact stress (the ISO profile).
+of deep groove bearings is not evaluated by a static study. A3: the limit is the `N_zone` above which the discrete
+`J_r` stays within +-5 % of the continuous one over every phase of the ball set (6.4); under pure radial load
+`N_zone <= Z/2`, so A3 fires on every bearing with `Z <= 12`, i.e. on every case of N0, N1 and N2: the continuous
+`J_r` of Eq. 7.20 is never within +-5 % over all phases for these bearings. On the unsafe side only (continuous `J_r`
+too large, `Q_max` underestimated, phase 0) the 5 % limit is `N_zone` 2.42. OPEN for José: keep A3 two-sided (as
+specified) or one-sided. A4 for rollers is the rating's condition on the total roller load, not a computed contact
+stress (the ISO profile).
 
 The counts of fired rules follow from the chosen domain (load classes, clearances), not from the family (review
 F3.1); the content is the boundaries in the plane `(s_hat, k)` (figure F4b): A1 `s_hat = 1.32`, A2
-`k = 0.01 C / C0` (`C / C0` = 1.25-2.15 in N1), A4 `k = 5 / St(s_hat)`. N1 `St / 5` bands: <= 1 on 1620 cases,
+`k = 0.01 C / C0` (`C / C0` = 1.25-2.15 in N1), A4 `k = 5 / St(s_hat)`. With A3 at 6.05 no deep groove case of
+N0-N2 passes every rule (A1, A2, A4 counts in `_summary.md`). N1 `St / 5` bands: <= 1 on 1620 cases,
 1-1.1 on 554, 1.1-1.25 on 524, > 1.25 on 704; at the common load `k = 0.1`, 188 of 486 cases are <= 1 and 38 above
 1.25. Roller N0: A1 fires at 10 kN with `s` = 40 um (`St` 5.41, `k` 0.15), a normal load at a normal clearance; Harris
 calls Eq. 7.24 "also a valid approximation for radial roller bearings having nominal radial clearance" (PDF p. 159):
@@ -191,6 +212,48 @@ for this roller model it is optimistic.
 `s001_application_report.txt` gives, per bearing with findings, the data, the ratings with their source and each
 finding (value vs limit, the load cases affected, why, recommended analysis); `findings.csv` has one row per case
 and fired rule.
+
+### 6.4 N2: the phase of the ball set, the limit of the continuous integral, the rating approximation
+Criteria of N2 beside C0-C6 of its AxisForge cases: **B1** every AxisForge N1 point (phase 0) lies inside the r03
+band over the phase at its `Z` and `eps`, and equals its phase-0 member (`1e-6`); **B2** the A3 limit of
+`application.py` is the 5 % `N_zone` of the run (rounded up within 0.05); R3-R6 recorded.
+
+Stop criteria and results (run of 2026-11-26):
+- N2a, phase of the largest `St`: with the 2-DOF ring, phase 0 on 287 of 287 `(Z, s_hat)`. r03's 1-DOF ring (H6 of D1)
+  puts it elsewhere on 42 of 287: off the symmetric phases (0, `pi/Z`) the 1-DOF ring leaves a transverse force up to
+  0.475 `F_r` and `St_2DOF / St_1DOF - 1` reaches 42 % (at `psi_0 = pi/(2Z)`: 0.27 `F_r`, 31 %), both at one- or
+  two-ball zones; at `psi_0 = pi/(2Z)`, for
+  `N_zone >= 3` the transverse force is at most 0.030 `F_r` and the `St` error 1.1 %, for `N_zone >= 4` 0.016 `F_r`
+  and 0.5 %. So the 1-DOF ring of Harris and r03 is enough at the symmetric phases and in wide zones only.
+  `St` over the phase (2-DOF): at zero clearance from 3.46 to 4.43 (`Z` 6, spread 28 %) and 4.15 to 4.36 (`Z` 12,
+  5 %); at large `s_hat` the spread reaches 73 % (`Z` 6) to 93 % (`Z` 12): one ball at phase 0, two at `pi/Z` (F7).
+- N2b, the limit of the continuous integral: band of `J_r,disc / J_r,cont - 1` over the phase (`s001_N2b_band_table`):
+
+  | `N_zone` | 1-2 | 2-3 | 3-4 | 4-5 | 5-6 | 6-7 | 7-8 | 8-9 | 9-10 | 10-11 |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | band half-width (max) | 82 % | 42 % | 13.8 % | 7.0 % | 4.1 % | 2.8 % | 2.0 % | 1.5 % | 1.1 % | 0.9 % |
+  | largest abs. deviation | (no ball at some phase) | 70 % | 26 % | 12.1 % | 8.1 % | 5.2 % | 4.0 % | 2.9 % | 2.2 % | 1.9 % |
+
+  The continuous `J_r` is within 2 %, 5 %, 10 % over every phase for `N_zone` >= 9.50, 6.04, 4.50 (1-DOF band,
+  `Z` 6-30; the 2-DOF sweep gives 4.49 at 10 % and cannot reach 5 % with `Z <= 12`). A3 = 6.05. On the unsafe side
+  only (phase 0, `Q_max` underestimated) the limits are 4.17, 2.42, 2.23. B1: 3353 AxisForge N1 points inside the
+  band, largest distance 9.4e-10 (F8).
+- N2c, where `St <= 5` holds (Eq. 7.24 conservative), AxisForge, phase 0 (the largest `St`, N2a), `St / 5` from the
+  group's lower to upper clearance limit (ASSUMED geometry, unmounted clearance, `s001_N2c_St5_table.csv`):
+
+  | group | `P/C` 0.02 | 0.05 | 0.1 | 0.2 |
+  |---|---|---|---|---|
+  | C2 | 0.87-1.10 | 0.87-0.99 | 0.87-0.95 | 0.87-0.92 |
+  | CN | 0.95-1.29 | 0.92-1.11 | 0.90-1.03 | 0.89-0.97 |
+  | C3 | 1.08-1.40 | 0.98-1.20 | 0.94-1.09 | 0.91-1.01 |
+  | C4 | 1.22-1.50 | 1.08-1.28 | 1.00-1.14 | 0.95-1.05 |
+  | C5 | 1.34-1.70 | 1.14-1.38 | 1.04-1.23 | 0.98-1.10 |
+
+  (range over the seven envelopes 6204-6220; per envelope in the CSV.) `St <= 5` holds over the whole group for C2
+  from `P/C` 0.05 and for CN at `P/C` 0.2, in every envelope; only at the lower clearance limit for CN at 0.02-0.1,
+  C3 at 0.1-0.2 and C4 at 0.2; for C5 nowhere, and C4 fails almost everywhere (`St/5` up to 1.70 at `P/C` 0.02, C5): there the ratings
+  underestimate `Q_max` by up to 70 %. 40 of 140 cells hold at both limits (R6). Light loads with large clearance are
+  where Eq. 7.24 is unconservative, as Harris's rating condition 4 (nominal clearance) says.
 
 ## 7. Figures (drawn by `studies/outputs/l000_axisforge/plots/bearing_loads.py`, in `results/<family>/<level>/figures/`)
 Each file name starts with its id (`<id>_s001_bearing_loads_<function>_<variant>.png`). The ids are declared in
@@ -220,13 +283,22 @@ N1, deep groove (`load_zone_sweep`, variant suffix `deep_groove_N1`):
   and exact Hertz (r02). The spread along `gamma` within one envelope is the clearance, through AxisForge's
   `cos(alpha_0)` (F1.4).
 
+N2, deep groove (`load_zone_sweep`, variant suffix `deep_groove_N2`):
+- F7 `phase`: upper `St` against `s_hat` by `Z` (2-DOF ring), dashed the max over the phase (phase 0), dotted the
+  min, line the continuous `1 / J_r`; lower the error of the 1-DOF ring, `max |St_1DOF / St_2DOF - 1|` over the phase.
+- F8 `band`: `J_r,disc / J_r,cont - 1` [%] against `N_zone`, band over the phase for `Z` 6, 9, 12, 20, 30 (the limits
+  use all `Z`), the AxisForge N1 points (phase 0) in grey, vertical lines at the 10 %, 5 % (A3), 2 % limits.
+- F9 `st5`: `St / 5` against `s_hat`, the N2c AxisForge cases by envelope, the continuous line, the r03 range over
+  phase and `Z` 6-12, the line at 1 and the bands of A1.
+
 ## 8. Depends on
 AxisForge (ISO/TS 16281 ball and roller solvers, `solve_contact`); v003 (families validated); r03 `load_zone`;
 r02 `hertz`; derivations D1, D2, D4.
 
 ## 9. How to run, results
 `python -m studies.s000_axisforge.s001_radial_load_distribution.study [--family F] [--level L] [--export]`
-(all families and levels by default; about 17 s, N1 about 12 s). Tests:
+(all families and levels by default, in the order N0, N1, N2: N2 reads the N1 folder; about 50 s, N1 about 16 s,
+N2 about 28 s). Tests:
 `pytest studies/s000_axisforge/s001_radial_load_distribution/tests`.
 
 `results/<family>/<level>/` is cleared and rewritten at each run: `_run.json` (repository and AxisForge commits with

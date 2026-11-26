@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 from axisforge.core.machine_elements.bearings import Bearing, BearingCatalog, DeepGrooveBallFamily
 
 from ..common import STEEL
@@ -46,6 +47,24 @@ PHI_MAX_DEG = (165.0, 180.0, 195.0)      # ASSUMED: Conrad assembly limit; the 6
 # 0.02-0.25 is k about 0.03-0.4. 0.005 (below: minimum load, A2) and 1.5 (above: static overload, A4) are the
 # demonstrations outside that range.
 K_CLASSES = (0.005, 0.03, 0.06, 0.1, 0.2, 0.4, 1.5)
+
+# ---- N2 domain (r03, dimensionless: K_n = 1, delta* = 1, F_r = Z, s = 2 s_hat)
+N2_Z = tuple(range(6, 13))                       # the ball counts of N1 (N2a)
+# N2b band: also larger Z, because N_zone <= Z/2 under pure radial load and the 5 % and 2 % limits lie above 6
+N2_Z_BAND = N2_Z + (14, 16, 20, 24, 30)
+N2_PHASES = 11                                   # psi_0 = i/(N2_PHASES - 1) * pi / Z, i = 0..10 (0 and pi/Z symmetric)
+N2_S_HAT = tuple(float(x) for x in np.geomspace(0.005, 50.0, 41))   # covers the N1 s_hat range (0.0055-45)
+N2_PSI_L_DEG = tuple(float(x) for x in np.linspace(0.5, 90.0, 180))   # band of N2b at fixed eps = (1 - cos psi_l)/2
+#                                                  (eps <= 0.5: half zone angle psi_l <= 90 deg, Harris Eq. 7.13)
+N2_TOLERANCES = (0.02, 0.05, 0.10)               # |J_r,disc / J_r,cont - 1| for the A3 limit on N_zone
+# N2c: one geometry per envelope. ASSUMED (no printed Z, D_w of 62xx bearings in the vault: searched 2026-11-26,
+# Harris vol. 1-2, Hamrock 1983, ISO/TR 1281, ISO/TS 16281, the SKF extract): the middle of the N1 ranges.
+N2_DW_OVER_SECTION, N2_PHI_MAX_DEG = 0.60, 180.0
+N2_P_OVER_C = (0.02, 0.05, 0.1, 0.2)             # P = F_r (pure radial), C of ISO 281 (study); review F3.1 range
+# Catalogue ratings of the real bearings, for comparison only (SKF Explorer, includes material gains):
+# SKF PUB BU/P1 10000/2 PT.BR (2015) printed pp. 324-332, vault 80_Inbox/2026-11-25/skf_catalogue_extract [kN]
+CATALOGUE_C_C0_KN = {"6204": (13.5, 6.55), "6206": (20.3, 11.2), "6208": (32.5, 19.0), "6210": (37.1, 23.2),
+                     "6212": (55.3, 36.0), "6216": (72.8, 55.0), "6220": (127.0, 93.0)}
 
 
 def clearance_groups(d_mm: float) -> dict[str, tuple[int, int]]:

@@ -20,7 +20,9 @@ class Level:
 
     ``C_source``, ``C0_source``: the declared source of the basic dynamic and static radial ratings, one of
     ``RATING_SOURCES`` (``ratings.rating``); never switched at run time. ``tol``: the AxisForge solver tolerance
-    (``None``: the solver default, 1e-6).
+    (``None``: the solver default, 1e-6). ``extra``: further analyses of the level after its cases,
+    ``extra(family, level, out, results) -> ({table name: records}, criteria rows)`` (``results.run_level``; N2:
+    the r03 analyses).
     """
     name: str
     question: str
@@ -28,6 +30,7 @@ class Level:
     C_source: str = "study"
     C0_source: str = "study"
     tol: float | None = None
+    extra: Callable | None = None
 
     def __post_init__(self):
         for src in (self.C_source, self.C0_source):
