@@ -188,8 +188,8 @@ clearance: one ball loaded, `J_r = 1/Z`, while the continuous `J_r(eps)` tends t
 
 Rollers, N0: C1 and C3 pass at 9.6e-11 against r03 with the roller's own law (`s001_roller_law.csv`, the tabulated
 `Q(delta)` of one roller); with the power law `n = 10/9` instead C3 would be 1.2e-1. The law itself is D5's: C7a 4.4e-16
-(AxisForge = the lamina sum written from ISO alone), C7 `abs(e)/bound` 0.97 at most (`abs(e)` 2.95e-3 at `u` 16.2,
-the first-order end error `0.77/(n_s u)`; the review found the same 0.97). The law is not a power: the continuous
+(AxisForge = the lamina sum written from ISO alone), C7 `abs(e)/bound` 0.97 at most, at `u` 16.2 (`abs(e)` 1.20e-3,
+the first-order end error `0.77/(n_s u)`; the review found the same 0.97); the largest `abs(e)` is 2.95e-3 at `u` 5.55. The law is not a power: the continuous
 exponent `n_eff(u)` at the most loaded roller with `s = 0` is 1.506 at 2 kN (`u` 0.829, `delta_r` 6.4 um), 1.363 at
 10 kN (`u` 2.496, 19.2 um), 1.211 at 40 kN (`u` 7.200, 55.4 um) (F11; the 40-lamina finite difference ripples around
 it, 1.506 / 1.355 / 1.209, recorded only). So the crowned roller is point-like at light load (29/18) and approaches
@@ -197,8 +197,9 @@ line contact (10/9) only at heavy load, which is why `Z Q_max / F_r` at `s = 0` 
 4.301 (10 kN), 4.187 (40 kN), against the continuous ring of D5 4.387, 4.298, 4.184 and Stribeck's 4.08 (Eq. 7.25;
 r03 4.085 with 10/9, 4.077 with 1.1). Over `k` 0.01-3 (R10, F12) phase 0 stays within 0.2 % of the continuous ring
 (4.42 to 4.11); the other symmetric phase `pi/Z` is 3.0-4.0 % lower (r03 with the AxisForge law): the phase moves
-`St` as much as the load does (review N-5). The F3 points lie between the curves `n = 29/18` and `n = 10/9` of
-Eq. 7.20, the two limits of D5; they are bounds, not judges (review N-3). C10: `C_study / C_axisforge` = 1.1 exactly.
+`St` as much as the load does (review N-5). 38 of the 39 F3 points lie between the curves `n = 29/18` and
+`n = 10/9` of Eq. 7.20, the two limits of D5; the 2 kN, 120 um point (`eps` 0.078, few rollers loaded) lies 0.28 %
+below the `n = 29/18` curve (finite `Z`). The curves are bounds of the continuous ring, not judges (review N-3). C10: `C_study / C_axisforge` = 1.1 exactly.
 
 ### 6.1 Solver tolerance
 N1 solves with `tol = 1e-8` (`Level.tol`). With AxisForge's default 1e-6 one N1 run (6210, `D_w` 13.0, `Z` 9,
@@ -251,7 +252,8 @@ of deep groove bearings is not evaluated by a static study. A3: the limit is the
 `J_r` of Eq. 7.20 is never within +-5 % over all phases for these bearings. On the unsafe side only (continuous `J_r`
 too large, `Q_max` underestimated, phase 0) the 5 % limit is `N_zone` 2.42. OPEN for José: keep A3 two-sided (as
 specified) or one-sided. A4 for rollers is the rating's condition on the total roller load, not a computed contact
-stress (the ISO profile).
+stress (the ISO profile); in the groups of D5 it is `Phi(u_max) = 5 F_hat(k = 1)`, `u_max` 12.0-13.5 over the N1
+geometries (R12).
 
 The counts of fired rules follow from the chosen domain (load classes, clearances), not from the family (review
 F3.1); the content is the boundaries in the plane `(s_hat, k)` (figure F4b): A1 `s_hat = 1.32`, A2
@@ -330,7 +332,7 @@ Results (run of 2026-11-26): S0, C0-C4, C7a, C7, C8, C10 pass on 3024 cases and 
 7.9e-12, C3 7.9e-12, C7a 6.7e-16, C7 `abs(e)/bound` 0.97, C8 5.4e-16 (the lamina model is exactly similar in
 `(s_hat_p, F_hat, Z, n_s)`: one surface for every envelope). Domain: `s_hat_p` 0.30-9.5, `F_hat` 0.015-5.1, `u_max`
 0.25-18.3, `F_hat / k` 2.98-3.43 (D5 Eq. `F_hat(k)`, exact, test). By load class the most loaded roller sits at
-`u_max` 0.25-0.64 (`n_eff` 1.53-1.58, loaded length 47-59 %) at `k` 0.005, 1.8-3.0 (1.34-1.42) at 0.1, 4.9-7.0
+`u_max` 0.25-0.64 (`n_eff` 1.53-1.58, loaded length 47-69 %) at `k` 0.005, 1.8-3.0 (1.34-1.42) at 0.1, 4.9-7.0
 (1.21-1.26) at 0.4 and 14-18 (1.15-1.16) at 1.5: the practical range lies in the transition, as N0.
 - Surface (F13): every case lies on the continuous surface `E(s_hat_p; F_hat)` of D5 within `eps` -0.0089 to +0.0074
   (the finite `Z` at phase 0, N2); the two limit curves bound the lightest (`n = 29/18`) and the heaviest
@@ -356,23 +358,27 @@ sum `lamina_phi`, = AxisForge's law by C7a) and lies inside it (`1e-6`); R3-R6, 
 
 Results (run of 2026-11-26):
 - N2a: phase 0 gives the largest `St` on 1209 of 1209 `(Z, F_hat, s_hat_p)` (2-DOF), as for balls; spread over the
-  phase at `s = 0`: 0.7-10.4 % (`F_hat` 0.1), 0.7-9.0 % (`F_hat` 2), up to 97 % at large `s_hat_p` (one roller at
+  phase at `s = 0`: 0.8-10.4 % (`F_hat` 0.1), 0.7-9.0 % (`F_hat` 2), up to 97 % at large `s_hat_p` (one roller at
   phase 0, two at `pi/Z`; F16). The 1-DOF ring leaves a transverse force up to 0.31 `F_r` and an `St` error up to 77 %
   off the symmetric phases; for `N_zone >= 3` at most 0.043 `F_r` and 1.7 %, for `N_zone >= 4` 0.023 `F_r` and 1.1 %.
 - N2b, band of `J_r,disc / J_r,cont - 1` over the phase (F17, `s001_N2_band_vs_ball`), rollers per `F_hat` against
-  the balls at equal `N_zone`:
+  balls run through the same procedure (`ball_band`: law `u^1.5`, fixed load, same `Z`, `s_hat_p` and phases; the
+  deep groove N2b band is at fixed `eps` on a `psi_l` grid with `Z` 6-30 and differs from it below `N_zone` 4: 82 /
+  42 / 13.8 % there, close review I-1), at equal `N_zone`:
 
   | `N_zone` | 1-2 | 2-3 | 3-4 | 4-5 | 5-6 | 6-7 | 7-8 | 8-9 |
   |---|---|---|---|---|---|---|---|---|
-  | balls, half-width max | 82 % | 42 % | 13.8 % | 7.0 % | 4.1 % | 2.8 % | 2.0 % | 1.5 % |
+  | balls (same procedure), half-width max | 62 % | 39 % | 7.7 % | 6.5 % | 4.1 % | 2.6 % | 2.0 % | 1.4 % |
   | rollers `F_hat` 0.1 / 0.5 / 2 | 77 / 58 / 39 % | 39 / 37 / 33 % | 8.4 / 6.3 / 6.1 % | 6.3 / 6.0 / 6.1 % | 4.2 / 3.8 / 3.4 % | 2.5 / 2.4 / 2.4 % | 2.0 / 1.8 / 1.7 % | 1.4 / 1.3 / 1.2 % |
 
   The continuous ring of D5 is within 2, 5, 10 % over every phase and `Z` for `N_zone` >= 9.69, 6.09, 4.51 (per
   `F_hat`: 9.69 / 9.14 / 8.83, 6.09 / 5.76 / 5.40, 4.51 / 4.22 / 3.95): the ball limits (9.50, 6.04, 4.50) hold for
-  rollers within 0.2 in `N_zone`; the heavier the load (law closer to 10/9), the narrower the band. Below
-  `N_zone` 3 the roller band is narrower than the ball band at heavy load (39 % against 82 % in 1-2). A roller A3 limit
-  is therefore not needed apart from the ball one; it stays recorded until José decides A3 (6.3).
-  B1: 2730 AxisForge N1 points, phase-0 error and distance outside the band 7.9e-12.
+  rollers within 0.2 in `N_zone`; the heavier the load (law closer to 10/9), the narrower the band. From
+  `N_zone` 4 up rollers and balls agree within 0.7 points; below, the light roller (`F_hat` 0.1, exponent near 29/18)
+  is wider than the ball (77 % against 62 % in 1-2) and the heavy one narrower (39 %). A roller A3 limit is therefore
+  not needed apart from the ball one; it stays recorded until José decides A3 (6.3).
+  B1: 2730 AxisForge N1 points (`s > 0`) equal the phase-0 member of their band within 7.9e-12 (so they lie inside
+  it; the 294 `s = 0` points are N0's F12 question).
 - N2c, `St / 5` (AxisForge, phase 0, one ASSUMED geometry per envelope, `D_we / section` 0.55, gap 0.30, unmounted
   clearance; `s001_N2c_St5_table.csv`), from the group's lower to upper limit, range over the seven envelopes:
 
@@ -386,7 +392,7 @@ Results (run of 2026-11-26):
 
   `St <= 5` holds over a whole group in 1 of 140 cells (NU220, C2, `P/C` 0.2) and at the group's lower limit in 27.
   For these rollers Eq. 7.24 is optimistic with any clearance above C2 at practical loads (balls, 6.4: 40 of 140
-  cells): the roller clearances are large against `delta_p` (`s_hat_p` 2-10 for CN-C5) and the light-load law
+  cells): the roller clearances are large against `delta_p` (`s_hat_p` 1.6-8.7 for CN-C5 in N2c, up to 9.5 in N1) and the light-load law
   (exponent above 1.5) narrows the zone further. Harris's "valid approximation ... nominal radial clearance"
   (PDF p. 159) does not hold for the ISO reference profile.
 
@@ -443,7 +449,7 @@ N2, rollers (`load_zone_sweep`, variant suffix `cylindrical_roller_N2`):
 - F16 `phase`: one panel per `F_hat`, `St` against `s_hat_p` (2-DOF ring, law `Phi`), max (dashed) and min (dotted)
   over the phase for `Z` 9, 12, 15, 19; line the continuous ring.
 - F17 `band`: `J_r,disc / J_r,cont - 1` [%] against `N_zone`, max and min over the phase per `(Z, s_hat_p)` coloured by
-  `F_hat`, the ball band (`|dev|` max per bin, deep groove N2b) in black, the AxisForge N1 points (phase 0) in grey,
+  `F_hat`, the same for balls (law `u^1.5`, same procedure) in black, the AxisForge N1 points (phase 0) in grey,
   vertical lines at the 10, 5, 2 % limits.
 - F18 `st5`: `St / 5` against `s_hat_p`, the N2c AxisForge cases by envelope, the continuous ring at the lightest and
   heaviest `P/C`, the line at 1 and the bands of A1.
@@ -458,9 +464,8 @@ r02 `hertz`; derivations D1, D2, D4, D5.
 
 ## 9. How to run, results
 `python -m studies.s000_axisforge.s001_radial_load_distribution.study [--family F] [--level L] [--export]`
-(all families and levels by default, in the order N0, N1, N2: N2 reads the N1 folder, the roller N2 also the
-deep groove N2 folder; about 40 s, N1 about 12 s,
-N2 about 22 s, as in `results/_summary.md`). Tests:
+(all families and levels by default, in the order N0, N1, N2: N2 reads the N1 folder; about 6.5 min: deep groove
+about 40 s (N1 13 s, N2 21 s), rollers N1 about 170 s, N2 about 160 s, as in `results/_summary.md`). Tests:
 `pytest studies/s000_axisforge/s001_radial_load_distribution/tests`.
 
 `results/<family>/<level>/` is cleared and rewritten at each run: `_run.json` (repository and AxisForge commits with
