@@ -25,7 +25,9 @@ from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inpu
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inputs import conrad_Z
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.levels import cases_n1
 from studies.s000_axisforge.s001_radial_load_distribution.study.master import (TOL_C1, TOL_C3, TOL_C5, TOL_C6,
-                                                                               eps_master, j_r_discrete, judge, n_eff,
+                                                                               TOL_C7A, eps_master, j_r_discrete,
+                                                                               judge, law_check, n_eff,
+                                                                               roller_groups, roller_lamina_sum,
                                                                                roller_law, s_hat_master)
 from studies.s000_axisforge.s001_radial_load_distribution.study.ratings import (P_LIMIT_MPA, RATING_STEEL, c0_study,
                                                                                 c_study, q_limit_ball, rating,
@@ -335,6 +337,35 @@ def test_roller_n0_judged_with_its_own_law(n0_runs):
     assert max(k["C1_dQ_over_Qmax"] for k in judged) <= TOL_C1
     ne = {k["Fr_N"]: k["n_eff"] for k in judged if k["s_um"] == 0.0}
     assert ne[2_000.0] > ne[10_000.0] > ne[40_000.0] > 10.0 / 9.0      # point-like at light load, toward line
+
+
+def test_roller_lamina_sum_c7a_c7_and_groups():
+    """C7a: AxisForge's roller law = the lamina sum written from ISO alone; C7 within the midpoint bound; F_hat of
+    k = F_r / C0 (C0 Harris Eq. 9.9) is D5 Eq. F_hat(k), 44 / (35 948 0.0007^(10/9)) = 3.9194 (review row 24)."""
+    b = roller(0.0)
+    law = roller_law(b)
+    for d_mm in (0.002, 0.02, 0.08):
+        assert law(np.array([1e-3 * d_mm]))[0] == pytest.approx(roller_lamina_sum(11.0, 12.0, 40, d_mm), rel=1e-12)
+    chk = law_check(b)
+    assert chk["C7a_rel"] <= TOL_C7A and chk["C7_ratio"] <= 1.0
+    with pytest.raises(ValueError, match="2.5 D_we"):
+        roller_lamina_sum(10.0, 26.0, 40, 0.01)
+    g, k = 11.0 / 70.0, 0.3
+    F_hat = roller_groups(b, k * c0_study("roller", b))["F_hat"]
+    coef = 44.0 / (35948.0 * 0.0007 ** (10 / 9))
+    assert coef == pytest.approx(3.9194, abs=1e-4)
+    assert F_hat == pytest.approx(coef * k * (1 - g) * (12.0 / 11.0) ** (1 / 9), rel=1e-12)
+
+
+def test_roller_n0_phase_a_criteria(n0_runs):
+    """N0 rollers: C7a, C7, C10 pass; the most loaded roller sits at the u of the review (0.829, 2.496, 7.200)."""
+    _, outs, _ = n0_runs
+    crit = {r["id"]: r["verdict"] for r in outs["cylindrical_roller"]["criteria"]}
+    assert crit["C7a"] == crit["C7"] == crit["C10"] == "PASS" and crit["C9"] == "RECORD"
+    u = sorted(round(c["u_max"], 3) for c in outs["cylindrical_roller"]["cases"] if c["s_um"] == 0.0)
+    assert u == [0.829, 2.496, 7.2]
+    st = outs["cylindrical_roller"]["tables"]["s001_N0_St_zero_k"]
+    assert max(abs(r["St_AF"] / r["St_cont"] - 1) for r in st) <= 2.5e-3      # lamina and finite Z at phase 0
 
 
 # ------------------------------------------------------------------------------------------- N2 (r03)

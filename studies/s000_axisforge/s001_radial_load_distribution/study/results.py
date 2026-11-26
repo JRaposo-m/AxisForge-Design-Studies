@@ -33,10 +33,12 @@ from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.con
     ISO16281BallSolver, ISO16281RollerSolver)
 from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.validation import check_bearing_ready
 
+from studies.r00_analytical_references.r03_load_zone import n_eff_roller
+
 from . import application, common, ratings as _ratings, report
 from ._base import Family
 from .application import RULES, apply_rules
-from .master import BALANCE_RTOL, TOLERANCES, criteria, judge
+from .master import BALANCE_RTOL, TOLERANCES, criteria, judge, roller_groups
 from .ratings import ratings
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
@@ -106,7 +108,16 @@ def records(family: Family, bearing, result, Fr_N: float, tags: dict | None = No
                     delta_star_mm=delta_star, s_hat=0.5 * s / delta_star,
                     cp_tilde=cp / (common.E_STAR * math.sqrt(float(bearing.Dw))),
                     C5_delta_a_err_mm=abs(float(result.delta_a) + bearing.A * math.sin(bearing.alpha_0)))
-    elements = [{**tags, "family": family.name, "s_um": case["s_um"], "Fr_N": Fr_N, "j": j,
+    else:
+        # rollers, derivation D5: the groups s_hat_p, F_hat and the state of the most loaded roller (on the load
+        # line at phase 0): u_max = (delta_r - s/2) / delta_p, its loaded length fraction lambda_c = sqrt(1 - e^-u)
+        # and the continuous exponent n_eff(u) (r03; the review keeps these as descriptors, not as a rule A5)
+        g = roller_groups(bearing, Fr_N)
+        u = (dr - 0.5 * s) / g["delta_p_mm"]
+        case.update(**g, Lwe_mm=float(bearing.Lwe), n_s=int(bearing.n_s), u_max=u,
+                    lambda_c=math.sqrt(-math.expm1(-u)) if u > 0.0 else 0.0,
+                    n_eff=n_eff_roller(u) if u > 0.0 else math.nan)
+    elements =[{**tags, "family": family.name, "s_um": case["s_um"], "Fr_N": Fr_N, "j": j,
                  "phi_deg": math.degrees(p), "Q_N": float(q), "alpha_deg": math.degrees(float(a))}
                 for j, (p, q, a) in enumerate(zip(row.phi_j, Q, row.alpha_j))]   # roller: alpha_j = alpha_0
     return case, elements

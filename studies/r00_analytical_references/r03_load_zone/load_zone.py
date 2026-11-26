@@ -35,7 +35,8 @@ from scipy.optimize import brentq
 from scipy.special import beta
 
 __all__ = ["N_POINT", "N_LINE", "sjovall_integrals", "stribeck_constant", "ball_deflection",
-           "ring_load_distribution", "solve_ring_displacement"]
+           "ring_load_distribution", "solve_ring_displacement", "K_LIGHT_ROLLER", "DELTA_P_OVER_DWE",
+           "phi_roller", "dphi_roller", "n_eff_roller", "phi_roller_long", "ring_roller"]
 
 N_POINT = 1.5   # load-deflection exponent of a point (ball) contact, Q ~ delta^(3/2) (Harris Eq. 7.2)
 # OPEN R5-01: Harris Eq. 7.4 states n = 10/9 for a line contact, but Tables 7.1 and 7.4 are computed
@@ -396,3 +397,145 @@ def solve_ring_displacement(Fr_N: float, Fa_N: float = 0.0, *, psi_rad, K_n: flo
                    "residual_Fr_N": result[kr] - Fr_N, "residual_Fa_N": result[ka] - Fa_N,
                    "continuous": continuous})
     return result
+
+
+# ------------------------------------------------------------------------------------------------------
+# Profiled cylindrical roller, continuous lamina model (derivation s001 D5)
+#
+# ISO/TS 16281:2008 Eqs (36)-(37), (41)-(42) (PDF pp. 16-18): n_s laminae, q_k = c_s delta_k^(10/9),
+# c_s = c_L / n_s, delta_k = <delta - 2 P(x_k)>, P(x) = 0.00035 D_we ln(1 / (1 - (2x/L_we)^2)) for
+# L_we <= 2.5 D_we. With delta_p = 2 * 0.00035 D_we, u = delta / delta_p and xi = 2x / L_we the lamina sum is a
+# midpoint rule on xi in (-1, 1); for n_s -> inf
+#     Q = c_L delta_p^(10/9) Phi(u),  Phi(u) = int_0^sqrt(1 - e^-u) (u + ln(1 - xi^2))^(10/9) d xi.
+# Everything below is dimensionless (lengths / delta_p, forces / (c_L delta_p^(10/9))); the caller converts.
+# Reviewed independently in vault 80_Inbox/2026-11-26/code_s001_roller/_review_concepts.md.
+# ------------------------------------------------------------------------------------------------------
+_A_LINE = 10.0 / 9.0
+#: ``int_0^1 (1 - t^2)^(10/9) dt = (sqrt(pi)/2) Gamma(19/9) / Gamma(47/18)`` = 0.646812: ``Phi -> K_LIGHT_ROLLER
+#: u^(29/18)`` for ``u -> 0`` (only ``|xi| <= sqrt(u)`` loaded, ``ln(1 - xi^2) ~ -xi^2``; D5 Eq. light).
+K_LIGHT_ROLLER = 0.5 * math.sqrt(math.pi) * math.gamma(19.0 / 9.0) / math.gamma(47.0 / 18.0)
+DELTA_P_OVER_DWE = 2.0 * 0.00035   # depth scale of the ISO reference profile, delta_p / D_we (D5 Eq. delta_p)
+
+
+def _roller_integral(u: float, power: float) -> float:
+    """``int_0^lambda_c (u + ln(1 - xi^2))^power d xi``, ``lambda_c = sqrt(1 - e^-u)`` (edge of the loaded length).
+
+    With ``w = -ln(1 - xi^2)`` (the profile depth ``2P / delta_p`` at ``xi``), ``d xi = e^-w / (2 xi) dw`` and the
+    integral is ``int_0^u w^(-1/2) (u - w)^power f(w) dw``, ``f(w) = e^-w / (2 sqrt((1 - e^-w) / w))`` smooth: both
+    end singularities go into QUADPACK's algebraic weight (``weight="alg"``), accurate at any ``u``.
+    """
+    if not u > 0.0:
+        return 0.0
+
+    def f(w):
+        return 0.5 * math.exp(-w) / math.sqrt(-math.expm1(-w) / w) if w > 0.0 else 0.5
+    return quad(f, 0.0, u, weight="alg", wvar=(-0.5, power), limit=200, epsabs=0.0, epsrel=1e-12)[0]
+
+
+def phi_roller(u):
+    """Dimensionless load of one profiled roller, ``Phi(u) = Q / (c_L delta_p^(10/9))`` (D5 Eq. Phi).
+
+    Parameters
+    ----------
+    u : float or array_like
+        Approach of the roller at mid-length over the profile depth scale, ``delta / delta_p`` [-];
+        ``u <= 0`` gives 0 (roller out of contact).
+
+    Returns
+    -------
+    float or ndarray
+        ``Phi(u)`` [-], the continuous (``n_s -> inf``) limit of the ISO/TS 16281 lamina sum with the reference
+        profile Eq. (42) (``L_we <= 2.5 D_we``). Limits: ``K_LIGHT_ROLLER u^(29/18)`` (light load) and
+        ``(u - u_0)^(10/9)``, ``u_0 = 2 - 2 ln 2`` (heavy load, ISO Eq. (34) with the mean profile depth).
+
+    Notes
+    -----
+    The fraction of the roller length in contact is ``lambda_c = sqrt(1 - e^-u)``; the geometry enters only
+    through ``c_L(L_we)`` and ``delta_p(D_we)``. A finite ``n_s`` differs from this by a first-order midpoint
+    error (``(10/9) ln 2 / (n_s u)`` at heavy load; review of D5, C7).
+    """
+    if np.ndim(u) == 0:
+        return _roller_integral(float(u), _A_LINE)
+    a = np.asarray(u, dtype=float)
+    return np.array([_roller_integral(float(x), _A_LINE) for x in a.ravel()]).reshape(a.shape)
+
+
+def dphi_roller(u: float) -> float:
+    """``dPhi/du = (10/9) int_0^lambda_c (u + ln(1 - xi^2))^(1/9) d xi`` [-] (D5 Eq. n_eff); 0 for ``u <= 0``."""
+    return _A_LINE * _roller_integral(float(u), _A_LINE - 1.0)
+
+
+def n_eff_roller(u: float) -> float:
+    """Local load-deflection exponent of one profiled roller, ``d ln Q / d ln delta = u Phi'(u) / Phi(u)`` [-].
+
+    29/18 = 1.611 for ``u -> 0``, 10/9 for ``u -> inf``; 1.5, 1.3, 1.2 at ``u`` = 0.880, 3.692, 8.097 (D5). The
+    exponent of the continuous law: a finite lamina count ripples around it (do not difference the lamina law).
+    """
+    u = float(u)
+    if not u > 0.0:
+        raise ValueError(f"n_eff_roller needs u > 0, got {u}")
+    return u * dphi_roller(u) / phi_roller(u)
+
+
+def phi_roller_long(u, L_over_D: float):
+    """``Phi`` of a long roller, ISO/TS 16281 Eqs (43)-(44) (flat middle, ``0.00050 D_we`` logarithmic ends over
+    ``1.25 D_we``), in the same units as :func:`phi_roller` (``delta_p = 0.0007 D_we``).
+
+    ``Phi_long(u; Lambda) = (1 - 2.5/Lambda) u^(10/9) + (2.5/Lambda) (10/7)^(10/9) Phi(0.7 u)`` with
+    ``Lambda = L_we / D_we > 2.5`` (D5 Eq. long; the end integral is ``Phi`` at ``0.7 u`` scaled, review row 19).
+    ``Lambda <= 2.5`` returns :func:`phi_roller` (the standard's first branch). The standard is discontinuous at
+    ``Lambda = 2.5``.
+    """
+    if L_over_D <= 2.5:
+        return phi_roller(u)
+    w = 2.5 / L_over_D
+    a = np.clip(np.asarray(u, dtype=float), 0.0, None)
+    out = (1.0 - w) * a ** _A_LINE + w * (10.0 / 7.0) ** _A_LINE * np.asarray(phi_roller(0.7 * a))
+    return float(out) if np.ndim(u) == 0 else out
+
+
+def _roller_ring_load(u_r: float, s_hat_p: float) -> float:
+    """``F_hat`` of the continuous roller set at the ring displacement ``u_r``: ``(1/pi) int_0^psi_l Phi(u_r cos phi -
+    s_hat_p) cos phi d phi`` (D5 Eq. ring; Harris Eq. 7.16 with the sum turned into the integral, D1 A1)."""
+    if u_r <= s_hat_p:
+        return 0.0
+    psi_l = math.acos(s_hat_p / u_r)
+    return quad(lambda p: _roller_integral(u_r * math.cos(p) - s_hat_p, _A_LINE) * math.cos(p), 0.0, psi_l,
+                limit=200, epsabs=0.0, epsrel=1e-9)[0] / math.pi
+
+
+def ring_roller(s_hat_p: float, F_hat: float) -> dict:
+    """Continuous ring of profiled rollers under a pure radial load, the master surface of D5.
+
+    Parameters
+    ----------
+    s_hat_p : float
+        Half the diametral clearance over the profile depth scale, ``s / (2 delta_p)`` [-], ``>= 0``.
+    F_hat : float
+        Radial load over ``Z c_L delta_p^(10/9)`` [-], ``> 0``.
+
+    Returns
+    -------
+    dict
+        ``u_r`` (ring displacement / ``delta_p``), ``u_max = u_r - s_hat_p`` (most loaded roller), ``epsilon``
+        (Harris Eq. 7.12 with ``P_d = s``: ``(1 - s_hat_p / u_r) / 2``), ``psi_l_rad`` (``arccos(s_hat_p / u_r)``),
+        ``St = Z Q_max / F_r = Phi(u_max) / F_hat`` and ``J_r = 1 / St``.
+
+    Notes
+    -----
+    Continuous in the azimuth (``Z -> inf``, D1 approximation A1) and in the length (``n_s -> inf``). With a law
+    that is not a power the set is described by two groups, not one: ``eps = E(s_hat_p; F_hat)`` (D5 Eq. surface).
+    ``s_hat_p = 0`` gives ``St`` from 4.448 (light, ``n = 29/18``) to 4.085 (heavy, ``n = 10/9``, Harris Eq. 7.25).
+    """
+    if not (s_hat_p >= 0.0 and math.isfinite(s_hat_p)):
+        raise ValueError(f"s_hat_p must be finite and >= 0, got {s_hat_p}")
+    if not (F_hat > 0.0 and math.isfinite(F_hat)):
+        raise ValueError(f"F_hat must be finite and > 0, got {F_hat}")
+    # bracket: the heavy limit (Phi <= u^(10/9)) with J_r >= 1/pi... grows hi until it carries F_hat
+    lo, hi = s_hat_p, s_hat_p + max((F_hat * math.pi) ** 0.9, 1e-6)
+    while _roller_ring_load(hi, s_hat_p) < F_hat:
+        hi = s_hat_p + 2.0 * (hi - s_hat_p)
+    u_r = brentq(lambda x: _roller_ring_load(x, s_hat_p) - F_hat, lo, hi, xtol=1e-13 * hi, rtol=1e-13)
+    st = phi_roller(u_r - s_hat_p) / F_hat
+    return {"u_r": u_r, "u_max": u_r - s_hat_p, "epsilon": 0.5 * (1.0 - s_hat_p / u_r),
+            "psi_l_rad": math.acos(s_hat_p / u_r), "St": st, "J_r": 1.0 / st}

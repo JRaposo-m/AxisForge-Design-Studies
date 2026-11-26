@@ -16,8 +16,10 @@ approximation Eq. 7.24, the static ratings)?
   Vault PDF `06_Library/standards/bearings/ISO_16281/_pdf/ISO_TS_16281_2008.pdf`.
 - Derivations for the report (vault `80_Inbox/2026-11-25/s001_derivations/`): D1 proof of Eq. 7.22 from ISO Eq. (12)
   (hypotheses H1-H6, one approximation A1: sum to integral), D2 the dimensionless clearance `s_hat` and the master
-  curve, D4 reproduction of Fig. 7.2 (Table 7.1 line contact uses n = 1.1).
-- Reviews: vault `80_Inbox/2026-11-26/code_s001_restructure/_review_fable.md` (findings F1.1-F4.9 cited below).
+  curve, D4 reproduction of Fig. 7.2 (Table 7.1 line contact uses n = 1.1), D5 the profiled roller: one law
+  `Phi(u)` and two ring groups `s_hat_p`, `F_hat` (the master surface).
+- Reviews: vault `80_Inbox/2026-11-26/code_s001_restructure/_review_fable.md` (findings F1.1-F4.9 cited below);
+  rollers: `80_Inbox/2026-11-26/code_s001_roller/_review_concepts.md` (review of D5 before the code: rows, N-1 to N-5).
 
 ## 3. Scope
 - One bearing alone per run, rigid rings, load at the ring centre, no shaft and no FEM node: AxisForge's
@@ -35,9 +37,13 @@ approximation Eq. 7.24, the static ratings)?
   the load direction (`family.py`, `contact_solver.py`): an element always sits on the load line, the phase with the
   largest `Q_max` (review F1.1; flagged as an AxisForge limitation). Every AxisForge statement below is at phase 0;
   N2 varies the phase with r03 (any azimuths) and confirms phase 0 as the phase of the largest `Q_max` (6.4).
-- Rollers: the family always applies the ISO reference profile (Eq. (41), R5-BE3), so the roller law is not a pure
+- Rollers: the family always applies the ISO reference profile (Eq. (42), R5-BE3), so the roller law is not a pure
   `delta^(10/9)`; roller runs are judged against r03 given the roller's own law (`master.roller_law`: AxisForge's
-  lamina model of one roller, ISO Eqs (36), (38)-(44), passed to r03 as a callable).
+  lamina model of one roller, ISO Eqs (36), (38)-(44), passed to r03 as a callable). The law itself is judged against
+  the continuous law of derivation D5 (r03 `phi_roller`): `Q = c_L delta_p^(10/9) Phi(u)`, `u = delta / delta_p`,
+  `delta_p = 0.0007 D_we`; it tends to `u^(29/18)` at light load and to `(u - 0.614)^(10/9)` at heavy load, so the
+  roller ring needs two groups, `s_hat_p = s / (2 delta_p)` and `F_hat = F_r / (Z c_L delta_p^(10/9))`. Only
+  `L_we <= 2.5 D_we` (ISO Eq. (42)); long rollers are out of scope (r03 `phi_roller_long` only).
 
 Physics expected (D1, D2, D4): every ball run satisfies Eq. 7.17 exactly; `J_r` depends on `eps` only (every `F_r` on
 one curve); at phase 0 the points leave the continuous curve Eq. 7.20 only through the finite `Z` (A1), and at small
@@ -62,7 +68,9 @@ Package `study/` (run: section 9), one sub-package per family:
   `axisforge_in_band`, `st5_table`, `analyses` (the level's `Level.extra`, run by `run_level` after the cases).
 - `master.py` Harris's side, shared by the families: `j_r_discrete` (r03 Eq. 7.17 at a given `eps`), `s_hat_master` /
   `eps_master` (the master curve of D2 and its inverse), `cp_hertz` (exact Hertz `cp`, r02), `roller_law` and
-  `n_eff` (the law of one AxisForge roller and its local exponent), `judge` (r03 at the
+  `n_eff` (the law of one AxisForge roller and its local exponent, finite difference, recorded only),
+  `roller_lamina_sum` (the law written from ISO alone, C7a), `roller_groups` (`delta_p`, `s_hat_p`, `F_hat`),
+  `law_check` (C7a, C7 of one roller geometry), `judge` (r03 at the
   same azimuths, `K_n`, `s`, `F_r`; r02 for C6), `criteria` (section 6), `jr_line`.
 - `ratings.py` C and C0 by the declared source (section 6.2); `application.py` rules A1-A4 (section 6.3);
   `report.py` the application report; `results.py` `solve_bearing`, `records`, `run_level`, `write_summary`,
@@ -113,7 +121,10 @@ The N1 ranges are first proposals (OPEN: José fixes them).
 
 References: r03 (`studies/r00_analytical_references/r03_load_zone`): `sjovall_integrals` (Eq. 7.20),
 `solve_ring_displacement` + `ring_load_distribution` (Eqs 7.16-7.17; optional `law=` callable for an element law
-that is not a power, added for the roller judge, old calls unchanged), `stribeck_constant` (Eqs 7.23, 7.25);
+that is not a power, added for the roller judge, old calls unchanged), `stribeck_constant` (Eqs 7.23, 7.25); the
+profiled roller of D5 (added for this study, tested in r03): `phi_roller`, `dphi_roller`, `n_eff_roller`,
+`phi_roller_long`, `K_LIGHT_ROLLER` (0.646812), `DELTA_P_OVER_DWE` (0.0007), `ring_roller(s_hat_p, F_hat)` (the
+continuous ring: `eps`, `St`, `psi_l`, `u_max`);
 r02 (`r02_hertz_contact`): `hertz` (C6, F6, the 4200 MPa check of C0).
 
 ## 6. Criteria (per family and level)
@@ -127,6 +138,10 @@ r02 (`r02_hertz_contact`): `hertz` (C6, F6, the 4200 MPa check of C0).
 | C4 | zero clearance | `eps = 0.5`; `Z Q_max / F_r` vs Stribeck 4.37 / 4.08 (Eqs 7.23, 7.25) | `eps` to `1e-9`; Stribeck reported (A1, phase 0) |
 | C5 | ring axially centred (balls) | `delta_a = -A sin(alpha_0)` under `F_a = 0` (D1 step 1: ISO (12) -> Harris 7.10) | `1e-6` mm |
 | C6 | stiffness (balls) | AxisForge `cp` (ISO/TS 16281 Eq. (11)) vs exact Hertz (r02 `hertz`, the two contacts in series) at AxisForge's `gamma`, per geometry | `abs(cp / cp_r02 - 1) <= 2e-3` |
+| C7a | one roller: AxisForge law = ISO lamina sum | `roller_law` against `roller_lamina_sum` (Eqs (35)-(37), (41), (42) written from the standard, not from AxisForge's `cs`, `P_xk`), `u` 0.3-20 | `<= 1e-10` |
+| C7 | one roller: AxisForge law = continuous law of D5 | `e = Q_AF / (c_L delta_p^(10/9) Phi(u)) - 1` on 60 `u` in 0.3-20; bound of the review: the midpoint rule is first order here, `(10/9) ln 2 / (n_s u)` at heavy load from the logarithmic ends, `n_s abs(e) <= 0.126` from the moving contact edge | `abs(e) <= min(0.15, 0.8/max(u, 1)) / n_s` |
+| C9 | ring: AxisForge against the continuous ring of D5 | `St / St_cont(s_hat_p, F_hat) - 1` (r03 `ring_roller`) | recorded (finite `Z` and `n_s`; band in N2) |
+| C10 | rating ratio (rollers) | `C_study / C_axisforge` (`alpha_0 = 0`, AxisForge prints C without `b_m`) | `abs(ratio - 1.1) <= 1e-12` |
 | R1 | distance to the continuous curve Eq. 7.20 | `J_r / J_r,cont - 1` | reported (finite `Z` at phase 0; rollers also the profile) |
 | R2 | distance to the continuous master curve (balls) | `eps - eps_cont(s_hat)`, `eps_cont` from `s_hat^-n = (2 eps/(1 - 2 eps))^n J_r(eps)` (D2) | reported (finite `Z` at phase 0, as R1) |
 
@@ -148,13 +163,18 @@ clearance: one ball loaded, `J_r = 1/Z`, while the continuous `J_r(eps)` tends t
 -3.7 % and +1.4 % and R2 between -0.0009 and +0.0022. R2 over all cases: -0.019 to +0.006 (figure F4a, lower panel).
 
 Rollers, N0: C1 and C3 pass at 9.6e-11 against r03 with the roller's own law (`s001_roller_law.csv`, the tabulated
-`Q(delta)` of one roller); with the power law `n = 10/9` instead C3 would be 1.2e-1. The law is not a power: its
-local exponent `n_eff = d ln Q / d ln delta` at the most loaded roller with `s = 0` is 1.51 at 2 kN (`delta`
-6.4 um), 1.36 at 10 kN (19.2 um), 1.21 at 40 kN (55.4 um); over the table it is 1.44-1.64 below 5 um and falls to
-1.16 at 105 um. So the crowned roller is point-like at light load and approaches line contact (10/9) only at heavy
-load, which is why `Z Q_max / F_r` at `s = 0` depends on the load: 4.394 (2 kN), 4.301 (10 kN), 4.187 (40 kN),
-against Stribeck's 4.08 (Eq. 7.25; r03 4.085 with 10/9, 4.077 with 1.1), and why the F3 points lie between the
-point and line curves of Eq. 7.20.
+`Q(delta)` of one roller); with the power law `n = 10/9` instead C3 would be 1.2e-1. The law itself is D5's: C7a 4.4e-16
+(AxisForge = the lamina sum written from ISO alone), C7 `abs(e)/bound` 0.97 at most (`abs(e)` 2.95e-3 at `u` 16.2,
+the first-order end error `0.77/(n_s u)`; the review found the same 0.97). The law is not a power: the continuous
+exponent `n_eff(u)` at the most loaded roller with `s = 0` is 1.506 at 2 kN (`u` 0.829, `delta_r` 6.4 um), 1.363 at
+10 kN (`u` 2.496, 19.2 um), 1.211 at 40 kN (`u` 7.200, 55.4 um) (F11; the 40-lamina finite difference ripples around
+it, 1.506 / 1.355 / 1.209, recorded only). So the crowned roller is point-like at light load (29/18) and approaches
+line contact (10/9) only at heavy load, which is why `Z Q_max / F_r` at `s = 0` depends on the load: 4.394 (2 kN),
+4.301 (10 kN), 4.187 (40 kN), against the continuous ring of D5 4.387, 4.298, 4.184 and Stribeck's 4.08 (Eq. 7.25;
+r03 4.085 with 10/9, 4.077 with 1.1). Over `k` 0.01-3 (R10, F12) phase 0 stays within 0.2 % of the continuous ring
+(4.42 to 4.11); the other symmetric phase `pi/Z` is 3.6-4.2 % lower (r03 with the AxisForge law): the phase moves
+`St` as much as the load does (review N-5). The F3 points lie between the curves `n = 29/18` and `n = 10/9` of
+Eq. 7.20, the two limits of D5; they are bounds, not judges (review N-3). C10: `C_study / C_axisforge` = 1.1 exactly.
 
 ### 6.1 Solver tolerance
 N1 solves with `tol = 1e-8` (`Level.tol`). With AxisForge's default 1e-6 one N1 run (6210, `D_w` 13.0, `Z` 9,
@@ -288,8 +308,12 @@ N0 (variant suffix `<family>_N0`):
   AxisForge, field Eq. 7.15.
 - F2 `element_loads(polar=True)` (deep groove): `Q_j(phi_j)` for three clearances, one marker per ball (no joining
   lines), load line down as in F1, `F_r` dash-dotted.
-- F3 `load_zone_sweep(x="epsilon")`, one per family: AxisForge points by `F_r` on Eq. 7.20 (rollers: `n` = 1.5 and
-  1.1; 10/9 differs from 1.1 by at most 0.3 %, caption).
+- F3 `load_zone_sweep(x="epsilon")`, one per family: AxisForge points by `F_r` on Eq. 7.20 (rollers: the two limit
+  curves of D5, `n` = 29/18 and 10/9).
+- F11 `n_eff` (rollers): `n_eff(u)` of one roller, line the continuous law (r03 `n_eff_roller`), markers the AxisForge
+  40-lamina law by finite difference and the most loaded roller at `s = 0` (three loads); lines 29/18, 1.5, 10/9.
+- F12 `St_zero_k` (rollers): `St(s = 0)` against `k = F_r / C0`: AxisForge (phase 0), r03 with the AxisForge law at
+  phase `pi/Z`, line the continuous ring of D5; marks Harris's design loads 0.25 C, 0.5 C (PDF p. 254) and A4.
 
 Style of F0, F1: the grey style of the 2026-11-25 drafts (`thesis_gray.mplstyle`), indicative.
 
