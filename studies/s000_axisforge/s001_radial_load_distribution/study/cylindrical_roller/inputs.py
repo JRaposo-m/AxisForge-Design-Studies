@@ -55,6 +55,18 @@ N_S = 40                                # laminae (ISO/TS 16281 5.2.2: >= 30)
 C8_Z = 12
 C8_STATES = ((0.0, 0.3), (2.0, 0.5), (5.0, 2.0))
 
+# ---- N2 domain (r03, dimensionless as D5: delta_p = 1, c_L = 1, F_r = Z F_hat, s = 2 s_hat_p)
+N2_Z = tuple(range(9, 20))                       # the roller counts of N1 (9-19), N2a and N2b
+# N2b band: also larger Z, because N_zone <= Z/2 under pure radial load (as the deep groove N2b)
+N2_Z_BAND = N2_Z + (24, 30)
+N2_F_HAT = (0.1, 0.5, 2.0)                       # light, middle, heavy (k about 0.03, 0.15, 0.6; concept review sec. 4)
+N2_PHASES = 11                                   # psi_0 = i/10 pi/Z, as the deep groove N2
+N2_S_HAT_P = (0.0,) + tuple(float(x) for x in np.geomspace(0.02, 50.0, 30))   # covers N1 (0.30-9.5) and N_zone -> 1
+N2_TOLERANCES = (0.02, 0.05, 0.10)               # as the deep groove N2b
+# N2c: one geometry per envelope, ASSUMED (the middle D_we, the wider gap), P = F_r, C of ISO 281 (study)
+N2_DWE_OVER_SECTION, N2_GAP_OVER_DWE = 0.55, 0.30
+N2_P_OVER_C = (0.02, 0.05, 0.1, 0.2)
+
 
 def clearance_groups(d_mm: float) -> dict[str, tuple[int, int]]:
     """ISO 5753-1 groups of the bore ``d_mm`` (row with over < d <= incl), cylindrical roller bearings."""

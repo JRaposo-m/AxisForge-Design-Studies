@@ -1,4 +1,4 @@
-"""Cylindrical roller bearings (NU, n = 10/9): inputs, level N0, figures."""
+"""Cylindrical roller bearings (NU, n = 10/9, ISO profile: law Phi of D5): inputs, levels N0-N2, figures."""
 from .._base import Family
 from .levels import LEVELS
 

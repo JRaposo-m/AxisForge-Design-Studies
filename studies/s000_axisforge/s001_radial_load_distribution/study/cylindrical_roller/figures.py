@@ -19,14 +19,14 @@ from .._base import Family
 from ..deep_groove.figures import colours_by
 from ..master import eps_master, jr_line
 
-FIGURES = {"N0": ("F3", "F11", "F12"), "N1": ("F13", "F14", "F15")}
+FIGURES = {"N0": ("F3", "F11", "F12"), "N1": ("F13", "F14", "F15"), "N2": ("F16", "F17", "F18")}
 CONT = "continuous lamina model (D5)"
 N_LIGHT, N_HEAVY = 29 / 18, 10 / 9
 
 
 def figures(fam: Family, lv: str, out: dict, fig_dir: Path) -> list[Path]:
     """The figures of level ``lv`` (``FIGURES``) from the records of ``results.run_level``."""
-    return {"N0": _n0, "N1": _n1}[lv](fam, lv, out, Path(fig_dir))
+    return {"N0": _n0, "N1": _n1, "N2": _n2}[lv](fam, lv, out, Path(fig_dir))
 
 
 def _flat(name: str, quantity: str, x: str, xs, y: float) -> list[dict]:
@@ -196,4 +196,85 @@ def _n1(fam, lv, out, fig_dir):
         caption=f"{fam.name} {lv}: s = 0, {len(zero)} runs on {len(fpk)} geometries (phase 0), by envelope; upper: "
                 "D5 Eq. F_hat(k) at the extreme geometry factors;\nlower: the continuous ring at the median factor; "
                 "the phase pi/Z lowers St by 3-4 % (N0, F12)"))
+    return figs
+
+
+def _n2(fam, lv, out, fig_dir):
+    """F16 St over the phase against s_hat_p, one panel per F_hat (2-DOF ring, law Phi); F17 the band
+    J_r,disc / J_r,cont - 1 against N_zone per F_hat, the ball band and the AxisForge N1 points; F18 St / 5 of the N2c
+    AxisForge cases."""
+    tag, figs, t = f"{fam.name}_{lv}", [], out["tables"]
+    sweep, bnd, comp, af = t["s001_N2_phase"], t["s001_N2_band"], t["s001_N2_band_vs_ball"], t["s001_N2_axisforge"]
+    fhs = sorted({r["F_hat"] for r in sweep})
+    zs = sorted({r["Z"] for r in sweep})
+    zdraw = [z for z in zs if z in (9, 12, 15, 19)] or zs[:: max(1, len(zs) // 4)]
+    cont = "continuous ring (D5)"
+    cols = {cont: "k", **colours_by(zdraw, fmt=lambda z: f"Z = {z}")}
+    recs = []
+    for F in fhs:
+        q = f"F{F:g}"
+        rows = [r for r in sweep if r["F_hat"] == F and r["s_hat_p"] > 0.0]
+        for sh in sorted({r["s_hat_p"] for r in rows}):
+            one = [r for r in rows if r["s_hat_p"] == sh]
+            recs.append({"s_hat_p": sh, "quantity": q, "y": one[0]["St_cont"], "series": cont, "source": "r03"})
+            for Z in zdraw:
+                zz = [r for r in one if r["Z"] == Z]
+                for src, f in (("max over phase", max), ("min over phase", min)):
+                    recs.append({"s_hat_p": sh, "quantity": q, "y": f(r["St_2dof"] for r in zz),
+                                 "series": f"Z = {Z}", "source": src})
+    xs = [r["s_hat_p"] for r in sweep if r["s_hat_p"] > 0.0]
+    figs.append(plots.load_zone_sweep(
+        recs, fig_dir, "F16_s001", variant=f"phase_{tag}", x="s_hat_p", log_x=True, colours=cols,
+        x_label=r"$\hat s_p = s / (2\,\delta_p)$", x_lim=(min(xs), max(xs)),
+        panels={f"F{F:g}": rf"$St$, $\hat F$ = {F:g}" for F in fhs},
+        caption=f"N2a, r03 with the roller law Phi of D5 (2-DOF ring): roller set rotated by psi_0 in [0, pi/Z] "
+                f"({len({r['phase_frac'] for r in sweep})} phases); dashed max, dotted min over the phase;\n"
+                f"Z {', '.join(map(str, zdraw))} drawn of {zs[0]}-{zs[-1]}; line the continuous ring"))
+    by_f = {f"F_hat = {F:g}": c for F, c in zip(fhs, ("tab:blue", "tab:green", "tab:red"))}
+    cols = {"AxisForge N1 (phase 0)": "0.6", "balls (deep groove N2b), |dev| max": "k", **by_f}
+    recs = [{"N_zone": a["N_zone"], "quantity": "dev", "y": 100.0 * a["dev_AF"], "series": "AxisForge N1 (phase 0)",
+             "source": "AxisForge"} for a in af]
+    for F in fhs:
+        for r in (r for r in bnd if r["F_hat"] == F and r["s_hat_p"] > 0.0):
+            for src, key in (("max over phase", "dev_max"), ("min over phase", "dev_min")):
+                recs.append({"N_zone": r["N_zone"], "quantity": "dev", "y": 100.0 * r[key], "series": f"F_hat = {F:g}",
+                             "source": src})
+    for r in comp:
+        for sign in (1.0, -1.0):
+            recs.append({"N_zone": 0.5 * (r["N_zone_from"] + r["N_zone_to"]), "quantity": "dev",
+                         "y": sign * 100.0 * r["ball_dev_abs_max"], "series": "balls (deep groove N2b), |dev| max",
+                         "source": "+" if sign > 0 else "-"})
+    lim5 = next(r for r in t["s001_N2_limits"] if r["F_hat"] == "all")
+    figs.append(plots.load_zone_sweep(
+        recs, fig_dir, "F17_s001", variant=f"band_{tag}", x="N_zone", x_label=r"$N_{zone} = Z \psi_l / \pi$",
+        colours=cols, markersize=1.5, y_lim={"dev": (-30.0, 30.0)}, limits={"dev": 0.0},
+        filled_sources=("max over phase", "min over phase"),
+        x_marks={f"{tol:.0%}: {lim5[f'N_zone_{tol:g}']:.2f}": lim5[f"N_zone_{tol:g}"] for tol in (0.02, 0.05, 0.10)
+                 if np.isfinite(lim5[f"N_zone_{tol:g}"])},
+        panels={"dev": r"$J_{r,disc} / J_{r,cont} - 1$ [%]"},
+        caption=f"N2b, r03 1-DOF ring, law Phi: max and min over the phase for each (Z {zs[0]}-{zs[-1]}, s_hat_p), "
+                f"by F_hat; black: the ball band (|dev| max per N_zone bin);\ngrey: {len(af)} AxisForge N1 runs "
+                "(phase 0) against the continuous ring; vertical: N_zone above which every phase, Z and F_hat stays "
+                "within the tolerance"))
+    cases = [c for c in out["cases"] if c.get("s_hat_p", 0.0) > 0.0 and "St_over_5" in c]
+    envs = list(dict.fromkeys(c["envelope"] for c in cases))
+    recs = [{"s_hat_p": c["s_hat_p"], "quantity": "St5", "y": c["St_over_5"], "series": c["envelope"],
+             "source": "AxisForge"} for c in cases]
+    xs = np.geomspace(0.8 * min(c["s_hat_p"] for c in cases), 1.25 * max(c["s_hat_p"] for c in cases), 25)
+    lines = {}
+    for p in sorted({c["P_over_C"] for c in cases})[:: 3]:
+        F = float(np.median([c["F_hat"] for c in cases if c["P_over_C"] == p]))
+        name = f"continuous ring, P/C = {p:g} (F_hat {F:.2f})"
+        lines[name] = "k" if not lines else "0.45"
+        recs += [{"s_hat_p": float(x), "quantity": "St5", "y": ring_roller(float(x), F)["St"] / 5.0, "series": name,
+                  "source": "D5"} for x in xs]
+    top = 1.05 * max(r["y"] for r in recs)
+    figs.append(plots.load_zone_sweep(
+        recs, fig_dir, "F18_s001", variant=f"st5_{tag}", x="s_hat_p", x_label=r"$\hat s_p = s / (2\,\delta_p)$",
+        log_x=True, limits={"St5": 1.0}, colours=lines, x_lim=(xs[0], xs[-1]), y_lim={"St5": (0.75, top)},
+        y_spans={"St5": {"1-1.1": (1.0, 1.1), "1.1-1.25": (1.1, 1.25), "> 1.25": (1.25, top)}},
+        panels={"St5": r"$St/5 = Z Q_{max} / (5 F_r)$"},
+        caption=f"N2c: {len(cases)} AxisForge runs (phase 0), {len(envs)} envelopes (ASSUMED Z, D_we), clearance "
+                "groups C2-C5 at both limits,\nP/C 0.02-0.2; lines the continuous ring of D5 at the lightest and "
+                "heaviest P/C"))
     return figs

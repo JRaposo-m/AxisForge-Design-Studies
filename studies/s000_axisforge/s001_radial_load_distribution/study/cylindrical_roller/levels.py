@@ -1,4 +1,4 @@
-"""Cylindrical roller bearings: the levels of s001 (N0 one bearing) and their cases.
+"""Cylindrical roller bearings: the levels of s001 (N0 one bearing, N1 the family, N2 the limits) and their cases.
 
 Ratings: C and C0 from ``study`` (``ratings``), as the deep groove family. N0 is judged with the roller's own law
 (``master.roller_law``) and with the continuous law of derivation D5 (r03 ``phi_roller``, ``ring_roller``);
@@ -20,8 +20,10 @@ from ..common import S_UM
 from ..master import n_eff, roller_groups, roller_law
 from ..ratings import c0_study, rating
 from ..results import solve_bearing
+from . import n2
 from .inputs import (C8_STATES, C8_Z, CATALOGUE_C_C0_KN, DWE_OVER_SECTION, ENVELOPES, GAP_OVER_DWE, K_CLASSES,
-                     LWE_OVER_B, N0_FR_N, N0_ST_K, N_S, NU210, bearing, clearance_groups, roller_Z)
+                     LWE_OVER_B, N0_FR_N, N0_ST_K, N2_DWE_OVER_SECTION, N2_GAP_OVER_DWE, N2_P_OVER_C, N_S, NU210,
+                     bearing, clearance_groups, roller_Z)
 
 C_SOURCE, C0_SOURCE = "study", "study"
 N1_TOL = 1e-8          # as the deep groove N1 (C2 with AxisForge's default 1e-6 missed once there, R-1021)
@@ -234,6 +236,29 @@ def n1_extra(fam, level, out: dict, results) -> tuple[dict, list[dict]]:
             "s001_N1_boundaries": bounds}, rows
 
 
+def cases_n2(level: Level) -> list[dict]:
+    """N2c: one ASSUMED geometry per envelope (``N2_DWE_OVER_SECTION``, ``N2_GAP_OVER_DWE``), every clearance group
+    at both limits, ``F_r = (P/C) C`` with C of the declared source (once per geometry, ``C_declared_N``)."""
+    out = []
+    for g in n1_geometries(dwe_over_section=(N2_DWE_OVER_SECTION,)):
+        if str(N2_GAP_OVER_DWE) not in g["gap_over_dwe"].split(";"):
+            continue
+        b0 = _bearing(g, 0.0)
+        C = rating("C", level.C_source, "roller", b0, {}, b0.label)
+        cat_c, cat_c0 = CATALOGUE_C_C0_KN[g["envelope"]]
+        for group, lim in clearance_groups(g["d"]).items():
+            for bound, s in zip(("min", "max"), lim):
+                for p in N2_P_OVER_C:
+                    out.append({"bearing": _bearing(g, 1e-3 * s), "Fr_N": p * C, "C_declared_N": C,
+                                "tags": {"family": "cylindrical_roller", "level": level.name,
+                                         "envelope": g["envelope"], "Dw_mm": g["Dwe"], "Lwe_mm": g["Lwe"],
+                                         "Dpw_mm": g["Dpw"], "Z": g["Z"], "gamma": g["Dwe"] / g["Dpw"],
+                                         "s_um": float(s), "Fr_N": p * C, "clearance_group": group,
+                                         "clearance_bound": bound, "P_over_C": p, "C_catalogue_kN": cat_c,
+                                         "C0_catalogue_kN": cat_c0}})
+    return out
+
+
 LEVELS = {
     "N0": Level("N0", "Does the clearance sweep of one roller bearing follow Harris Eq. 7.22 with the roller's own "
                       "load-deflection law, and is that law the continuous law Phi(u) of D5?",
@@ -241,4 +266,7 @@ LEVELS = {
     "N1": Level("N1", "Do the roller geometries of the family lie on the master surface eps(s_hat_p; F_hat) of D5, "
                       "and where do the ratings stop applying?",
                 cases_n1, C_source=C_SOURCE, C0_source=C0_SOURCE, tol=N1_TOL, extra=n1_extra),
+    "N2": Level("N2", "Where do the continuous ring of D5 (phase of the roller set, N_zone) and the rating "
+                      "approximation Eq. 7.24 stop holding for rollers?",
+                cases_n2, C_source=C_SOURCE, C0_source=C0_SOURCE, tol=N1_TOL, extra=n2.analyses),
 }

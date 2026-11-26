@@ -42,7 +42,7 @@ def _forces(Q, psi) -> tuple[float, float]:
     return float(np.sum(Q * np.cos(psi))), float(np.sum(Q * np.sin(psi)))
 
 
-def solve_2dof(Fr: float, psi, *, n: float, clearance: float, guess: float) -> dict:
+def solve_2dof(Fr: float, psi, *, n: float, clearance: float, guess: float, law=None, energy=None) -> dict:
     """Two-degree-of-freedom ring: the displacement ``(d_x, d_y)`` whose ball loads give ``(F_r, 0)``.
 
     Ball compression ``delta_j = d_x cos psi_j + d_y sin psi_j - s/2`` (D1 Eq. 7.10 with the displacement turned
@@ -50,12 +50,17 @@ def solve_2dof(Fr: float, psi, *, n: float, clearance: float, guess: float) -> d
     is the stationary point of the potential ``Pi = sum K_n/(n+1) max(delta_j, 0)^(n+1) - F_r d_x`` (gradient:
     the ball forces minus the load), convex in ``(d_x, d_y)``: minimised with BFGS from the 1-DOF solution
     ``(guess, 0)``, then polished with ``scipy.optimize.root`` (hybr) on the force balance.
+
+    ``law``, ``energy``: an element law that is not a power (r03 ``law=``, e.g. the profiled roller of D5) and its
+    elastic energy ``energy(delta) = int_0^delta law`` (array in, array out), which replaces ``K_n delta^(n+1)/(n+1)``
+    in the potential (still convex: the law is increasing). Without ``energy`` the force balance is solved with
+    ``root`` from the 1-DOF solution directly (``converged`` reports it).
     """
     psi = np.asarray(psi)
 
     def state(x):
         d, th = math.hypot(*x), math.atan2(x[1], x[0])
-        return ring_load_distribution(d, psi_rad=psi - th, K_n=1.0, n=n, clearance_m=clearance), d
+        return ring_load_distribution(d, psi_rad=psi - th, K_n=1.0, n=n, clearance_m=clearance, law=law), d
 
     def grad(x):                                    # x in units of guess; gradient of Pi / (F_r guess)
         fx, fy = _forces(state(guess * np.asarray(x))[0]["Q_N"], psi)
@@ -63,9 +68,12 @@ def solve_2dof(Fr: float, psi, *, n: float, clearance: float, guess: float) -> d
 
     def pot(x):
         ring = state(guess * np.asarray(x))[0]
-        e = float(np.sum(np.clip(ring["delta_psi_m"], 0.0, None) ** (n + 1.0))) / (n + 1.0)
+        d = np.clip(ring["delta_psi_m"], 0.0, None)
+        e = float(np.sum(energy(d))) if law is not None else float(np.sum(d ** (n + 1.0))) / (n + 1.0)
         return e / (Fr * guess) - x[0], grad(x)
-    x = minimize(pot, [1.0, 0.0], jac=True, method="BFGS", options={"gtol": 1e-12, "maxiter": 500}).x
+    x = np.array([1.0, 0.0])
+    if law is None or energy is not None:
+        x = minimize(pot, x, jac=True, method="BFGS", options={"gtol": 1e-12, "maxiter": 500}).x
     sol = root(grad, x, method="hybr", tol=1e-15)
     x = sol.x if np.max(np.abs(grad(sol.x))) <= np.max(np.abs(grad(x))) else x
     ring, d = state(guess * x)

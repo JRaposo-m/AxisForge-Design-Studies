@@ -96,7 +96,8 @@ def test_conrad_Z():
 
 @pytest.mark.parametrize("family, level, count", [("deep_groove", "N0", 39), ("deep_groove", "N1", 3402),
                                                   ("deep_groove", "N2", 280), ("cylindrical_roller", "N0", 39),
-                                                  ("cylindrical_roller", "N1", 3024)])
+                                                  ("cylindrical_roller", "N1", 3024),
+                                                  ("cylindrical_roller", "N2", 280)])
 def test_case_counts(family, level, count):
     lv = FAMILIES[family].levels[level]
     assert len(lv.cases(lv)) == count
@@ -443,3 +444,40 @@ def test_n3_conformity_table():
 def test_level_rejects_unknown_source():
     with pytest.raises(ValueError):
         dataclasses.replace(BALL.levels["N0"], C_source="catalogue")
+
+
+# ------------------------------------------------------------------------------------------- roller N2 (r03)
+def test_roller_n2_laws_and_energy():
+    """phi_fast = r03 phi_roller (1e-7); its energy is the integral of it; lamina_phi = AxisForge's law over
+    c_L delta_p^(10/9) (C7a in the units of D5)."""
+    from studies.r00_analytical_references.r03_load_zone import phi_roller
+    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller import n2 as rn2
+    u = np.geomspace(1e-8, 1e5, 300)
+    assert np.max(np.abs(rn2.phi_fast(u) / phi_roller(u) - 1.0)) <= 1e-7
+    h = 1e-5
+    d = (rn2.energy_fast(u * (1 + h)) - rn2.energy_fast(u * (1 - h))) / (2 * h * u)
+    assert np.max(np.abs(d[(u > 1e-6) & (u < 1e4)] / rn2.phi_fast(u[(u > 1e-6) & (u < 1e4)]) - 1.0)) <= 1e-5
+    b = roller(0.0)
+    dp = roller_groups(b, 1.0)["delta_p_mm"]
+    for x in (0.4, 3.0, 12.0):
+        q = roller_law(b)(np.array([1e-3 * dp * x]))[0]
+        assert q / (float(b.cL) * dp ** (10 / 9)) == pytest.approx(float(rn2.lamina_phi(x)), rel=1e-12)
+
+
+def test_roller_2dof_with_energy_converges_and_matches_1dof_at_symmetric_phases():
+    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller import n2 as rn2
+    for frac in (0.0, 1.0, 0.3):
+        one = rn2._one(9, frac, 20.0, 0.1, rn2.phi_fast)          # one or two rollers loaded, light load
+        two = n2.solve_2dof(0.9, one["psi"], n=10 / 9, clearance=40.0, guess=one["u_r"], law=rn2.phi_fast,
+                            energy=rn2.energy_fast)
+        assert two["converged"]
+        if frac in (0.0, 1.0):
+            assert float(np.max(two["Q_N"])) / 0.1 == pytest.approx(one["St"], rel=1e-9)
+
+
+def test_roller_n2_limits_of_the_union_are_the_largest():
+    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller import n2 as rn2
+    bnd = [{"F_hat": f, "N_zone": nz, "dev_abs_max": d} for f, nz, d in
+           ((0.1, 9.5, 0.03), (0.1, 9.7, 0.01), (0.5, 9.5, 0.01), (2.0, 9.5, 0.01), (0.5, 9.7, 0.0), (2.0, 9.7, 0.0))]
+    lim = {r["F_hat"]: r for r in rn2.limits(bnd)}
+    assert lim[0.1]["N_zone_0.02"] == 9.7 and lim[0.5]["N_zone_0.02"] == 9.5 and lim["all"]["N_zone_0.02"] == 9.7
