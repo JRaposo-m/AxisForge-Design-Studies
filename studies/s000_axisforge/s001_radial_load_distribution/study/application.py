@@ -56,7 +56,10 @@ RULES = (
          "Eq. 7.24 assumes the load zone of a nominal clearance (St = 5: eps = 0.345, a load zone of about 144 deg; "
          "zero clearance gives 4.37, 180 deg). With more clearance the zone narrows and the most loaded element "
          "carries St / 5 times the load the ratings assume (life goes with its cube). The clearance of the study is "
-         "the unmounted one (ISO 5753-1 groups): fits and temperature reduce it in service",
+         "the unmounted one (ISO 5753-1 groups): fits and temperature reduce it in service. Rollers: Harris calls "
+         "Eq. 7.24 'also a valid approximation for radial roller bearings having nominal radial clearance' and, on "
+         "the same page, 'not adequate' for light loads (PDF p. 159); with the ISO profile the roller law is not a "
+         "power (derivation D5) and St = 5 is a line in (s_hat_p, F_hat), not one s_hat",
          "use Q_max of the solver (discrete Eq. 7.17 with the real Z and phase), not 5 F_r / Z",
          lambda c, k: c["stribeck"], lambda c, k: 5.0, operator.gt),
     Rule("A2", "below the minimum load", "the static load distribution (no inertia, pure rolling)",

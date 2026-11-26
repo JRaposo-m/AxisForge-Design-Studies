@@ -10,19 +10,23 @@ from pathlib import Path
 import numpy as np
 
 from studies.outputs.l000_axisforge.plots import bearing_loads as plots
-from studies.r00_analytical_references.r03_load_zone import n_eff_roller, sjovall_integrals, stribeck_constant
+import matplotlib
+
+from studies.r00_analytical_references.r03_load_zone import (K_LIGHT_ROLLER, n_eff_roller, ring_roller,
+                                                              sjovall_integrals, stribeck_constant)
 
 from .._base import Family
-from ..master import jr_line
+from ..deep_groove.figures import colours_by
+from ..master import eps_master, jr_line
 
-FIGURES = {"N0": ("F3", "F11", "F12")}
+FIGURES = {"N0": ("F3", "F11", "F12"), "N1": ("F13", "F14", "F15")}
 CONT = "continuous lamina model (D5)"
 N_LIGHT, N_HEAVY = 29 / 18, 10 / 9
 
 
 def figures(fam: Family, lv: str, out: dict, fig_dir: Path) -> list[Path]:
     """The figures of level ``lv`` (``FIGURES``) from the records of ``results.run_level``."""
-    return {"N0": _n0}[lv](fam, lv, out, Path(fig_dir))
+    return {"N0": _n0, "N1": _n1}[lv](fam, lv, out, Path(fig_dir))
 
 
 def _flat(name: str, quantity: str, x: str, xs, y: float) -> list[dict]:
@@ -92,4 +96,104 @@ def _n0(fam, lv, out, fig_dir):
         caption=f"{fam.name} {lv}: NU210-like, Z = {c['Z']}, s = 0; phase 0 AxisForge, phase pi/Z r03 with the "
                 f"AxisForge roller law (1-DOF ring exact at both);\nline the continuous ring of D5; the phase moves St "
                 f"by up to {spread:.1%}; 0.25 C, 0.5 C: Harris p. 254 design loads; A4 at k = 5 / St"))
+    return figs
+
+
+def _n1(fam, lv, out, fig_dir):
+    """F13 the master surface eps(s_hat_p; F_hat) with the two limit curves; F14 St / 5 and the plane (s_hat_p, k)
+    with the rule boundaries; F15 F_hat and St(s = 0) against k."""
+    tag, figs, t = f"{fam.name}_{lv}", [], out["tables"]
+    ok = [c for c in out["cases"] if "epsilon" in c and np.isfinite(c["epsilon"])]
+    pos = [c for c in ok if c["s_hat_p"] > 0.0]
+    judge = {k["case_id"]: k for k in out["judge"] if k.get("judged")}
+    ks = sorted({c["k"] for c in ok})
+    by_k = colours_by(ks, cmap="viridis", fmt=lambda k: f"k = {k:g}")
+    xlim = (0.8 * min(c["s_hat_p"] for c in pos), 1.25 * max(c["s_hat_p"] for c in pos))
+    surf = t["s001_N1_surface"]
+    # F13: surface
+    recs = []
+    for k in ks:
+        recs += [{"s_hat_p": r["s_hat_p"], "quantity": "epsilon", "y": r["epsilon"], "series": f"k = {k:g}",
+                  "source": "D5 surface"} for r in surf if r["k"] == k and xlim[0] <= r["s_hat_p"] <= xlim[1]]
+    light, heavy = (next(r["F_hat"] for r in surf if r["k"] == k) for k in (ks[0], ks[-1]))
+    xs = np.geomspace(*xlim, 40)
+    lim_light = f"n = 29/18 limit at k = {ks[0]:g}"
+    lim_heavy = f"n = 10/9 limit at k = {ks[-1]:g}"
+    recs += [{"s_hat_p": float(x), "quantity": "epsilon", "series": lim_light, "source": "D2",
+              "y": eps_master(float(x) * (light / K_LIGHT_ROLLER) ** (-18 / 29), n=29 / 18)} for x in xs]
+    recs += [{"s_hat_p": float(x), "quantity": "epsilon", "series": lim_heavy, "source": "D2",
+              "y": eps_master(float(x) * heavy ** (-0.9), n=10 / 9)} for x in xs]
+    for c in sorted(pos, key=lambda c: c["k"]):
+        recs += [{"s_hat_p": c["s_hat_p"], "quantity": "epsilon", "y": c["epsilon"], "series": f"k = {c['k']:g}",
+                  "source": "AxisForge"},
+                 {"s_hat_p": c["s_hat_p"], "quantity": "resid", "series": f"k = {c['k']:g}", "source": "AxisForge",
+                  "y": c["epsilon"] - judge[c["case_id"]]["epsilon_cont"]}]
+    fh = [c["F_hat"] for c in ok]
+    figs.append(plots.load_zone_sweep(
+        recs, fig_dir, "F13_s001", variant=f"surface_{tag}", log_x=True, x_lim=xlim, x="s_hat_p",
+        x_label=r"$\hat s_p = s / (2\,\delta_p)$", y_lim={"epsilon": (0.0, 0.62)}, limits={"epsilon": 0.5, "resid": 0.0},
+        panels={"epsilon": r"$\varepsilon$", "resid": r"$\varepsilon - E(\hat s_p; \hat F)$"},
+        colours={**by_k, lim_light: "0.35", lim_heavy: "0.35"}, markersize=2.0,
+        caption=f"{fam.name} {lv}: {len(pos)} runs with s > 0 (phase 0), colour by load class k (F_hat "
+                f"{min(fh):.3g}-{max(fh):.3g}); lines the continuous surface E(s_hat_p; F_hat) of D5 at the median "
+                "F_hat of each class;\ngrey the two limit curves of D5 (D2 master curves) at the lightest and heaviest "
+                "class: bounds, not judges; lower: the finite Z"))
+    # F14: St / 5 and the plane (s_hat_p, k)
+    bnd = t["s001_N1_boundaries"]
+    c_over_c0 = [c["C_iso281_N"] / c["C0_N"] for c in ok]
+
+    def combo(c):
+        return f"fires {c['rules_failed'].replace(';', '+')}" if c["rules_failed"] else "no rule fires"
+    ordered = sorted(pos, key=lambda c: (c["rules_failed"].count(";"), c["rules_failed"]))
+    tab = matplotlib.colormaps["tab10"]
+    cols = {"A1 boundary St = 5": "k", "A4 boundary Q_max = Q_lim": "0.4",
+            **{n: tab(i % 10) for i, n in enumerate(dict.fromkeys(combo(c) for c in ordered))}}
+    recs = [{"s_hat_p": b["s_hat_p_A1"], "quantity": "k", "y": b["k"], "series": "A1 boundary St = 5",
+             "source": "D5 surface"} for b in bnd]
+    recs += [{"s_hat_p": b["s_hat_p_A1"], "quantity": "k", "y": b["k_A4"], "series": "A4 boundary Q_max = Q_lim",
+              "source": "D5 surface"} for b in bnd]
+    for c in ordered:
+        recs += [{"s_hat_p": c["s_hat_p"], "quantity": "St5", "y": c["St_over_5"], "series": combo(c),
+                  "source": "AxisForge"},
+                 {"s_hat_p": c["s_hat_p"], "quantity": "k", "y": c["k"], "series": combo(c), "source": "AxisForge"}]
+    top = 1.1 * max(c["St_over_5"] for c in pos)
+    figs.append(plots.load_zone_sweep(
+        recs, fig_dir, "F14_s001", variant=f"limits_{tag}", log_x=True, x_lim=xlim, x="s_hat_p",
+        x_label=r"$\hat s_p = s / (2\,\delta_p)$", log_y=("k",), limits={"St5": 1.0}, markersize=2.0,
+        y_lim={"St5": (0.8, top)}, colours=cols,
+        y_spans={"St5": {"1-1.1": (1.0, 1.1), "1.1-1.25": (1.1, 1.25), "> 1.25": (1.25, top)},
+                 "k": {f"A2: k < 0.02 C/C0 ({min(c_over_c0):.2f}-{max(c_over_c0):.2f})":
+                       (0.02 * min(c_over_c0), 0.02 * max(c_over_c0))}},
+        panels={"St5": r"$St/5 = Z Q_{max} / (5 F_r)$", "k": r"$k = F_r / C_0$"},
+        caption=f"{fam.name} {lv}: {len(pos)} runs (s > 0, phase 0) by all fired rules. Lines on the continuous "
+                "surface of D5 (median geometry factor F_hat / k):\nA1 St = 5, A4 Q_max = Q_lim (Eq. 9.9); A2 band "
+                "over C/C0; A3 (N_zone) is recorded, not a rule for rollers"))
+    # F15: F_hat and St(s = 0) against k
+    zero = [c for c in ok if c["s_um"] == 0.0]
+    fpk = [g["F_hat_per_k"] for g in t["s001_N1_geometries"]]
+    kk = np.geomspace(min(ks), max(ks), 25)
+    recs = [{"k": c["k"], "quantity": "F", "y": c["F_hat"], "series": c["envelope"], "source": "AxisForge"}
+            for c in zero]
+    lo_name = f"D5: F_hat = 3.92 k (1 - gamma)(L/D)^(1/9), factor {min(fpk):.2f}"
+    hi_name = f"D5, factor {max(fpk):.2f}"
+    for name, f in ((lo_name, min(fpk)), (hi_name, max(fpk))):
+        recs += [{"k": float(x), "quantity": "F", "y": f * float(x), "series": name, "source": "D5"} for x in kk]
+    f_med = float(np.median(fpk))
+    ring_name = f"continuous ring, factor {f_med:.2f}"
+    recs += [{"k": float(x), "quantity": "St", "series": ring_name, "source": "D5",
+              "y": ring_roller(0.0, f_med * float(x))["St"]} for x in kk]
+    recs += [{"k": c["k"], "quantity": "St", "y": c["stribeck"], "series": c["envelope"], "source": "AxisForge"}
+             for c in zero]
+    n_l = f"n = 29/18: {stribeck_constant(n=N_LIGHT):.3f}"
+    n_h = f"n = 10/9: {stribeck_constant(n=N_HEAVY):.3f}"
+    for name, n in ((n_l, N_LIGHT), (n_h, N_HEAVY)):
+        recs += _flat(name, "St", "k", kk[[0, -1]], stribeck_constant(n=n))
+    figs.append(plots.load_zone_sweep(
+        recs, fig_dir, "F15_s001", variant=f"F_hat_k_{tag}", log_x=True, x="k", log_y=("F",),
+        x_label=r"$k = F_r / C_0$  ($C_0$ Harris Eq. 9.9)", markersize=2.5,
+        panels={"F": r"$\hat F = F_r / (Z c_L \delta_p^{10/9})$", "St": r"$St = Z Q_{max} / F_r$, $s = 0$"},
+        colours={ring_name: "k", lo_name: "k", hi_name: "0.4", n_l: "0.45", n_h: "0.45"},
+        caption=f"{fam.name} {lv}: s = 0, {len(zero)} runs on {len(fpk)} geometries (phase 0), by envelope; upper: "
+                "D5 Eq. F_hat(k) at the extreme geometry factors;\nlower: the continuous ring at the median factor; "
+                "the phase pi/Z lowers St by 3-4 % (N0, F12)"))
     return figs

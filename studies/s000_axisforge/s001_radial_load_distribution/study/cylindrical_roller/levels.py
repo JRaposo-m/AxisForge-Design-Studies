@@ -10,17 +10,22 @@ import math
 
 import numpy as np
 
+from scipy.optimize import brentq
+
 from studies.r00_analytical_references.r03_load_zone import (n_eff_roller, ring_roller, solve_ring_displacement,
                                                               stribeck_constant)
 
 from .._base import Level
 from ..common import S_UM
 from ..master import n_eff, roller_groups, roller_law
-from ..ratings import c0_study
+from ..ratings import c0_study, rating
 from ..results import solve_bearing
-from .inputs import N0_FR_N, N0_ST_K, NU210, bearing
+from .inputs import (C8_STATES, C8_Z, CATALOGUE_C_C0_KN, DWE_OVER_SECTION, ENVELOPES, GAP_OVER_DWE, K_CLASSES,
+                     LWE_OVER_B, N0_FR_N, N0_ST_K, N_S, NU210, bearing, clearance_groups, roller_Z)
 
 C_SOURCE, C0_SOURCE = "study", "study"
+N1_TOL = 1e-8          # as the deep groove N1 (C2 with AxisForge's default 1e-6 missed once there, R-1021)
+TOL_C8 = 1e-8          # relative spread of eps and St over the envelopes at equal (s_hat_p, F_hat, Z, n_s)
 
 
 def cases_n0(level: Level) -> list[dict]:
@@ -89,8 +94,151 @@ def n0_extra(fam, level, out: dict, results) -> tuple[dict, list[dict]]:
     return {"s001_roller_law": table, "s001_N0_St_zero_k": st_k}, rows
 
 
+def n1_geometries(envelopes=None, dwe_over_section=DWE_OVER_SECTION) -> list[dict]:
+    """The N1 roller geometries, DISTINCT on ``(envelope, D_we, Z)``: ``D_we = r (D - d)/2`` (``r`` of
+    ``DWE_OVER_SECTION``), ``L_we = LWE_OVER_B B``, ``D_pw = (d + D)/2``, ``Z = roller_Z`` for each gap of
+    ``GAP_OVER_DWE`` (a gap that gives the same ``Z`` is joined in ``gap_over_dwe``). Every geometry has
+    ``L_we <= 2.5 D_we`` (checked by ``bearing``)."""
+    out: dict[tuple, dict] = {}
+    for env in envelopes or ENVELOPES:
+        d, D, B = ENVELOPES[env]
+        Dpw, section = 0.5 * (d + D), 0.5 * (D - d)
+        for r in dwe_over_section:
+            Dwe = round(r * section, 3)
+            for gap in GAP_OVER_DWE:
+                Z = roller_Z(Dwe, Dpw, gap)
+                key = (env, Dwe, Z)
+                if key in out:
+                    out[key]["gap_over_dwe"] += f";{gap:g}"
+                    continue
+                out[key] = {"envelope": env, "d": d, "Dwe": Dwe, "Lwe": round(LWE_OVER_B * B, 3), "Dpw": Dpw,
+                            "Z": Z, "n_s": N_S, "dwe_over_section": r, "gap_over_dwe": f"{gap:g}"}
+    return list(out.values())
+
+
+def _bearing(g: dict, s_mm: float):
+    return bearing(s_mm, envelope=g["envelope"], label=f"{g['envelope']}_Dwe{g['Dwe']:g}_Z{g['Z']}",
+                   Dwe=g["Dwe"], Lwe=g["Lwe"], Dpw=g["Dpw"], Z=g["Z"], n_s=g["n_s"])
+
+
+def cases_n1(level: Level, envelopes=None, dwe_over_section=DWE_OVER_SECTION) -> list[dict]:
+    """N1: the geometries of :func:`n1_geometries` x clearance group limits (and ``s = 0``) x ``k`` (``F_r = k C0``,
+    C0 of the declared source, once per geometry), DISTINCT on ``(envelope, D_we, Z, s, k)`` (origins joined in the
+    tag ``clearance``). ``envelopes`` / ``dwe_over_section`` restrict the domain (tests)."""
+    keys: dict[tuple, dict] = {}
+    for g in n1_geometries(envelopes, dwe_over_section):
+        b0 = _bearing(g, 0.0)
+        C0 = rating("C0", level.C0_source, "roller", b0, {}, b0.label)
+        cat_c, cat_c0 = CATALOGUE_C_C0_KN[g["envelope"]]
+        limits = [("zero", 0)] + [(f"{grp} {bound}", s) for grp, lim in clearance_groups(g["d"]).items()
+                                  for bound, s in zip(("min", "max"), lim)]
+        for clearance, s in limits:
+            for k in K_CLASSES:
+                key = (g["envelope"], g["Dwe"], g["Z"], float(s), k)
+                if key in keys:
+                    keys[key]["tags"]["clearance"] += f";{clearance}"
+                    continue
+                Fr = k * C0
+                keys[key] = {"bearing": _bearing(g, 1e-3 * s), "Fr_N": Fr, "C0_declared_N": C0,
+                             "tags": {"family": "cylindrical_roller", "level": level.name, "envelope": g["envelope"],
+                                      "Dw_mm": g["Dwe"], "Lwe_mm": g["Lwe"], "Dpw_mm": g["Dpw"], "Z": g["Z"],
+                                      "gamma": g["Dwe"] / g["Dpw"], "s_um": float(s), "Fr_N": Fr,
+                                      "dwe_over_section": g["dwe_over_section"], "gap_over_dwe": g["gap_over_dwe"],
+                                      "clearance": clearance, "k": k, "C_catalogue_kN": cat_c,
+                                      "C0_catalogue_kN": cat_c0}}
+    return list(keys.values())
+
+
+def similarity(level: Level) -> list[dict]:
+    """C8: the states ``(s_hat_p, F_hat)`` of ``C8_STATES`` built on one geometry per envelope (``D_we`` the middle
+    fraction, ``Z = C8_Z``, ``n_s = N_S``): ``s = 2 s_hat_p delta_p``, ``F_r = F_hat Z c_L delta_p^(10/9)``.
+    D5: the lamina model depends on the geometry only through ``(s_hat_p, F_hat, Z, n_s)``, so ``eps`` and ``St``
+    must not depend on the envelope. Solved with ``tol = 1e-12``."""
+    out = []
+    for env, (d, D, B) in ENVELOPES.items():
+        g = {"envelope": env, "Dwe": round(DWE_OVER_SECTION[1] * 0.5 * (D - d), 3), "Lwe": round(LWE_OVER_B * B, 3),
+             "Dpw": 0.5 * (d + D), "Z": C8_Z, "n_s": N_S}
+        for s_hat_p, F_hat in C8_STATES:
+            dp = 0.0007 * g["Dwe"]
+            b = _bearing(g, 2.0 * s_hat_p * dp)
+            Fr = F_hat * C8_Z * float(b.cL) * dp ** (10.0 / 9.0)
+            res = solve_bearing("roller", b, Fr, tol=1e-12)
+            Q = float(np.max(res.row.Q_j))
+            dr = float(res.delta_r)
+            out.append({"envelope": env, "Dwe_mm": g["Dwe"], "Lwe_mm": g["Lwe"], "s_hat_p": s_hat_p, "F_hat": F_hat,
+                        **{k: v for k, v in roller_groups(b, Fr).items() if k != "delta_p_mm"},
+                        "u_r": dr / dp, "epsilon": 0.5 * (1.0 - float(b.s) / (2.0 * dr)), "St": C8_Z * Q / Fr,
+                        "residual_rel": float(res.residual) / Fr})
+    return out
+
+
+def n1_extra(fam, level, out: dict, results) -> tuple[dict, list[dict]]:
+    """N1 tables beside the cases: geometries with their ratings against the catalogue, C8 (similarity), the
+    continuous surface at the load classes and the A1 / A4 boundaries for the figures.
+
+    ``s001_N1_geometries``: per geometry the study C, C0 and the SKF catalogue C, C0 (ASSUMED geometry: comparison
+    only), ``L_we / D_we``, ``delta_p``. ``s001_N1_C8``: :func:`similarity`. ``s001_N1_surface``: the continuous
+    ring (r03 ``ring_roller``) on ``s_hat_p`` 0.05-50 at the median ``F_hat`` of each ``k`` class.
+    ``s001_N1_boundaries``: per ``F_hat`` the ``s_hat_p`` where ``St = 5`` (A1) on the continuous surface, and per
+    ``s_hat_p`` the ``F_hat`` where ``St F_hat = 5 F_hat(k = 1)`` (A4, geometry factor of the median geometry).
+    Rows: C8 (PASS within ``TOL_C8``), R11 (catalogue ratio), R12 (A1 boundary).
+    """
+    cases = [c for c in out["cases"] if "error" not in c]
+    geo = {}
+    for c in cases:
+        key = (c["envelope"], c["Dw_mm"], c["Z"])
+        if key not in geo:
+            geo[key] = {"envelope": c["envelope"], "Dwe_mm": c["Dw_mm"], "Lwe_mm": c["Lwe_mm"], "Z": c["Z"],
+                        "gamma": c["gamma"], "Lwe_over_Dwe": c["Lwe_mm"] / c["Dw_mm"], "delta_p_um": 1e3 * c["delta_p_mm"],
+                        "gap_over_dwe": c["gap_over_dwe"], "C_kN": c["C_N"] / 1e3, "C0_kN": c["C0_N"] / 1e3,
+                        "C_catalogue_kN": c["C_catalogue_kN"], "C0_catalogue_kN": c["C0_catalogue_kN"],
+                        "C_over_catalogue": c["C_N"] / 1e3 / c["C_catalogue_kN"],
+                        "C0_over_catalogue": c["C0_N"] / 1e3 / c["C0_catalogue_kN"],
+                        "F_hat_per_k": c["F_hat"] / c["k"]}
+    sim = similarity(level)
+    spread = 0.0
+    for s_hat_p, F_hat in C8_STATES:
+        rows = [r for r in sim if r["s_hat_p"] == s_hat_p and r["F_hat"] == F_hat]
+        for q in ("epsilon", "St"):
+            vals = [r[q] for r in rows]
+            spread = max(spread, (max(vals) - min(vals)) / abs(np.mean(vals)))
+    surface = []
+    for k in K_CLASSES:
+        F_hat = float(np.median([c["F_hat"] for c in cases if c["k"] == k]))
+        for s_hat_p in np.geomspace(0.05, 50.0, 30):
+            r = ring_roller(float(s_hat_p), F_hat)
+            surface.append({"k": k, "F_hat": F_hat, "s_hat_p": float(s_hat_p), "epsilon": r["epsilon"], "St": r["St"],
+                            "u_max": r["u_max"]})
+    f1 = float(np.median([g["F_hat_per_k"] for g in geo.values()]))     # F_hat at k = 1, median geometry
+    bounds = []
+    for F_hat in np.geomspace(0.01, 10.0, 16):
+        F_hat = float(F_hat)
+        a1 = brentq(lambda x: ring_roller(x, F_hat)["St"] - 5.0, 0.0, 200.0, xtol=1e-6)
+        bounds.append({"F_hat": F_hat, "k": F_hat / f1, "s_hat_p_A1": a1})
+    for b in bounds:                                                     # A4: F_hat St(s_hat_p, F_hat) = 5 f1
+        s = b["s_hat_p_A1"]
+        b["F_hat_A4"] = brentq(lambda F: F * ring_roller(s, F)["St"] - 5.0 * f1, 0.2 * f1, 2.0 * f1, xtol=1e-8)
+        b["k_A4"] = b["F_hat_A4"] / f1
+    cat = [g["C_over_catalogue"] for g in geo.values()], [g["C0_over_catalogue"] for g in geo.values()]
+    rows = [{"family": fam.name, "level": level.name, "id": "C8", "verdict": "PASS" if spread <= TOL_C8 else "FAIL",
+             "what": "similarity: equal (s_hat_p, F_hat, Z, n_s) on every envelope give equal eps and St (D5)",
+             "detail": f"max relative spread {spread:.1e} over {len(ENVELOPES)} envelopes x {len(C8_STATES)} states"},
+            {"family": fam.name, "level": level.name, "id": "R11", "verdict": "RECORD",
+             "what": "ratings of the ASSUMED geometry against the SKF catalogue (Explorer), comparison only",
+             "detail": f"C/C_cat {min(cat[0]):.2f}-{max(cat[0]):.2f}; C0/C0_cat {min(cat[1]):.2f}-{max(cat[1]):.2f} "
+                       f"over {len(geo)} geometries"},
+            {"family": fam.name, "level": level.name, "id": "R12", "verdict": "RECORD",
+             "what": "A1 boundary St = 5 on the continuous surface: s_hat_p at F_hat",
+             "detail": "; ".join(f"F_hat {b['F_hat']:.3g}: {b['s_hat_p_A1']:.2f}" for b in bounds[::3])}]
+    return {"s001_N1_geometries": list(geo.values()), "s001_N1_C8": sim, "s001_N1_surface": surface,
+            "s001_N1_boundaries": bounds}, rows
+
+
 LEVELS = {
     "N0": Level("N0", "Does the clearance sweep of one roller bearing follow Harris Eq. 7.22 with the roller's own "
                       "load-deflection law, and is that law the continuous law Phi(u) of D5?",
                 cases_n0, C_source=C_SOURCE, C0_source=C0_SOURCE, extra=n0_extra),
+    "N1": Level("N1", "Do the roller geometries of the family lie on the master surface eps(s_hat_p; F_hat) of D5, "
+                      "and where do the ratings stop applying?",
+                cases_n1, C_source=C_SOURCE, C0_source=C0_SOURCE, tol=N1_TOL, extra=n1_extra),
 }

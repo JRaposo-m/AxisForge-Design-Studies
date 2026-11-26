@@ -112,7 +112,7 @@ def law_check(bearing) -> dict:
         i = int(np.argmax(ratio))
         _LAW_CHECKS[key] = {"C7a_rel": float(np.max(np.abs(q_af / q_sum - 1.0))),
                             "C7_e_max": float(np.max(np.abs(e))), "C7_ratio": float(ratio[i]),
-                            "C7_u_worst": float(u[i])}
+                            "C7_u_worst": float(u[i]), "roller_law": f"{Dwe:g}/{Lwe:g}/{n_s}"}
     return _LAW_CHECKS[key]
 
 
@@ -266,6 +266,7 @@ def criteria(family: Family, level: str, cases: list[dict], judged: list[dict]) 
     if zero:
         e = max(abs(c["epsilon"] - 0.5) for c in zero)
         st = sorted({round(c["stribeck"], 4) for c in zero})
+        st = st if len(st) <= 6 else f"{st[0]}-{st[-1]} ({len(st)} values)"
         add("C4", "s = 0: eps = 0.5; Z Q_max / F_r vs Stribeck (Harris Eq. 7.23 / 7.25)", e <= 1e-9,
             f"max |eps - 0.5| = {e:.1e}; Z Q_max/F_r = {st} vs {stribeck_constant(n=family.n):.4f} "
             "(continuous; the difference is " + ("the finite-Z effect A1 of derivation D1, at phase 0)" if ball
@@ -279,10 +280,10 @@ def criteria(family: Family, level: str, cases: list[dict], judged: list[dict]) 
         add("C6", "stiffness: AxisForge cp (ISO/TS 16281 Eq. (11)) = exact Hertz (r02), per geometry",
             max(c6) <= TOL_C6, f"max |cp/cp_r02 - 1| = {max(c6):.2e} over {len(geo)} geometries")
     if not ball:
-        geo = {(k["C7a_rel"], k["C7_ratio"]) for k in js}              # one entry per roller geometry
-        c7a, c7 = max(g[0] for g in geo), max(g[1] for g in geo)
+        geo = {k["roller_law"]: (k["C7a_rel"], k["C7_ratio"]) for k in js}   # one entry per law (D_we/L_we/n_s)
+        c7a, c7 = max(g[0] for g in geo.values()), max(g[1] for g in geo.values())
         add("C7a", "one roller: AxisForge Q = lamina sum written from ISO Eqs (35)-(37), (41), (42) alone",
-            c7a <= TOL_C7A, f"max |Q/Q_sum - 1| = {c7a:.1e} over {len(geo)} geometries, u 0.3-20")
+            c7a <= TOL_C7A, f"max |Q/Q_sum - 1| = {c7a:.1e} over {len(geo)} roller laws (D_we, L_we, n_s), u 0.3-20")
         worst = max(js, key=lambda k: k["C7_ratio"])
         add("C7", "one roller: AxisForge Q = c_L delta_p^(10/9) Phi(u) within the midpoint bound "
             "min(0.15, 0.8/max(u,1))/n_s (u 0.3-20)", c7 <= 1.0,

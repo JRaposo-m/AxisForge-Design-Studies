@@ -95,7 +95,8 @@ def test_conrad_Z():
 
 
 @pytest.mark.parametrize("family, level, count", [("deep_groove", "N0", 39), ("deep_groove", "N1", 3402),
-                                                  ("deep_groove", "N2", 280), ("cylindrical_roller", "N0", 39)])
+                                                  ("deep_groove", "N2", 280), ("cylindrical_roller", "N0", 39),
+                                                  ("cylindrical_roller", "N1", 3024)])
 def test_case_counts(family, level, count):
     lv = FAMILIES[family].levels[level]
     assert len(lv.cases(lv)) == count
@@ -366,6 +367,39 @@ def test_roller_n0_phase_a_criteria(n0_runs):
     assert u == [0.829, 2.496, 7.2]
     st = outs["cylindrical_roller"]["tables"]["s001_N0_St_zero_k"]
     assert max(abs(r["St_AF"] / r["St_cont"] - 1) for r in st) <= 2.5e-3      # lamina and finite Z at phase 0
+
+
+def test_roller_n1_geometries_fit_and_are_short():
+    """Every N1 roller geometry fits on its pitch circle with the assumed gap and has L_we <= 2.5 D_we; Z is the
+    largest count that fits (one more does not)."""
+    import math
+    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller.inputs import roller_Z
+    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller.levels import n1_geometries
+    geos = n1_geometries()
+    assert len(geos) == 42 and len({(g["envelope"], g["Dwe"], g["Z"]) for g in geos}) == 42
+    for g in geos:
+        gap = min(float(x) for x in g["gap_over_dwe"].split(";"))
+        assert g["Dpw"] * math.sin(math.pi / g["Z"]) >= (1 + gap) * g["Dwe"]
+        assert g["Dpw"] * math.sin(math.pi / (g["Z"] + 1)) < (1 + gap) * g["Dwe"]
+        assert g["Lwe"] <= 2.5 * g["Dwe"]
+    assert roller_Z(11.0, 70.0, 0.41) == 14                       # the NU210-like of N0
+    with pytest.raises(ValueError, match="do not fit"):
+        roller(0.0, Z=21)
+
+
+def test_reduced_roller_n1_end_to_end(tmp_path):
+    """One envelope, one D_we: solves, judges (C7a, C7, C8, C10 pass), draws the N1 figures."""
+    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller.levels import cases_n1 as rc
+    lv = dataclasses.replace(ROLLER.levels["N1"], cases=lambda level: rc(level, envelopes=("NU210",),
+                                                                         dwe_over_section=(0.55,)))
+    fam = dataclasses.replace(ROLLER, levels={**ROLLER.levels, "N1": lv})
+    out = run_level(fam, "N1", tmp_path / "results")
+    crit = {r["id"]: r["verdict"] for r in out["criteria"]}
+    assert all(crit[i] == "PASS" for i in ("S0", "C0", "C1", "C2", "C3", "C4", "C7a", "C7", "C8", "C10"))
+    made = {p.name.split("_")[0] for p in (out["dir"] / "figures").glob("*.png")}
+    assert made == set(roller_figures.FIGURES["N1"])
+    b = out["tables"]["s001_N1_boundaries"]
+    assert all(x["s_hat_p_A1"] > 0 for x in b) and [x["s_hat_p_A1"] for x in b] == sorted(x["s_hat_p_A1"] for x in b)
 
 
 # ------------------------------------------------------------------------------------------- N2 (r03)

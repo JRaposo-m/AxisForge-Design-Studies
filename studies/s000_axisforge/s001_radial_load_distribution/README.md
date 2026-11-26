@@ -29,7 +29,10 @@ approximation Eq. 7.24, the static ratings)?
   - `deep_groove` (balls, `n = 3/2`): N0 one bearing, clearance sweep; N1 the geometries of the family; N2 the
     limits of the continuous integral (phase of the ball set, r03) and of the rating approximation Eq. 7.24; N3 the
     groove conformity, analytical (the family fixes `f = 0.52`).
-  - `cylindrical_roller` (`n = 10/9`): N0 one bearing, clearance sweep; N1 deferred (no catalogue geometry source).
+  - `cylindrical_roller` (`n = 10/9`, ISO profile: law `Phi(u)` of D5): N0 one bearing, clearance sweep, the law of
+    one roller; N1 the geometries of the family (NU2xx envelopes, ASSUMED internal geometry) on the master surface
+    `eps(s_hat_p; F_hat)`; N2 the phase of the roller set and the limit of the continuous ring (6.7). No roller N3:
+    no conformity; another profile amplitude only rescales `delta_p` (review of D5, section 3).
 - Angular contact bearings are out: a single row with `alpha_0 > 0` carries no pure radial load (Harris
   Sec. 7.5.1); combined load is study s002 (D3).
 - Pure radial load, untilted rings, static. Clearance `s >= 0` (the families reject `s < 0`): branch `eps <= 0.5`.
@@ -61,7 +64,8 @@ Package `study/` (run: section 9), one sub-package per family:
   `cases(level)` returns `[{"bearing", "Fr_N", "tags"}]` (bearings unsolved; tags = the domain of the case).
 - `common.py` study steel, Johnson's `E_STAR`, the N0 clearance grid.
 - `<family>/inputs.py` the data and the bearing builder (`deep_groove`: `ENVELOPES`, `CLEARANCE`, N0 geometry and
-  loads, N1 ranges, `K_CLASSES`, `bearing`, `conrad_Z`, `clearance_groups`; `cylindrical_roller`: `NU210`, N0 loads);
+  loads, N1 ranges, `K_CLASSES`, `bearing`, `conrad_Z`, `clearance_groups`; `cylindrical_roller`: `NU210`, N0 loads, `ENVELOPES` (NU2xx), `CLEARANCE` (roller groups), N1 ranges,
+  `roller_Z`, `bearing`); `cylindrical_roller/n2.py` the r03 analyses of the roller N2 (6.7);
   `<family>/levels.py` the levels, their cases and declared rating sources; `<family>/figures.py` the figures
   (`FIGURES`, section 7); `<family>/__init__.py` `FAMILY`. `deep_groove/n2.py` the r03 analyses of N2 (a different
   tool from the AxisForge cases, hence its own module): `phase_sweep`, `solve_2dof`, `band`, `n_zone_limits`,
@@ -117,7 +121,25 @@ The N1 ranges are first proposals (OPEN: José fixes them).
   comparison only: the ASSUMED geometries give C 10-20 % and C0 8-18 % below the catalogue.
 
 **Cylindrical roller, N0** (39 runs): NU210-like (`NU210`), `D_we` 11, `L_we` 12, `D_pw` 70 mm, `Z` 14, 40 laminae
-(ASSUMED geometry); same `s`; `F_r` = 2, 10, 40 kN.
+(ASSUMED geometry); same `s`; `F_r` = 2, 10, 40 kN; for F12 `s = 0` at 13 `k` from 0.01 to 3.
+
+**Cylindrical roller, N1** (3024 distinct cases on 42 geometries: 7 envelopes x 3 `D_we` x 2 roller gaps, the
+geometries distinct on `(envelope, D_we, Z)`; x (5 clearance groups x 2 limits + `s = 0`) x 7 load classes, kept once
+per `(envelope, D_we, Z, s, k)`). `tol = 1e-8`, 40 laminae. Groups recorded per case: `s_hat_p`, `F_hat`, `u_max`,
+`lambda_c`, `n_eff(u_max)` (the review keeps these as descriptors of the regime, not as a rule A5).
+
+| | what | value | source (written in `study/cylindrical_roller/inputs.py`) |
+|---|---|---|---|
+| deduced | `d`, `D`, `B` of NU 204, 206, 208, 210, 212, 216, 220 (ECP); `D_pw = (d + D)/2`, section `(D - d)/2` | | ISO 15, as SKF PUB BU/P1 10000/2 (2015), printed pp. 604-624 (`skf_NU2xx_ECP.csv`) |
+| deduced | radial clearance groups C2-C5 (min, max), cylindrical roller bearings, cylindrical bore | | ISO 5753-1, as SKF (same publication) Table 3, printed p. 590 |
+| deduced | `Z`, the largest with `D_pw sin(pi / Z) >= (1 + gap) D_we` (the family does not check that the rollers fit) | | geometry |
+| ASSUMED | `D_we / section` | 0.50, 0.55, 0.60 | none found (NU210-like: 0.55) |
+| ASSUMED | gap between neighbouring rollers / `D_we` (cage bars) | 0.15, 0.30 | none found (NU210-like: 0.416) |
+| ASSUMED | `L_we / B` | 0.60 | none found (NU210-like: 0.60); every geometry has `L_we / D_we` 0.85-1.24 <= 2.5 |
+| ASSUMED | `k = F_r / C0` | as the deep groove N1 | C0 Harris Eq. 9.9 |
+
+The SKF catalogue C, C0 are recorded beside the study ratings for comparison only (R11): the ASSUMED geometries give
+`C / C_cat` 0.71-1.14 and `C0 / C0_cat` 0.76-1.24 (NU220 the lowest).
 
 References: r03 (`studies/r00_analytical_references/r03_load_zone`): `sjovall_integrals` (Eq. 7.20),
 `solve_ring_displacement` + `ring_load_distribution` (Eqs 7.16-7.17; optional `law=` callable for an element law
@@ -142,6 +164,7 @@ r02 (`r02_hertz_contact`): `hertz` (C6, F6, the 4200 MPa check of C0).
 | C7 | one roller: AxisForge law = continuous law of D5 | `e = Q_AF / (c_L delta_p^(10/9) Phi(u)) - 1` on 60 `u` in 0.3-20; bound of the review: the midpoint rule is first order here, `(10/9) ln 2 / (n_s u)` at heavy load from the logarithmic ends, `n_s abs(e) <= 0.126` from the moving contact edge | `abs(e) <= min(0.15, 0.8/max(u, 1)) / n_s` |
 | C9 | ring: AxisForge against the continuous ring of D5 | `St / St_cont(s_hat_p, F_hat) - 1` (r03 `ring_roller`) | recorded (finite `Z` and `n_s`; band in N2) |
 | C10 | rating ratio (rollers) | `C_study / C_axisforge` (`alpha_0 = 0`, AxisForge prints C without `b_m`) | `abs(ratio - 1.1) <= 1e-12` |
+| C8 | similarity (rollers, N1) | the states `(s_hat_p, F_hat)` = (0, 0.3), (2, 0.5), (5, 2) built on every envelope with `Z` 12, `n_s` 40 (`tol` 1e-12): `eps`, `St` independent of the envelope (D5) | relative spread `<= 1e-8` |
 | R1 | distance to the continuous curve Eq. 7.20 | `J_r / J_r,cont - 1` | reported (finite `Z` at phase 0; rollers also the profile) |
 | R2 | distance to the continuous master curve (balls) | `eps - eps_cont(s_hat)`, `eps_cont` from `s_hat^-n = (2 eps/(1 - 2 eps))^n J_r(eps)` (D2) | reported (finite `Z` at phase 0, as R1) |
 
@@ -172,7 +195,7 @@ it, 1.506 / 1.355 / 1.209, recorded only). So the crowned roller is point-like a
 line contact (10/9) only at heavy load, which is why `Z Q_max / F_r` at `s = 0` depends on the load: 4.394 (2 kN),
 4.301 (10 kN), 4.187 (40 kN), against the continuous ring of D5 4.387, 4.298, 4.184 and Stribeck's 4.08 (Eq. 7.25;
 r03 4.085 with 10/9, 4.077 with 1.1). Over `k` 0.01-3 (R10, F12) phase 0 stays within 0.2 % of the continuous ring
-(4.42 to 4.11); the other symmetric phase `pi/Z` is 3.6-4.2 % lower (r03 with the AxisForge law): the phase moves
+(4.42 to 4.11); the other symmetric phase `pi/Z` is 3.0-4.0 % lower (r03 with the AxisForge law): the phase moves
 `St` as much as the load does (review N-5). The F3 points lie between the curves `n = 29/18` and `n = 10/9` of
 Eq. 7.20, the two limits of D5; they are bounds, not judges (review N-3). C10: `C_study / C_axisforge` = 1.1 exactly.
 
@@ -236,7 +259,12 @@ N0-N2 passes every rule (A1, A2, A4 counts in `_summary.md`). N1 `St / 5` bands:
 1-1.1 on 554, 1.1-1.25 on 524, > 1.25 on 704; at the common load `k = 0.1`, 188 of 486 cases are <= 1 and 38 above
 1.25. Roller N0: A1 fires at 10 kN with `s` = 40 um (`St` 5.41, `k` 0.15), a normal load at a normal clearance; Harris
 calls Eq. 7.24 "also a valid approximation for radial roller bearings having nominal radial clearance" (PDF p. 159):
-for this roller model it is optimistic.
+for this roller model it is optimistic. For rollers A1 is a line in `(s_hat_p, F_hat)` (F14, R12): `St = 5` at
+`s_hat_p` 0.40, 0.58, 1.24, 2.90, 7.01 for `F_hat` 0.1, 0.16, 0.4, 1, 2.5. A3 is recorded, not applied, for rollers
+(the ball band does not hold for the roller law; the roller band is in 6.7). A5 (regime of the most loaded roller,
+`n_eff` 1.5 / 1.2, proposed in D5) is not a rule: the thresholds have no source and Harris's own modified-line
+criterion with the profile's osculating crown radius gives other limits (review of D5, section 3); `u_max`,
+`lambda_c` and `n_eff` are recorded per case instead.
 `s001_application_report.txt` gives, per bearing with findings, the data, the ratings with their source and each
 finding (value vs limit, the load cases affected, why, recommended analysis); `findings.csv` has one row per case
 and fired rule.
@@ -296,6 +324,25 @@ at 0.51: +12.1 % to +13.1 %, at 0.54: -10.9 % to -11.7 %); `gamma` changes these
 is a factor 0.86-1.18 on `s_hat` (`cp^(1/n)`). The conformity moves to s002, where the contact angle and the
 groove-centre distance `A = (f_i + f_e - 1) D_w` matter.
 
+### 6.6 Rollers, N1: the family on the master surface
+Results (run of 2026-11-26): S0, C0-C4, C7a, C7, C8, C10 pass on 3024 cases and 42 geometries (21 roller laws): C1
+7.9e-12, C3 7.9e-12, C7a 6.7e-16, C7 `abs(e)/bound` 0.97, C8 5.4e-16 (the lamina model is exactly similar in
+`(s_hat_p, F_hat, Z, n_s)`: one surface for every envelope). Domain: `s_hat_p` 0.30-9.5, `F_hat` 0.015-5.1, `u_max`
+0.25-18.3, `F_hat / k` 2.98-3.43 (D5 Eq. `F_hat(k)`, exact, test). By load class the most loaded roller sits at
+`u_max` 0.25-0.64 (`n_eff` 1.53-1.58, loaded length 47-59 %) at `k` 0.005, 1.8-3.0 (1.34-1.42) at 0.1, 4.9-7.0
+(1.21-1.26) at 0.4 and 14-18 (1.15-1.16) at 1.5: the practical range lies in the transition, as N0.
+- Surface (F13): every case lies on the continuous surface `E(s_hat_p; F_hat)` of D5 within `eps` -0.0089 to +0.0074
+  (the finite `Z` at phase 0, N2); the two limit curves bound the lightest (`n = 29/18`) and the heaviest
+  (`n = 10/9`) class.
+- C9, `St` against the continuous ring: -40.6 % to +12.0 % over all cases; the 252 cases beyond 5 % are light loads
+  (`k` <= 0.1) with `N_zone` <= 2.4 (one or two rollers loaded); with `N_zone >= 4`: -0.6 % to +1.9 %.
+- `St(s = 0)` (F15): 4.41-4.44 at `k` 0.005 down to 4.12-4.16 at `k` 1.5, every geometry on the continuous ring
+  within the phase-0 finite-`Z` scatter; the phase `pi/Z` would lower it by 3-4 % (N0).
+- Rules (F14): A1 2022, A2 432 (all `k` 0.005), A4 432 (all `k` 1.5), no rule 528 cases (counts follow the domain).
+  `St / 5` bands: <= 1 on 1002, 1-1.1 on 342, 1.1-1.25 on 438, > 1.25 on 1242; at `k` 0.1, 72 of 432 are <= 1. With
+  CN clearance A1 stops firing only from `k` 0.2 (31 of 84 cases), 0.4 (68 of 84): Eq. 7.24 is optimistic for these
+  rollers over most of the practical range (the review's estimate: `k` about 0.2-0.4 for the NU210-like).
+
 ## 7. Figures (drawn by `studies/outputs/l000_axisforge/plots/bearing_loads.py`, in `results/<family>/<level>/figures/`)
 Each file name starts with its id (`<id>_s001_bearing_loads_<function>_<variant>.png`). The ids are declared in
 `study/<family>/figures.py` (`FIGURES`); the test checks this list against them. Values in captions come from the
@@ -336,13 +383,22 @@ N2, deep groove (`load_zone_sweep`, variant suffix `deep_groove_N2`):
 - F9 `st5`: `St / 5` against `s_hat`, the N2c AxisForge cases by envelope, the continuous line, the r03 range over
   phase and `Z` 6-12, the line at 1 and the bands of A1.
 
+N1, rollers (`load_zone_sweep`, variant suffix `cylindrical_roller_N1`):
+- F13 `surface`: `eps` against `s_hat_p` (log), every case with `s > 0` coloured by load class `k`; lines the
+  continuous surface of D5 at the median `F_hat` of each class; grey the limit curves `n = 29/18` (lightest class)
+  and `n = 10/9` (heaviest); lower panel `eps - E(s_hat_p; F_hat)`.
+- F14 `limits`: `St / 5` against `s_hat_p` with the A1 bands; lower panel the plane `(s_hat_p, k)` with the A1 and A4
+  boundaries on the continuous surface (median geometry factor) and the A2 band; cases by all fired rules.
+- F15 `F_hat_k`: `F_hat` against `k` (`s = 0` cases by envelope, D5 Eq. `F_hat(k)` at the extreme geometry factors)
+  and `St(s = 0)` against `k` with the continuous ring and the limits 4.448, 4.085.
+
 N3, deep groove (variant suffix `deep_groove_N3`):
 - F10 `conformity`: `cp_tilde / cp_tilde(0.52, 0.52) - 1` [%] against `f` at the `gamma` of the 6210-like, for
   `f_i = f_e = f` and one side at 0.52; lines exact Hertz (r02), markers AxisForge Eq. (11).
 
 ## 8. Depends on
 AxisForge (ISO/TS 16281 ball and roller solvers, `solve_contact`); v003 (families validated); r03 `load_zone`;
-r02 `hertz`; derivations D1, D2, D4.
+r02 `hertz`; derivations D1, D2, D4, D5.
 
 ## 9. How to run, results
 `python -m studies.s000_axisforge.s001_radial_load_distribution.study [--family F] [--level L] [--export]`
