@@ -215,6 +215,31 @@ def test_solve_discrete_balance(alpha_deg, Fa, Pd, psi0):
     assert out["Q_N"] == pytest.approx(K_n * np.clip(out["delta_psi_m"], 0.0, None) ** 1.5, rel=1e-14)
 
 
+def test_law_power_is_the_default_call():
+    """The optional element law: K_n delta^n given as a callable reproduces the call without it bit for bit."""
+    Z, K_n, Fr, Pd = 9, 7e9, 8900.0, 15e-6
+    psi = 0.1 + 2.0 * math.pi * np.arange(Z) / Z
+    old = solve_ring_displacement(Fr, psi_rad=psi, K_n=K_n, clearance_m=Pd)
+    new = solve_ring_displacement(Fr, psi_rad=psi, K_n=K_n, clearance_m=Pd, law=lambda d: K_n * d ** 1.5)
+    assert new["delta_r_m"] == old["delta_r_m"] and np.array_equal(new["Q_N"], old["Q_N"])
+    assert new["Q_max_N"] == old["Q_max_N"]
+
+
+def test_law_not_a_power_balances():
+    """A crowned-roller-like law (laminae engaging one after the other): sums balance, loads follow the law."""
+    steps = np.linspace(0.0, 2e-6, 7)                         # lamina gaps 2 P(x_k) [m]
+
+    def law(d):
+        d = np.asarray(d, dtype=float)
+        return 1e8 * np.sum(np.clip(d[..., None] - steps, 0.0, None) ** (10.0 / 9.0), axis=-1)
+    Z, Fr = 14, 2e4
+    psi = 2.0 * math.pi * np.arange(Z) / Z
+    out = solve_ring_displacement(Fr, psi_rad=psi, K_n=7e8, n=1.1, clearance_m=20e-6, law=law)
+    assert out["converged"] and abs(out["residual_Fr_N"]) <= 1e-9 * Fr
+    assert out["Q_N"] == pytest.approx(law(np.clip(out["delta_psi_m"], 0.0, None)), rel=1e-14)
+    assert out["Q_max_N"] == pytest.approx(float(law(np.array([out["delta_max_m"]]))[0]), rel=1e-14)
+
+
 def test_discrete_tends_to_continuous():
     """Many elements: the element sums tend to the Sjovall integrals (Harris's continuous tables)."""
     Z, Fr, Pd = 360, 5e4, 10e-6

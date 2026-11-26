@@ -3,8 +3,8 @@
 r03 judges every ball run at the SAME azimuths, stiffness, clearance and load (Harris 2007 vol. 1 Eqs 7.16-7.17)
 and gives the continuous curve ``J_r(eps)`` (Eq. 7.20) and Stribeck's constant (Eqs 7.23, 7.25,
 ``stribeck_constant``). The stiffness that C1 and C3 share with AxisForge is judged apart by C6 (AxisForge ``cp``
-against exact Hertz, r02). Roller runs are recorded, not judged (ISO reference profile, see
-``cylindrical_roller.inputs``).
+against exact Hertz, r02). Roller runs are judged with the roller's own law (:func:`roller_law`, the AxisForge
+lamina model with the ISO profile) given to r03 as a callable, element by element.
 Units: AxisForge mm, N, rad; r03 SI (m, N).
 """
 from __future__ import annotations
@@ -14,6 +14,8 @@ import math
 
 import numpy as np
 from scipy.optimize import brentq
+
+from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.contact_solver import ISO16281RollerSolver
 
 from studies.r00_analytical_references.r02_hertz_contact.hertz import hertz
 from studies.r00_analytical_references.r03_load_zone import (ring_load_distribution, sjovall_integrals,
@@ -35,6 +37,31 @@ TOLERANCES = {"BALANCE_RTOL": BALANCE_RTOL, "C0": TOL_C0, "C1": TOL_C1, "C3": TO
 def _k_n_si(bearing) -> float:
     """ISO ``cp`` [N/mm^1.5] as r03's ``K_n`` [N/m^1.5]: ``Q = cp delta_mm^1.5 = cp (1e3 delta_m)^1.5``."""
     return float(bearing.cp) * 1e3 ** 1.5
+
+
+def roller_law(bearing):
+    """The load-deflection law of ONE roller of the AxisForge lamina model, ``Q(delta)`` [N] of the approach
+    ``delta`` [m] (r03 SI), as r03's ``law``.
+
+    AxisForge's own ``ISO16281RollerSolver.elements`` (ISO/TS 16281 Eqs (36), (38)-(41), the ISO profile of
+    Eqs (42)-(44), ``psi = 0``) at the ring displacement ``delta_r = delta + s/2``: the load of the roller on the load
+    line, ``Q = sum_k c_s max(delta - 2 P(x_k), 0)^(10/9)``. Not a power law (the crowned laminae engage one after
+    the other): :func:`n_eff` gives its local exponent.
+    """
+    j0 = int(np.argmin(np.abs(np.mod(np.asarray(bearing.phi_j) + np.pi, 2.0 * np.pi) - np.pi)))
+    s = float(bearing.s)
+
+    def law(delta_m):
+        d = np.atleast_1d(np.asarray(delta_m, dtype=float))
+        return np.array([float(np.sum(ISO16281RollerSolver.elements(bearing, 1e3 * x + 0.5 * s, 0.0)[3][j0]))
+                         for x in d.ravel()]).reshape(d.shape)
+    return law
+
+
+def n_eff(law, delta_m: float, h: float = 1e-4) -> float:
+    """Local exponent ``d ln Q / d ln delta`` of an element law at ``delta_m`` (central difference in ``ln delta``)."""
+    lo, hi = law(np.array([delta_m * (1.0 - h), delta_m * (1.0 + h)]))
+    return float(math.log(hi / lo) / math.log((1.0 + h) / (1.0 - h)))
 
 
 @functools.lru_cache(maxsize=None)
@@ -90,8 +117,12 @@ def eps_master(s_hat: float, *, n: float = 1.5) -> float:
 
 
 def judge(family: Family, bearing, case: dict, elements: list[dict]) -> dict:
-    """r03 / r02 against one case: C0, C1 (balls), C3, C6 (balls), R1, R2 (balls) fields. Rollers: C3 and R1
-    recorded only."""
+    """r03 / r02 against one case: C0, C1, C3, C6 (balls), R1, R2 (balls) fields.
+
+    Balls: r03 with ``K_n = cp``, ``n = 3/2``; C3 against the load-free discrete ``J_r(eps)``. Rollers: r03 with the
+    roller's own law (:func:`roller_law`; ``K_n = cL``, ``n = 10/9`` only for the first bracket), C1 element by
+    element and C3 ``|J_r(AxisForge) / J_r(r03, same F_r, s) - 1|`` (with a law that is not a power ``J_r`` depends on
+    the load, not on ``eps`` only); ``n_eff`` at the most loaded roller; R1 against the power-law curve."""
     out = {"family": case["family"], "level": case.get("level", ""), "s_um": case["s_um"], "Fr_N": case["Fr_N"],
            "kind": family.kind}
     if not elements or not math.isfinite(case["epsilon"]):
@@ -109,6 +140,15 @@ def judge(family: Family, bearing, case: dict, elements: list[dict]) -> dict:
                J_r_r03_continuous_n1p1=sjovall_integrals(eps, n=1.1)["J_r"] if family.kind == "roller" else math.nan,
                C3_rel=abs(case["J_r"] / J_disc - 1.0),
                R1_rel_to_continuous=case["J_r"] / sjovall_integrals(eps, n=n)["J_r"] - 1.0)
+    if family.kind == "roller":
+        law = roller_law(bearing)
+        ring = solve_ring_displacement(case["Fr_N"], psi_rad=phi, K_n=float(bearing.cL) * 1e3 ** n, n=n,
+                                       clearance_m=1e-6 * case["s_um"], law=law)
+        q_r03 = float(np.max(ring["Q_N"]))
+        out.update(r03_delta_r_um=1e6 * ring["delta_r_m"], C3_power_rel=out["C3_rel"],
+                   C1_dQ_over_Qmax=float(np.max(np.abs(Q - ring["Q_N"])) / case["Q_max_N"]),
+                   C3_rel=abs(case["J_r"] / (case["Fr_N"] / (Z * q_r03)) - 1.0),
+                   delta_max_um=1e6 * ring["delta_max_m"], n_eff=n_eff(law, ring["delta_max_m"]))
     if family.kind == "ball":
         ring = solve_ring_displacement(case["Fr_N"], psi_rad=phi, K_n=_k_n_si(bearing), n=n,
                                        clearance_m=1e-6 * case["s_um"])
@@ -142,16 +182,20 @@ def criteria(family: Family, level: str, cases: list[dict], judged: list[dict]) 
         return rows
     c0 = max(max(abs(k["C0_phi0_rad"]), k["C0_spacing_err_rad"]) for k in js)
     add("C0", "element azimuths: first on the load line, spacing 2 pi / Z", c0 <= TOL_C0, f"max {c0:.2e} rad")
-    if ball:
-        c1 = max(k["C1_dQ_over_Qmax"] for k in js)
-        add("C1", "AxisForge = discrete Harris Eq. 7.17 (r03), ball by ball", c1 <= TOL_C1,
-            f"max |dQ|/Q_max = {c1:.2e}")
+    c1 = max(k["C1_dQ_over_Qmax"] for k in js)
+    add("C1", "AxisForge = discrete Harris Eq. 7.17 (r03), element by element" + ("" if ball else
+        ", with the roller's own law (lamina model, ISO profile)"), c1 <= TOL_C1, f"max |dQ|/Q_max = {c1:.2e}")
     nb = sum(c["balanced"] for c in solved)
     add("C2", "radial balance |residual| <= 1e-6 F_r", nb == len(solved),
         f"{nb}/{len(solved)}; AxisForge ok flag {sum(c['ok'] for c in solved)}/{len(solved)}")
     c3 = max(k["C3_rel"] for k in js)
-    add("C3", "J_r depends on eps only: every F_r on the discrete curve J_r(eps)", (c3 <= TOL_C3) if ball else None,
-        f"max |J_r/J_r,disc - 1| = {c3:.2e}" + ("" if ball else " (roller: ISO profile, recorded)"))
+    if ball:
+        add("C3", "J_r depends on eps only: every F_r on the discrete curve J_r(eps)", c3 <= TOL_C3,
+            f"max |J_r/J_r,disc - 1| = {c3:.2e}")
+    else:
+        add("C3", "J_r = r03 discrete J_r with the roller's own law at the same F_r and s", c3 <= TOL_C3,
+            f"max |J_r/J_r,r03 - 1| = {c3:.2e} (power law 10/9 instead: "
+            f"{max(k['C3_power_rel'] for k in js):.2e}, recorded)")
     zero = [c for c in solved if c["s_um"] == 0.0]
     if zero:
         e = max(abs(c["epsilon"] - 0.5) for c in zero)

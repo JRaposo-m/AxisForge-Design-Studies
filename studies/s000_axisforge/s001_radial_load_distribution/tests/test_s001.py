@@ -25,8 +25,8 @@ from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inpu
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inputs import conrad_Z
 from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.levels import cases_n1
 from studies.s000_axisforge.s001_radial_load_distribution.study.master import (TOL_C1, TOL_C3, TOL_C5, TOL_C6,
-                                                                               eps_master, j_r_discrete, judge,
-                                                                               s_hat_master)
+                                                                               eps_master, j_r_discrete, judge, n_eff,
+                                                                               roller_law, s_hat_master)
 from studies.s000_axisforge.s001_radial_load_distribution.study.ratings import (P_LIMIT_MPA, RATING_STEEL, c0_study,
                                                                                 c_study, q_limit_ball, rating,
                                                                                 ratings)
@@ -308,6 +308,26 @@ def test_reduced_n1_end_to_end_and_export(tmp_path, monkeypatch):
     assert (dst / "s001_cases.csv").exists() and dst.is_relative_to(vault / "07_Data" / "studies" / "s001")
     with pytest.raises(RuntimeError, match="not empty"):
         export("deep_groove", "N1", tmp_path / "results", vault)
+
+
+# ------------------------------------------------------------------------------------------- roller law (phase C)
+def test_roller_law_is_the_lamina_sum_and_n_eff_of_a_power_is_n():
+    b = roller(0.040)
+    law = roller_law(b)
+    d_mm = 0.02
+    expected = b.cs * np.sum(np.clip(d_mm - 2.0 * np.asarray(b.P_xk), 0.0, None) ** (10.0 / 9.0))   # Eqs (36), (41)
+    assert law(np.array([1e-3 * d_mm]))[0] == pytest.approx(expected, rel=1e-12)
+    assert n_eff(lambda d: 3.0 * np.asarray(d) ** 1.37, 1e-5) == pytest.approx(1.37, rel=1e-8)
+
+
+def test_roller_n0_judged_with_its_own_law(n0_runs):
+    _, outs, _ = n0_runs
+    crit = {r["id"]: r for r in outs["cylindrical_roller"]["criteria"]}
+    assert crit["C1"]["verdict"] == "PASS" and crit["C3"]["verdict"] == "PASS"
+    judged = [k for k in outs["cylindrical_roller"]["judge"] if k["judged"]]
+    assert max(k["C1_dQ_over_Qmax"] for k in judged) <= TOL_C1
+    ne = {k["Fr_N"]: k["n_eff"] for k in judged if k["s_um"] == 0.0}
+    assert ne[2_000.0] > ne[10_000.0] > ne[40_000.0] > 10.0 / 9.0      # point-like at light load, toward line
 
 
 # ------------------------------------------------------------------------------------------- N2 (r03)

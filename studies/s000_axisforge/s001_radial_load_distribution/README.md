@@ -35,7 +35,8 @@ approximation Eq. 7.24, the static ratings)?
   largest `Q_max` (review F1.1; flagged as an AxisForge limitation). Every AxisForge statement below is at phase 0;
   N2 varies the phase with r03 (any azimuths) and confirms phase 0 as the phase of the largest `Q_max` (6.4).
 - Rollers: the family always applies the ISO reference profile (Eq. (41), R5-BE3), so the roller law is not a pure
-  `delta^(10/9)`; roller runs are recorded against r03, not judged.
+  `delta^(10/9)`; roller runs are judged against r03 given the roller's own law (`master.roller_law`: AxisForge's
+  lamina model of one roller, ISO Eqs (36), (38)-(44), passed to r03 as a callable).
 
 Physics expected (D1, D2, D4): every ball run satisfies Eq. 7.17 exactly; `J_r` depends on `eps` only (every `F_r` on
 one curve); at phase 0 the points leave the continuous curve Eq. 7.20 only through the finite `Z` (A1), and at small
@@ -59,7 +60,8 @@ Package `study/` (run: section 9), one sub-package per family:
   tool from the AxisForge cases, hence its own module): `phase_sweep`, `solve_2dof`, `band`, `n_zone_limits`,
   `axisforge_in_band`, `st5_table`, `analyses` (the level's `Level.extra`, run by `run_level` after the cases).
 - `master.py` Harris's side, shared by the families: `j_r_discrete` (r03 Eq. 7.17 at a given `eps`), `s_hat_master` /
-  `eps_master` (the master curve of D2 and its inverse), `cp_hertz` (exact Hertz `cp`, r02), `judge` (r03 at the
+  `eps_master` (the master curve of D2 and its inverse), `cp_hertz` (exact Hertz `cp`, r02), `roller_law` and
+  `n_eff` (the law of one AxisForge roller and its local exponent), `judge` (r03 at the
   same azimuths, `K_n`, `s`, `F_r`; r02 for C6), `criteria` (section 6), `jr_line`.
 - `ratings.py` C and C0 by the declared source (section 6.2); `application.py` rules A1-A4 (section 6.3);
   `report.py` the application report; `results.py` `solve_bearing`, `records`, `run_level`, `write_summary`,
@@ -109,7 +111,8 @@ The N1 ranges are first proposals (OPEN: José fixes them).
 (ASSUMED geometry); same `s`; `F_r` = 2, 10, 40 kN.
 
 References: r03 (`studies/r00_analytical_references/r03_load_zone`): `sjovall_integrals` (Eq. 7.20),
-`solve_ring_displacement` + `ring_load_distribution` (Eqs 7.16-7.17), `stribeck_constant` (Eqs 7.23, 7.25);
+`solve_ring_displacement` + `ring_load_distribution` (Eqs 7.16-7.17; optional `law=` callable for an element law
+that is not a power, added for the roller judge, old calls unchanged), `stribeck_constant` (Eqs 7.23, 7.25);
 r02 (`r02_hertz_contact`): `hertz` (C6, F6, the 4200 MPa check of C0).
 
 ## 6. Criteria (per family and level)
@@ -117,9 +120,9 @@ r02 (`r02_hertz_contact`): `hertz` (C6, F6, the 4200 MPa check of C0).
 |---|---|---|---|
 | S0 | every case solved | AxisForge returns a result | all |
 | C0 | element azimuths | first on the load line, spacing `2 pi / Z` (families: `linspace(0, 2 pi, Z, endpoint=False)`) | `1e-9` rad |
-| C1 | AxisForge = discrete Eq. 7.17 (balls) | `Q_j` vs r03 `solve_ring_displacement` at the same azimuths, `K_n = cp`, `s`, `F_r` | `max abs(dQ_j)/Q_max <= 1e-4` |
+| C1 | AxisForge = discrete Eq. 7.17 | `Q_j` vs r03 `solve_ring_displacement` at the same azimuths, `s`, `F_r`; balls `K_n = cp`, `n = 3/2`; rollers the roller's own law (`law=`) | `max abs(dQ_j)/Q_max <= 1e-4` |
 | C2 | radial balance | `abs(residual) <= 1e-6 F_r` (ISO Eq. (16)); AxisForge's `ok` recorded (R-1021) | all |
-| C3 | `J_r` depends on `eps` only | `J_r` vs r03 discrete `J_r` at the run's `eps` (load-free) | balls `<= 1e-4`; rollers recorded |
+| C3 | `J_r` of the discrete sum | balls: `J_r` vs r03 discrete `J_r` at the run's `eps` (load-free: depends on `eps` only); rollers: vs r03 with the roller's law at the same `F_r`, `s` (not a power law: `J_r` depends on the load) | `<= 1e-4` |
 | C4 | zero clearance | `eps = 0.5`; `Z Q_max / F_r` vs Stribeck 4.37 / 4.08 (Eqs 7.23, 7.25) | `eps` to `1e-9`; Stribeck reported (A1, phase 0) |
 | C5 | ring axially centred (balls) | `delta_a = -A sin(alpha_0)` under `F_a = 0` (D1 step 1: ISO (12) -> Harris 7.10) | `1e-6` mm |
 | C6 | stiffness (balls) | AxisForge `cp` (ISO/TS 16281 Eq. (11)) vs exact Hertz (r02 `hertz`, the two contacts in series) at AxisForge's `gamma`, per geometry | `abs(cp / cp_r02 - 1) <= 2e-3` |
@@ -143,10 +146,14 @@ clearance: one ball loaded, `J_r = 1/Z`, while the continuous `J_r(eps)` tends t
 `s` 48 um, `k` 0.005, `eps` 0.037). Over the 1084 cases where only A3 fires (A1, A2, A4 pass; 6.3) R1 lies between
 -3.7 % and +1.4 % and R2 between -0.0009 and +0.0022. R2 over all cases: -0.019 to +0.006 (figure F4a, lower panel).
 
-C4 and R1, rollers: `Z Q_max / F_r` and `J_r` depend on the load: the ISO reference profile (crowning) shortens the
-contact at light load, so the roller behaves close to point contact (`n = 1.5`) at 2 kN and moves toward line contact
-(`n = 1.1`) as the load rises (F3: the points lie between the two curves). The difference to Stribeck 4.08 is the
-profile and the finite `Z` at phase 0, not `Z` alone.
+Rollers, N0: C1 and C3 pass at 9.6e-11 against r03 with the roller's own law (`s001_roller_law.csv`, the tabulated
+`Q(delta)` of one roller); with the power law `n = 10/9` instead C3 would be 1.2e-1. The law is not a power: its
+local exponent `n_eff = d ln Q / d ln delta` at the most loaded roller with `s = 0` is 1.51 at 2 kN (`delta`
+6.4 um), 1.36 at 10 kN (19.2 um), 1.21 at 40 kN (55.4 um); over the table it is 1.44-1.64 below 5 um and falls to
+1.16 at 105 um. So the crowned roller is point-like at light load and approaches line contact (10/9) only at heavy
+load, which is why `Z Q_max / F_r` at `s = 0` depends on the load: 4.394 (2 kN), 4.301 (10 kN), 4.187 (40 kN),
+against Stribeck's 4.08 (Eq. 7.25; r03 4.085 with 10/9, 4.077 with 1.1), and why the F3 points lie between the
+point and line curves of Eq. 7.20.
 
 ### 6.1 Solver tolerance
 N1 solves with `tol = 1e-8` (`Level.tol`). With AxisForge's default 1e-6 one N1 run (6210, `D_w` 13.0, `Z` 9,

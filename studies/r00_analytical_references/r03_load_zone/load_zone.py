@@ -201,7 +201,8 @@ def ball_deflection(Q_N, *, K_i: float, K_o: float, n: float = N_POINT, clearanc
 
 
 def ring_load_distribution(delta_r_m: float, delta_a_m: float = 0.0, *, psi_rad, K_n: float,
-                           n: float = N_POINT, alpha_rad: float = 0.0, clearance_m: float = 0.0) -> dict:
+                           n: float = N_POINT, alpha_rad: float = 0.0, clearance_m: float = 0.0,
+                           law=None) -> dict:
     """Element loads of a single-row bearing for a given rigid ring displacement.
 
     Each element at azimuth ``psi`` is compressed by the projection of the ring displacement on its
@@ -231,6 +232,12 @@ def ring_load_distribution(delta_r_m: float, delta_a_m: float = 0.0, *, psi_rad,
         Contact angle [rad], ``0 <= alpha < pi/2``, the same for every element and fixed under load.
     clearance_m : float
         Diametral clearance ``P_d`` [m]; negative = interference.
+    law : callable, optional
+        The element's own load-deflection law ``Q = law(delta)`` [N] of the compression ``delta >= 0`` [m]
+        (array in, array out; ``law(0) = 0``, increasing), in place of ``K_n delta^n`` for ``Q_N`` and ``Q_max_N``
+        (e.g. a crowned roller, whose law is not a power). The continuous quantities ``J_r``, ``J_a``,
+        ``Fr_continuous_N``, ``Fa_continuous_N`` stay those of the power law ``K_n``, ``n``. None (default): the
+        power law.
 
     Returns
     -------
@@ -258,7 +265,10 @@ def ring_load_distribution(delta_r_m: float, delta_a_m: float = 0.0, *, psi_rad,
         raise ValueError("psi_rad must be a non-empty 1-D sequence of azimuths")
     s, c = math.sin(alpha_rad), math.cos(alpha_rad)
     delta_psi = delta_a_m * s + delta_r_m * c * np.cos(psi) - clearance_m / 2.0
-    Q = K_n * np.clip(delta_psi, 0.0, None) ** n                     # an open contact carries nothing
+    if law is None:
+        def law(d):
+            return K_n * d ** n
+    Q = np.asarray(law(np.clip(delta_psi, 0.0, None)), dtype=float)  # an open contact carries nothing
     delta_max = delta_a_m * s + delta_r_m * c - clearance_m / 2.0
     radial = delta_r_m * c
     if delta_max <= 0.0:
@@ -266,7 +276,7 @@ def ring_load_distribution(delta_r_m: float, delta_a_m: float = 0.0, *, psi_rad,
     else:
         eps = delta_max / (2.0 * radial) if radial > 0.0 else math.inf
     J = sjovall_integrals(max(eps, 0.0), n=n)
-    Q_max = K_n * max(delta_max, 0.0) ** n
+    Q_max = float(np.asarray(law(np.array([max(delta_max, 0.0)])), dtype=float)[0])
     Z = psi.size
     # each normal load Q acts along the contact line at alpha: radial part Q cos(a) cos(psi), axial Q sin(a).
     # OPEN R5-05: Eq. 7.70 prints Q_max = F_r / (J_r Z sin a); Eq. 7.66 (and this) gives cos a
@@ -278,7 +288,8 @@ def ring_load_distribution(delta_r_m: float, delta_a_m: float = 0.0, *, psi_rad,
 
 
 def solve_ring_displacement(Fr_N: float, Fa_N: float = 0.0, *, psi_rad, K_n: float, n: float = N_POINT,
-                            alpha_rad: float = 0.0, clearance_m: float = 0.0, continuous: bool = False) -> dict:
+                            alpha_rad: float = 0.0, clearance_m: float = 0.0, continuous: bool = False,
+                            law=None) -> dict:
     """Ring displacement ``(delta_r, delta_a)`` that balances an applied radial and axial load.
 
     Static equilibrium of the displaced ring: the element forces of :func:`ring_load_distribution` equal
@@ -300,6 +311,10 @@ def solve_ring_displacement(Fr_N: float, Fa_N: float = 0.0, *, psi_rad, K_n: flo
         False: balance the sums over the elements at ``psi_rad`` (element by element, comparable with a
         discrete model). True: balance ``Z Q_max J_r cos alpha`` and ``Z Q_max J_a sin alpha``, the
         continuous form of Harris's tables (``Z = len(psi_rad)``; the azimuths then only report ``Q_N``).
+    law : callable, optional
+        The element's own law ``Q = law(delta)`` (:func:`ring_load_distribution`); with it ``K_n``, ``n`` only
+        set the scale of the first bracket (any rough power-law fit will do: the bracket is doubled until it
+        holds). Use with ``continuous=False``.
 
     Returns
     -------
@@ -335,7 +350,7 @@ def solve_ring_displacement(Fr_N: float, Fa_N: float = 0.0, *, psi_rad, K_n: flo
 
     def state(dr, da):
         return ring_load_distribution(dr, da, psi_rad=psi_rad, K_n=K_n, n=n, alpha_rad=alpha_rad,
-                                      clearance_m=clearance_m)
+                                      clearance_m=clearance_m, law=law)
 
     def axial_for(dr):
         """delta_a balancing Fa_N at the radial displacement dr (alpha > 0)."""
