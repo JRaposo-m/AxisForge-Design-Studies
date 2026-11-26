@@ -255,8 +255,8 @@ def _n2(fam, lv, out, fig_dir):
         x_marks={f"{r['tol']:.0%}: {r['N_zone_limit']:.2f}": r["N_zone_limit"] for r in lims
                  if math.isfinite(r["N_zone_limit"])},
         panels={"dev": r"$J_{r,disc} / J_{r,cont} - 1$ [%]"},
-        caption=f"N2b, r03 1-DOF ring at fixed eps, band over the phase, Z {', '.join(map(str, zb))} of "
-                f"{len(sorted({r['Z'] for r in bnd}))} (dashed max, dotted min);\ngrey: {len(af)} AxisForge N1 runs "
+        caption=f"N2b, r03 1-DOF ring at fixed eps, band over the phase, Z {', '.join(map(str, zb))} ({len(zb)} of the "
+                f"{len({r['Z'] for r in bnd})} Z values; dashed max, dotted min);\ngrey: {len(af)} AxisForge N1 runs "
                 "(phase 0); vertical: N_zone above which every phase and Z stays within the tolerance (A3: 5 %)"))
     st5 = [r for r in line]
     recs = [{"s_hat": r["s_hat"], "quantity": "St5", "y": r["y"], "series": cont, "source": "r03"} for r in st5]

@@ -195,7 +195,7 @@ rule names the equation it limits. A rule fires (a finding) when its condition i
 |---|---|---|---|---|
 | A1 | `St = Z Q_max / F_r > 5` (continuous curve: `s_hat > 1.32`); `St / 5` in bands <= 1, 1-1.1, 1.1-1.25, > 1.25 | Eq. 7.24 and the ratings on it | Harris Eqs 7.24, 9.5; rating condition 4 "only a nominal internal clearance" (PDF p. 259) | `Q_max` of the discrete solver, not `5 F_r / Z` |
 | A2 | `F_r < 0.01 C` (balls), `0.02 C` (rollers), always the ISO 281 C | the static model | SKF PUB BU/P1 10000/2 (2015) p. 86 (roller value to confirm) | skidding check, minimum load |
-| A3 | `N_zone = Z psi_l / pi < 6.05` (N2b: +-5 % over every phase) | the continuous integral (sum -> integral) | D1 (A1), s001 N2b | discrete solver over the phase |
+| A3 | `N_zone = Z psi_l / pi < 6.05` (N2b: +-5 % over every phase), balls only (band computed with `n = 3/2`; rollers record `N_zone`) | the continuous integral (sum -> integral) | D1 (A1), s001 N2b | discrete solver over the phase |
 | A4 | `Q_max > Q_lim` (balls 4200 MPa; rollers `C0 / (0.2 Z)` of Eq. 9.9) | the static rating and the elastic law | Harris Eqs 9.5-9.9, Table 9.1 | static safety `s0 = C0 / P0` (ISO 76) |
 
 A1: `St = 5` is `eps` = 0.345, a load zone of about 144 deg (zero clearance: 4.37, 180 deg); above it the most loaded
@@ -229,8 +229,8 @@ band over the phase at its `Z` and `eps`, and equals its phase-0 member (`1e-6`)
 Stop criteria and results (run of 2026-11-26):
 - N2a, phase of the largest `St`: with the 2-DOF ring, phase 0 on 287 of 287 `(Z, s_hat)`. r03's 1-DOF ring (H6 of D1)
   puts it elsewhere on 42 of 287: off the symmetric phases (0, `pi/Z`) the 1-DOF ring leaves a transverse force up to
-  0.475 `F_r` and `St_2DOF / St_1DOF - 1` reaches 42 % (at `psi_0 = pi/(2Z)`: 0.27 `F_r`, 31 %), both at one- or
-  two-ball zones; at `psi_0 = pi/(2Z)`, for
+  0.475 `F_r` and `abs(St_1DOF / St_2DOF - 1)` reaches 73 % (at `psi_0 = pi/(2Z)`: 0.27 `F_r`, 31 %), both at one-
+  or two-ball zones (F7, lower panel); at `psi_0 = pi/(2Z)`, for
   `N_zone >= 3` the transverse force is at most 0.030 `F_r` and the `St` error 1.1 %, for `N_zone >= 4` 0.016 `F_r`
   and 0.5 %. So the 1-DOF ring of Harris and r03 is enough at the symmetric phases and in wide zones only.
   `St` over the phase (2-DOF): at zero clearance from 3.46 to 4.43 (`Z` 6, spread 28 %) and 4.15 to 4.36 (`Z` 12,
@@ -258,9 +258,9 @@ Stop criteria and results (run of 2026-11-26):
   | C5 | 1.34-1.70 | 1.14-1.38 | 1.04-1.23 | 0.98-1.10 |
 
   (range over the seven envelopes 6204-6220; per envelope in the CSV.) `St <= 5` holds over the whole group for C2
-  from `P/C` 0.05 and for CN at `P/C` 0.2, in every envelope; only at the lower clearance limit for CN at 0.02-0.1,
-  C3 at 0.1-0.2 and C4 at 0.2; for C5 nowhere, and C4 fails almost everywhere (`St/5` up to 1.70 at `P/C` 0.02, C5): there the ratings
-  underestimate `Q_max` by up to 70 %. 40 of 140 cells hold at both limits (R6). Light loads with large clearance are
+  from `P/C` 0.05 and for CN at `P/C` 0.2 in all 7 envelopes, for CN at 0.1 and C3 at 0.2 in 6 of 7; at the lower
+  clearance limit only: CN at every `P/C`, C3 at 0.1 (7 of 7) and 0.05 (2 of 7), C4 at 0.2 (7 of 7), C5 at 0.2 (2 of 7).
+  Elsewhere it fails (`St/5` up to 1.70 at `P/C` 0.02, C5): there the ratings underestimate `Q_max` by up to 70 %. 40 of 140 cells hold at both limits (R6). Light loads with large clearance are
   where Eq. 7.24 is unconservative, as Harris's rating condition 4 (nominal clearance) says.
 
 ### 6.5 N3: groove conformity, analytical (closed: by derivation D2, not run)
@@ -322,8 +322,8 @@ r02 `hertz`; derivations D1, D2, D4.
 
 ## 9. How to run, results
 `python -m studies.s000_axisforge.s001_radial_load_distribution.study [--family F] [--level L] [--export]`
-(all families and levels by default, in the order N0, N1, N2: N2 reads the N1 folder; about 50 s, N1 about 16 s,
-N2 about 28 s). Tests:
+(all families and levels by default, in the order N0, N1, N2: N2 reads the N1 folder; about 40 s, N1 about 12 s,
+N2 about 22 s, as in `results/_summary.md`). Tests:
 `pytest studies/s000_axisforge/s001_radial_load_distribution/tests`.
 
 `results/<family>/<level>/` is cleared and rewritten at each run: `_run.json` (repository and AxisForge commits with

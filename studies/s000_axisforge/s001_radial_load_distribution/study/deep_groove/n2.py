@@ -262,7 +262,7 @@ def analyses(fam, level, out: dict, results: Path) -> tuple[dict, list[dict]]:
     mid = [r for r in sweep if 0.0 < r["phase_frac"] < 1.0]
     add("R4", "1-DOF ring (r03, H6 of D1) against the 2-DOF balance, off the symmetric phases", None,
         f"max |transverse| {max(abs(r['transverse_over_Fr']) for r in mid):.3f} F_r; "
-        f"|St_2dof/St - 1| max {max(abs(r['St_2dof'] / r['St'] - 1) for r in mid):.2%}; "
+        f"|St_1DOF/St_2DOF - 1| max {max(abs(r['St'] / r['St_2dof'] - 1) for r in mid):.2%}; "
         f"2-DOF converged {sum(r['converged_2dof'] for r in sweep)}/{len(sweep)}, "
         f"max residual {max(r['residual_2dof'] for r in sweep):.1e}")
     add("R5", "N_zone above which |J_r,disc/J_r,cont - 1| <= tol over all phases and Z 6-12", None,

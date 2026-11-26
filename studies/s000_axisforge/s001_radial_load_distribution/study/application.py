@@ -68,13 +68,15 @@ RULES = (
          "skidding check (cage and element dynamics, traction), apply the minimum load",
          lambda c, k: c["Fr_N"] / c["C_iso281_N"], lambda c, k: 0.01 if k == "ball" else 0.02, operator.lt),
     Rule("A3", "few elements in the load zone", "the continuous integral J_r(eps) of Eq. 7.20 (sum -> integral)",
-         f"N_zone = Z psi_l / pi < {A3_N_ZONE_LIMIT:g}" + (" (PROVISIONAL, fixed by N2b)" if A3_PROVISIONAL else ""),
+         f"N_zone = Z psi_l / pi < {A3_N_ZONE_LIMIT:g}, balls (n = 3/2)"
+         + (" (PROVISIONAL, fixed by N2b)" if A3_PROVISIONAL else ""),
          "derivation D1 (approximation A1: sum to integral); limit: +-5 % band over the phase, s001 N2b",
          "with few elements in the load zone the discrete sum of Eq. 7.17 departs from the integral J_r of Eq. 7.20 "
          "and depends on the phase of the element set (an element on the load line or not); N_zone, the mean "
          "number of elements in the zone, does not depend on the phase",
          "discrete solver (Eq. 7.17 / ISO/TS 16281) over the phase (rotate the set by up to pi / Z)",
-         lambda c, k: c["N_zone"], lambda c, k: A3_N_ZONE_LIMIT, operator.lt),
+         # balls only: the band of N2b is computed with n = 3/2; rollers record N_zone, the rule does not fire (NaN)
+         lambda c, k: c["N_zone"], lambda c, k: A3_N_ZONE_LIMIT if k == "ball" else float("nan"), operator.lt),
     Rule("A4", "static overload", "the static rating C0 (Eqs 9.5-9.9) and the elastic law",
          "Q_max > Q_lim (balls: 4200 MPa at the governing contact; rollers: Q_lim = C0 / (0.2 Z) of Eq. 9.9)",
          "Harris 2007 vol. 1 Eqs 9.5-9.7 (balls), 9.9 (rollers), Table 9.1 (PDF p. 194)",

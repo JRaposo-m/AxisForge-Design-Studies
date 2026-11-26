@@ -128,6 +128,7 @@ def test_c_study_of_the_real_6210():
     """Review F2.6: 6210, Z 10, D_w 12.7 mm: C = 35.1 kN (ISO 281 with b_m; reviewer's recomputation) within 0.5 %."""
     b = ball_bearing(0.0, envelope="6210", Dw=12.7, Z=10)
     assert c_study("ball", b) == pytest.approx(35_100.0, rel=5e-3)
+    assert c0_study("ball", b) == pytest.approx(23_200.0, rel=5e-3)     # SKF catalogue 23.2 kN (CATALOGUE_C_C0_KN)
 
 
 def test_c_study_above_25_4_mm_uses_the_d_1_4_branch():
@@ -206,6 +207,12 @@ def test_a3_is_on_n_zone_not_on_the_loaded_count():
     """N_zone at the limit does not fire (strict <); the number of loaded balls is not read."""
     case = {**NOMINAL, "N_zone": A3_N_ZONE_LIMIT, "n_loaded": 1}
     assert apply_rules(case, "ball") == []
+
+
+def test_a3_is_for_balls_only():
+    case = {**NOMINAL, "N_zone": 2.0}
+    assert [f["rule"] for f in apply_rules(dict(case), "ball")] == ["A3"]
+    assert apply_rules({**case, "Fr_N": 900.0}, "roller") == []          # 0.03 C: above the roller A2 limit
 
 
 def test_a2_limit_by_kind():
