@@ -357,6 +357,17 @@ def test_n_zone_limits_take_the_tail():
     assert n2.n_zone_limits(recs, "N", "d") == {0.02: 5.0, 0.05: 4.0, 0.10: 2.0}
 
 
+def test_n3_conformity_table():
+    """N3: AxisForge Eq. (11) = r02 over f; cp falls as the grooves open; 0.52 / 0.52 is the reference."""
+    tables, rows = BALL.levels["N3"].extra(BALL, BALL.levels["N3"], {"cases": []}, None)
+    t = tables["s001_N3_conformity"]
+    assert {r["id"]: r["verdict"] for r in rows}["C6f"] == "PASS"
+    for g in {r["gamma"] for r in t}:
+        diag = sorted((r for r in t if r["gamma"] == g and r["f_i"] == r["f_e"]), key=lambda r: r["f_i"])
+        assert all(a["cp_tilde_r02"] > b["cp_tilde_r02"] for a, b in zip(diag, diag[1:]))
+        assert next(r for r in diag if r["f_i"] == 0.52)["r02_over_f052_minus_1"] == 0.0
+
+
 def test_level_rejects_unknown_source():
     with pytest.raises(ValueError):
         dataclasses.replace(BALL.levels["N0"], C_source="catalogue")

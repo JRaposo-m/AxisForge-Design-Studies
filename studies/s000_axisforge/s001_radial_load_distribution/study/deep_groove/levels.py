@@ -1,7 +1,8 @@
 """Deep groove ball bearings: the levels of s001 (N0 one bearing, N1 the family, N2 the limits) and their cases.
 
 N2 has AxisForge cases (N2c, the St / 5 table) and the r03 analyses of ``n2`` (N2a phase, N2b band) as its
-``Level.extra``.
+``Level.extra``. N3 (conformity) has no AxisForge case: the family fixes ``f = 0.52``; its ``extra`` is the
+analytical table :func:`conformity_table`.
 
 Ratings: both levels declare C and C0 from ``study`` (``ratings``; the decision note of 2026-11-26 leaves the
 default open). N1 computes C0 once per geometry from the level's declared source, sets the load by
@@ -11,12 +12,16 @@ the run of f63d1f1 missed 1e-6 F_r by 0.3 % with AxisForge's default 1e-6, R-102
 """
 from __future__ import annotations
 
+from axisforge.core.machine_elements.bearings.contact_models.iso16281 import PointContactStiffness
+
 from .._base import Level
-from ..common import E_STAR, S_UM
+from ..common import E_MPA, E_STAR, NU, S_UM
+from ..master import TOL_C6, cp_hertz
 from ..ratings import rating
 from . import n2
 from .inputs import (CATALOGUE_C_C0_KN, DW_OVER_SECTION, ENVELOPES, K_CLASSES, N0_FR_N, N0_GEOMETRY,
-                     N2_DW_OVER_SECTION, N2_P_OVER_C, N2_PHI_MAX_DEG, PHI_MAX_DEG, bearing, clearance_groups, conrad_Z)
+                     N2_DW_OVER_SECTION, N2_P_OVER_C, N2_PHI_MAX_DEG, N3_F, N3_GAMMA, PHI_MAX_DEG, bearing,
+                     clearance_groups, conrad_Z)
 
 C_SOURCE, C0_SOURCE = "study", "study"
 N1_TOL = 1e-8
@@ -96,6 +101,37 @@ def cases_n2(level: Level) -> list[dict]:
     return out
 
 
+def conformity_table(fam, level, out: dict, results) -> tuple[dict, list[dict]]:
+    """N3, analytical: ``cp_tilde = cp / (E* D_w^0.5)`` against the groove conformities ``f_i``, ``f_e``
+    (``N3_F``) at ``N3_GAMMA``; exact Hertz (r02, ``master.cp_hertz``) and AxisForge ``PointContactStiffness``
+    (ISO/TS 16281 Eq. (11), which takes any ``r_i``, ``r_e``; the family does not). ``D_w = 1`` mm, study steel.
+
+    With ``F_a = 0`` the conformity enters Eq. 7.22 only through ``cp`` (derivation D2): it moves a case along the
+    master curve ``eps(s_hat)`` (through ``delta*``), it does not change the curve. Criterion C6f: AxisForge
+    Eq. (11) = exact Hertz within ``TOL_C6`` over every ``(gamma, f_i, f_e)``.
+    """
+    table = []
+    for g in N3_GAMMA:
+        ref = cp_hertz(1.0, g, 0.52, 0.52, E_MPA, NU)
+        for fi in N3_F:
+            for fe in N3_F:
+                cp_r02 = cp_hertz(1.0, g, fi, fe, E_MPA, NU)
+                cp_af = PointContactStiffness(1.0, 1.0 / g, g, fi, fe, 0.0, E_MPA, E_MPA, NU, NU).cp
+                table.append({"gamma": g, "f_i": fi, "f_e": fe, "cp_tilde_r02": cp_r02 / E_STAR,
+                              "cp_tilde_axisforge": cp_af / E_STAR, "af_over_r02_minus_1": cp_af / cp_r02 - 1.0,
+                              "r02_over_f052_minus_1": cp_r02 / ref - 1.0})
+    c6 = max(abs(r["af_over_r02_minus_1"]) for r in table)
+    span = [r["r02_over_f052_minus_1"] for r in table]
+    rows = [{"family": fam.name, "level": level.name, "id": "C6f", "verdict": "PASS" if c6 <= TOL_C6 else "FAIL",
+             "what": "AxisForge cp (Eq. (11)) = exact Hertz (r02) over f_i, f_e 0.51-0.54 and gamma",
+             "detail": f"max |cp/cp_r02 - 1| = {c6:.2e} over {len(table)} (gamma, f_i, f_e)"},
+            {"family": fam.name, "level": level.name, "id": "R9", "verdict": "RECORD",
+             "what": "cp_tilde(f_i, f_e) / cp_tilde(0.52, 0.52) - 1 (r02), f 0.51-0.54",
+             "detail": f"from {min(span):+.1%} to {max(span):+.1%}; master curve unchanged (D2), N3 not run "
+                       "(the AxisForge family fixes f = 0.52)"}]
+    return {"s001_N3_conformity": table}, rows
+
+
 LEVELS = {
     "N0": Level("N0", "Does the clearance sweep of one bearing follow Harris Eq. 7.22?", cases_n0,
                 C_source=C_SOURCE, C0_source=C0_SOURCE),
@@ -105,4 +141,7 @@ LEVELS = {
     "N2": Level("N2", "Where do the continuous integral (phase of the ball set) and the rating approximation "
                       "Eq. 7.24 stop holding?",
                 cases_n2, C_source=C_SOURCE, C0_source=C0_SOURCE, tol=N1_TOL, extra=n2.analyses),
+    "N3": Level("N3", "Does the groove conformity change the master curve? (analytical: the AxisForge family "
+                      "fixes f = 0.52)",
+                lambda level: [], C_source=C_SOURCE, C0_source=C0_SOURCE, extra=conformity_table),
 }

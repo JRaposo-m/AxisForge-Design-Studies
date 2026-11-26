@@ -61,6 +61,10 @@ N2_TOLERANCES = (0.02, 0.05, 0.10)               # |J_r,disc / J_r,cont - 1| for
 # Harris vol. 1-2, Hamrock 1983, ISO/TR 1281, ISO/TS 16281, the SKF extract): the middle of the N1 ranges.
 N2_DW_OVER_SECTION, N2_PHI_MAX_DEG = 0.60, 180.0
 N2_P_OVER_C = (0.02, 0.05, 0.1, 0.2)             # P = F_r (pure radial), C of ISO 281 (study); review F3.1 range
+# ---- N3 (analytical): groove conformity f = r / D_w, range of Hamrock 1983 (PDF p. 13) 0.51-0.54; the AxisForge
+#      family fixes f_i = f_e = 0.52 (RI_OVER_DW, RE_OVER_DW), so N3 is not run in AxisForge
+N3_F = (0.51, 0.515, 0.52, 0.525, 0.53, 0.535, 0.54)
+N3_GAMMA = (0.15, 12.7 / 70.0, 0.25)             # 12.7/70: the 6210-like of N0
 # Catalogue ratings of the real bearings, for comparison only (SKF Explorer, includes material gains):
 # SKF PUB BU/P1 10000/2 PT.BR (2015) printed pp. 324-332, vault 80_Inbox/2026-11-25/skf_catalogue_extract [kN]
 CATALOGUE_C_C0_KN = {"6204": (13.5, 6.55), "6206": (20.3, 11.2), "6208": (32.5, 19.0), "6210": (37.1, 23.2),

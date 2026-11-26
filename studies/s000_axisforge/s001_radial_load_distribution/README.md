@@ -25,7 +25,8 @@ approximation Eq. 7.24, the static ratings)?
 - The cases are organised by **family** and **level** (`study.FAMILIES`): a family fixes the AxisForge solver
   (`kind`) and Harris's exponent `n`; a level fixes what is varied and the question.
   - `deep_groove` (balls, `n = 3/2`): N0 one bearing, clearance sweep; N1 the geometries of the family; N2 the
-    limits of the continuous integral (phase of the ball set, r03) and of the rating approximation Eq. 7.24.
+    limits of the continuous integral (phase of the ball set, r03) and of the rating approximation Eq. 7.24; N3 the
+    groove conformity, analytical (the family fixes `f = 0.52`).
   - `cylindrical_roller` (`n = 10/9`): N0 one bearing, clearance sweep; N1 deferred (no catalogue geometry source).
 - Angular contact bearings are out: a single row with `alpha_0 > 0` carries no pure radial load (Harris
   Sec. 7.5.1); combined load is study s002 (D3).
@@ -262,6 +263,19 @@ Stop criteria and results (run of 2026-11-26):
   underestimate `Q_max` by up to 70 %. 40 of 140 cells hold at both limits (R6). Light loads with large clearance are
   where Eq. 7.24 is unconservative, as Harris's rating condition 4 (nominal clearance) says.
 
+### 6.5 N3: groove conformity, analytical (closed: by derivation D2, not run)
+The AxisForge deep groove family fixes `r_i = r_e = 0.52 D_w` (`DeepGrooveBallFamily.RI_OVER_DW`, `RE_OVER_DW`,
+class constants, no argument; read only, 2026-11-26), so no run at `f` = 0.515, 0.52, 0.53 is possible without
+changing AxisForge. With `F_a = 0`, `f` enters Eq. 7.22 only through `cp` (D2): it moves a case along the master
+curve `eps(s_hat)` through `delta* = (F_r / (Z cp))^(1/n)`, it does not change the curve. N3 records
+`cp_tilde(f_i, f_e)` for `f` = 0.51-0.54 at `gamma` 0.15, 0.181 (6210-like), 0.25 (`s001_N3_conformity.csv`, r02 and
+AxisForge `PointContactStiffness`, which takes any groove radii): C6f passes (Eq. (11) = exact Hertz within 6.5e-4
+over 147 combinations). At `gamma` 0.181, `cp_tilde` (r02) is 0.9142 at `f_i = f_e = 0.52`, 1.1701 at 0.51 / 0.51
+(+28.0 %) and 0.7260 at 0.54 / 0.54 (-20.6 %); the two contacts weigh about equally (one side at 0.52, the other
+at 0.51: +12.1 % to +13.1 %, at 0.54: -10.9 % to -11.7 %); `gamma` changes these by at most 0.4 % (F10). For a given bearing and load that
+is a factor 0.86-1.18 on `s_hat` (`cp^(1/n)`). The conformity moves to s002, where the contact angle and the
+groove-centre distance `A = (f_i + f_e - 1) D_w` matter.
+
 ## 7. Figures (drawn by `studies/outputs/l000_axisforge/plots/bearing_loads.py`, in `results/<family>/<level>/figures/`)
 Each file name starts with its id (`<id>_s001_bearing_loads_<function>_<variant>.png`). The ids are declared in
 `study/<family>/figures.py` (`FIGURES`); the test checks this list against them. Values in captions come from the
@@ -297,6 +311,10 @@ N2, deep groove (`load_zone_sweep`, variant suffix `deep_groove_N2`):
   use all `Z`), the AxisForge N1 points (phase 0) in grey, vertical lines at the 10 %, 5 % (A3), 2 % limits.
 - F9 `st5`: `St / 5` against `s_hat`, the N2c AxisForge cases by envelope, the continuous line, the r03 range over
   phase and `Z` 6-12, the line at 1 and the bands of A1.
+
+N3, deep groove (variant suffix `deep_groove_N3`):
+- F10 `conformity`: `cp_tilde / cp_tilde(0.52, 0.52) - 1` [%] against `f` at the `gamma` of the 6210-like, for
+  `f_i = f_e = f` and one side at 0.52; lines exact Hertz (r02), markers AxisForge Eq. (11).
 
 ## 8. Depends on
 AxisForge (ISO/TS 16281 ball and roller solvers, `solve_contact`); v003 (families validated); r03 `load_zone`;

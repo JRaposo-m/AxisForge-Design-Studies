@@ -22,13 +22,14 @@ from ..common import E_MPA, E_STAR, NU
 from ..master import cp_hertz, jr_line, s_hat_master
 from .inputs import N0_FIGURE_FR_N, N0_FIGURE_S_UM
 
-FIGURES = {"N0": ("F0", "F1", "F2", "F3"), "N1": ("F4a", "F4b", "F5", "F6"), "N2": ("F7", "F8", "F9")}
+FIGURES = {"N0": ("F0", "F1", "F2", "F3"), "N1": ("F4a", "F4b", "F5", "F6"), "N2": ("F7", "F8", "F9"),
+           "N3": ("F10",)}
 F_GROOVE = 0.52   # r_i = r_e = f D_w, the AxisForge deep groove family (inputs.py)
 
 
 def figures(fam: Family, lv: str, out: dict, fig_dir: Path) -> list[Path]:
     """The figures of level ``lv`` (``FIGURES``) from the records of ``results.run_level``."""
-    return {"N0": _n0, "N1": _n1, "N2": _n2}[lv](fam, lv, out, Path(fig_dir))
+    return {"N0": _n0, "N1": _n1, "N2": _n2, "N3": _n3}[lv](fam, lv, out, Path(fig_dir))
 
 
 def colours_by(values, cmap: str = "viridis", fmt=str) -> dict:
@@ -186,6 +187,30 @@ def _n1(fam, lv, out, fig_dir):
                                               "the spread along gamma within one envelope is the clearance, "
                                               r"through AxisForge's $\cos\alpha_0$ (free contact angle)"))
     return figs
+
+
+def _n3(fam, lv, out, fig_dir):
+    """F10 cp_tilde against the groove conformity f, relative to f_i = f_e = 0.52, at the gamma of the 6210-like."""
+    table = out["tables"]["s001_N3_conformity"]
+    g = sorted({r["gamma"] for r in table}, key=lambda x: abs(x - 12.7 / 70.0))[0]
+    rows = [r for r in table if r["gamma"] == g]
+    ref = next(r["cp_tilde_r02"] for r in rows if r["f_i"] == 0.52 and r["f_e"] == 0.52)
+    cuts = {"f_i = f_e = f": lambda r: r["f_i"] == r["f_e"], "f_i = f, f_e = 0.52": lambda r: r["f_e"] == 0.52,
+            "f_i = 0.52, f_e = f": lambda r: r["f_i"] == 0.52}
+    recs = []
+    for name, keep in cuts.items():
+        for r in filter(keep, rows):
+            f = r["f_i"] if name != "f_i = 0.52, f_e = f" else r["f_e"]
+            recs += [{"f": f, "quantity": "cp", "y": 100.0 * (r["cp_tilde_r02"] / ref - 1.0), "series": name,
+                      "source": "exact Hertz, r02"},
+                     {"f": f, "quantity": "cp", "y": 100.0 * (r["cp_tilde_axisforge"] / ref - 1.0), "series": name,
+                      "source": "AxisForge"}]
+    return [plots.load_zone_sweep(
+        recs, fig_dir, "F10_s001", variant=f"conformity_{fam.name}_{lv}", x="f", x_label=r"groove conformity $f = r / D_w$",
+        panels={"cp": r"$\tilde c_p / \tilde c_p(0.52, 0.52) - 1$ [%]"}, limits={"cp": 0.0}, x_marks={"AxisForge family": 0.52},
+        caption=f"N3, analytical: gamma = {g:.4f} (6210-like); lines exact Hertz (r02), markers AxisForge Eq. (11); "
+                "f moves a case along\nthe master curve eps(s_hat) through cp (delta*), it does not change the curve "
+                "(D2); not run in AxisForge (family fixes f = 0.52)")]
 
 
 def _n2(fam, lv, out, fig_dir):
