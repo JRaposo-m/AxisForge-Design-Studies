@@ -1,8 +1,10 @@
-"""The format of the inputs of s001: what study.py knows about a family and its levels."""
+"""The format of the inputs of s001: what the study knows about a family and its levels."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Callable
+
+RATING_SOURCES = ("input", "axisforge", "study")   # declared source of C and C0 (``ratings``)
 
 
 @dataclass(frozen=True)
@@ -11,10 +13,23 @@ class Level:
 
     ``cases()`` returns ``[{"bearing": Bearing, "Fr_N": float, "tags": dict}, ...]``, the bearings NOT solved;
     ``tags`` carry the domain of each case (family, level, envelope, gamma, ...) so results subdivide by them.
+    A case of a level with source ``input`` also carries ``C_N`` / ``C0_N``.
+
+    ``C_source``, ``C0_source``: the declared source of the basic dynamic and static radial ratings, one of
+    ``RATING_SOURCES`` (``ratings.rating``); never switched at run time. ``tol``: the AxisForge solver tolerance
+    (``None``: the solver default, 1e-6).
     """
     name: str
     question: str
     cases: Callable[[], list[dict]]
+    C_source: str = "study"
+    C0_source: str = "study"
+    tol: float | None = None
+
+    def __post_init__(self):
+        for src in (self.C_source, self.C0_source):
+            if src not in RATING_SOURCES:
+                raise ValueError(f"level {self.name}: rating source {src!r} not in {RATING_SOURCES}")
 
 
 @dataclass(frozen=True)

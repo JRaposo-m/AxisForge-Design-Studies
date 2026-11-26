@@ -127,7 +127,8 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
 def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_label: str, panels: dict,
                     limits: dict | None = None, log_x: bool = False, x_marks: dict | None = None,
                     x_spans: dict | None = None, open_sources: tuple = (), filled_sources: tuple = (),
-                    variant: str = "", caption: str = "") -> Path:
+                    x_lim: tuple | None = None, y_lim: dict | None = None, variant: str = "",
+                    caption: str = "") -> Path:
     """Load-zone quantities along a sweep: computed points on the judge's curves, with their limit values.
 
     Shows: one panel per ``quantity`` (e.g. the load distribution factor ``eps`` and Stribeck's
@@ -159,6 +160,10 @@ def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_la
         Further sources drawn as open markers, like "published" (a point of another case, e.g. s001 at psi = 0).
     filled_sources : tuple of str, optional
         Further computed sources drawn as filled markers, like "AxisForge" (e.g. "BEM" of a SlipPY solve, s104).
+    x_lim : tuple, optional
+        ``(x_min, x_max)``: fixed x limits (several figures on the same axes, e.g. s001 F4a / F4b).
+    y_lim : dict, optional
+        ``quantity -> (y_min, y_max)``: fixed y limits of that panel.
     results_dir, case, variant, caption
         As :func:`element_loads`.
 
@@ -201,6 +206,10 @@ def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_la
             ax.set_ylabel(y_label)
             if log_x:
                 ax.set_xscale("log")
+            if quantity in (y_lim or {}):
+                ax.set_ylim(*y_lim[quantity])
+        if x_lim:
+            axes[-1, 0].set_xlim(*x_lim)
         axes[-1, 0].set_xlabel(x_label)
         axes[0, 0].legend(fontsize=6, ncol=2, loc="best")
         return save(fig, figure_path(results_dir, case, "bearing_loads", "load_zone_sweep", variant), caption)
