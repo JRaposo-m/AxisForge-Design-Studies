@@ -593,6 +593,23 @@ class CylindricalRollerStudy(FamilyStudy):
             out.append(row)
         return out
 
+    def phase_st(self, Z: int, s_hat_p: float, F_hat: float, n_s: int) -> list[float]:
+        """``St`` of the 1-DOF ring over the ``n2_phases`` phases with the 40-lamina law (:meth:`lamina_phi`,
+        ``n_s`` laminae) at ``(Z, s_hat_p, F_hat)``, units of D5."""
+        phases = self.inputs.n2_phases
+        law = functools.partial(self.lamina_phi, n_s=n_s)
+        return [N2.ring_1dof(Z, i / (phases - 1), s_hat_p, F_hat, law)["St"] for i in range(phases)]
+
+    def case_indicators(self, level: str, case: dict) -> dict:
+        """``band_half_width`` in N2 only (José's decision 6): half-width over the phase of the band of the case's
+        ``(Z, s_hat_p, F_hat)`` against the continuous ring (:meth:`phase_st`, 11 ring solves per case)."""
+        if level != "N2":
+            return {}
+        st = self.phase_st(int(case["Z"]), case["s_hat_p"], case["F_hat"], int(case["n_s"]))
+        cont = _ring_roller(case["s_hat_p"], case["F_hat"])["St"]
+        dev = [cont / x - 1.0 for x in st]
+        return {"band_half_width": 0.5 * (max(dev) - min(dev))}
+
     def n2_axisforge_band(self, n1) -> list[dict]:
         """Every AxisForge N1 case with ``s > 0`` against its own r03 band (1-DOF, ``n2_phases`` phases, law
         :meth:`lamina_phi` with the case's ``n_s``): the AxisForge ``St`` equals the phase-0 member (``TOL_B1``,
@@ -600,19 +617,19 @@ class CylindricalRollerStudy(FamilyStudy):
         judge). The ``s = 0`` points are skipped (no clearance: the band of the zero-clearance ring is N0's F12).
         Reads the N1 run in memory (``LevelRun``)."""
         cases = {c["case_id"]: c for c in n1.cases}
-        phases, out = self.inputs.n2_phases, []
+        out = []
         for k in n1.judge:
             if not k["judged"] or k["s_um"] == 0.0:
                 continue
             Z, s_hat_p, F_hat = int(k["Z"]), float(k["s_hat_p"]), float(k["F_hat"])
-            law = functools.partial(self.lamina_phi, n_s=int(cases[k["case_id"]]["n_s"]))
-            st = [N2.ring_1dof(Z, i / (phases - 1), s_hat_p, F_hat, law)["St"] for i in range(phases)]
+            st = self.phase_st(Z, s_hat_p, F_hat, int(cases[k["case_id"]]["n_s"]))
             af = float(k["St_AF"])
             dev = [float(k["St_cont"]) / x - 1.0 for x in st]
             out.append({"case_id": k["case_id"], "Z": Z, "s_hat_p": s_hat_p, "F_hat": F_hat,
                         "N_zone": float(k["N_zone"]), "dev_AF": float(k["St_cont"]) / af - 1.0, "dev_min": min(dev),
                         "dev_max": max(dev), "phase0_err": abs(st[0] / af - 1.0),
-                        "outside": max(min(st) / af - 1.0, af / max(st) - 1.0, 0.0)})
+                        "outside": max(min(st) / af - 1.0, af / max(st) - 1.0, 0.0),
+                        "half_width": 0.5 * (max(dev) - min(dev))})
         return out
 
     def n2_records(self, sweep, band, limits, af) -> tuple[dict, list]:
@@ -777,7 +794,7 @@ def _figures_n1(fam, lv, out, fig_dir):
         panels={"St5": r"$St/5 = Z Q_{max} / (5 F_r)$", "k": r"$k = F_r / C_0$"},
         caption=f"{fam.name} {lv}: {len(pos)} runs (s > 0, phase 0) by all fired rules. Lines on the continuous "
                 "surface of D5 (median geometry factor F_hat / k):\nA1 St = 5, A4 Q_max = Q_lim (Eq. 9.9); A2 band "
-                "over C/C0; A3 (N_zone) is recorded, not a rule for rollers"))
+                "over C/C0; N_zone is an indicator (report), not a rule"))
     # F15: F_hat and St(s = 0) against k
     zero = [c for c in ok if c["s_um"] == 0.0]
     fpk = [g["F_hat_per_k"] for g in t["s001_N1_geometries"]]

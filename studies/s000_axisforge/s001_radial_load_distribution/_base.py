@@ -49,7 +49,7 @@ class FamilyInputs:
     # f63d1f1 missed 1e-6 F_r by 0.3 % with the default (R-1021)
     tol: tuple = (("N1", 1e-8), ("N2", 1e-8))
     n2_phases: int = 11               # psi_0 = i/(n2_phases - 1) * pi / Z, i = 0..10 (0 and pi/Z symmetric)
-    n2_tolerances: tuple = (0.02, 0.05, 0.10)   # |J_r,disc / J_r,cont - 1| for the A3 limit on N_zone
+    n2_tolerances: tuple = (0.02, 0.05, 0.10)   # |J_r,disc / J_r,cont - 1| of the N_zone limits (R5)
     n2_P_over_C: tuple = (0.02, 0.05, 0.1, 0.2)  # ASSUMED (review F3.1 range): P = F_r (pure radial), C of ISO 281
     envelopes: tuple = ()             # ((designation, (d, D, B)), ...) [mm]
     clearance: tuple = ()             # ((bore over, bore incl, ((group, (min, max)), ...)), ...) [mm, um]
@@ -169,6 +169,8 @@ class Level(ABC):
             # k: the level's class when it set F_r = k C0 (same C0 as the record, Ratings.case_fields), else F_r / C0
             case = {"case_id": cid, **case, **rated, "k": tags.get("k", Fr / rated["C0_N"])}
             run.findings += study.rules.apply(case, cid)
+            case.update(study.rules.indicators(case, rows, study.n))
+            case.update(study.case_indicators(self.name, case))
             run.cases.append(case)
             run.elements += rows
             run.judge.append({"case_id": cid, **evaluation.judge(study, bearing, case, rows)})
@@ -306,7 +308,7 @@ class FamilyStudy(ABC):
         """One case record and one record per rolling element; ``tags`` (the domain of the case) lead both.
 
         Case: the tags, then ``family``, ``s_um``, ``Fr_N``, ``Z``, ``delta_r_um``, ``delta_a_um``, ``Q_max_N``
-        (the largest ACTUAL element load), ``n_loaded``, ``epsilon`` (Harris Eq. 7.12,
+        (the largest ACTUAL element load), ``n_load`` (elements with ``Q > 0``), ``epsilon`` (Harris Eq. 7.12,
         ``1/2 (1 - s / (2 delta_r))``), ``psi_l_deg`` (Eq. 7.13), ``N_zone = Z psi_l / pi`` (mean number of elements
         in the load zone, independent of the phase of the set), ``J_r`` (``F_r / (Z Q_max)``, Eq. 7.19),
         ``stribeck`` (``Z Q_max / F_r``), ``residual_N``, ``balanced``, ``ok``, ``n_eval`` (AxisForge's ``n_iter``:
@@ -323,7 +325,7 @@ class FamilyStudy(ABC):
         psi_l = math.acos(min(1.0, max(-1.0, 1.0 - 2.0 * eps))) if dr > 0.0 else math.nan
         case = {**tags, "family": self.name, "s_um": round(1e3 * s, 3), "Fr_N": Fr_N, "Z": Z,
                 "delta_r_um": 1e3 * dr, "delta_a_um": 1e3 * float(result.delta_a),
-                "Q_max_N": float(Q.max()), "Q_line_N": math.nan, "n_loaded": int((Q > 0.0).sum()), "epsilon": eps,
+                "Q_max_N": float(Q.max()), "Q_line_N": math.nan, "n_load": int((Q > 0.0).sum()), "epsilon": eps,
                 "psi_l_deg": math.degrees(psi_l), "N_zone": Z * psi_l / math.pi,
                 "J_r": Fr_N / (Z * float(Q.max())), "stribeck": Z * float(Q.max()) / Fr_N,
                 "residual_N": float(result.residual),
@@ -399,6 +401,11 @@ class FamilyStudy(ABC):
     def analyses(self, level: str, run: LevelRun) -> tuple[dict, list]:
         """The family's own analyses of a level: ``({table name: records}, criteria rows)``; none by default."""
         return {}, []
+
+    def case_indicators(self, level: str, case: dict) -> dict:
+        """The family's indicators of one solved case (after ``Rules.indicators``): the half-width of the N2b
+        band at the case; none by default."""
+        return {}
 
     @abstractmethod
     def figures(self, level: str, run: LevelRun, fig_dir: Path) -> list[Path]:

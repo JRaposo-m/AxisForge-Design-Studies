@@ -36,7 +36,7 @@ from studies.outputs.l000_axisforge.plots import bearing_loads as plots
 from studies.outputs.l000_axisforge.reports.application_report import application_report
 from studies.r00_analytical_references.r03_load_zone import sjovall_integrals
 
-from .evaluation import TOLERANCES, Rules, jr_line, named_constants
+from .evaluation import TOLERANCES, Rules, jr_line, named_constants, phi_zone_at_st
 
 if TYPE_CHECKING:
     from ._base import FamilyStudy, Level, LevelRun
@@ -164,12 +164,45 @@ def write_report(study: "FamilyStudy", run: "LevelRun", path: Path) -> Path:
                + "   (counts set by the chosen domain, not by the family)",
                "St / 5   " + "   ".join(f"{name}: {sum(c['St_band'] == name for c in solved)}"
                                        for _, name in Rules.ST_BANDS)
-               + "   (factor on Q_max that Eq. 7.24 ignores)"]
+               + "   (factor on Q_max that Eq. 7.24 ignores)"] + indicator_lines(study, solved)
     rules = [{k: getattr(r, k) for k in ("id", "name", "limit_text", "limits", "source", "why", "recommended")}
              for r in Rules.RULES]
     limits = {r.id: r for r in Rules.RULES}
     return application_report(path, "s001 radial load distribution: application report", header, rules, solved,
                               lambda rid, case: limits[rid].limit(case, study.kind))
+
+
+def _range(values, fmt: str) -> str:
+    vals = [v for v in values if v == v]
+    return f"{min(vals):{fmt}}-{max(vals):{fmt}}" if vals else "-"
+
+
+def indicator_lines(study: "FamilyStudy", cases: list[dict]) -> list[str]:
+    """The report section "indicators" (recorded, not rules): ranges of ``phi_zone``, ``N_zone``, the counts of
+    ``n_load``, ``Q1/Q_max``, ``Q2/Q_max`` (balls: the largest difference from the closed form), the band
+    half-width; balls: the A1 boundary on the continuous curve as ``phi_zone`` (r03) and the discrete cases on the
+    other side of it (phase 0, finite Z: the equivalence holds on the continuous curve only)."""
+    if not cases:
+        return []
+    counts = {}
+    for c in cases:
+        counts[c["n_load"]] = counts.get(c["n_load"], 0) + 1
+    lines = [f"indic.   phi_zone {_range([c['phi_zone'] for c in cases], '.4f')}   "
+             f"N_zone {_range([c['N_zone'] for c in cases], '.3f')}   n_load (count) "
+             + ", ".join(f"{k}: {v}" for k, v in sorted(counts.items())),
+             f"         Q1/Q_max {_range([c['Q1_over_Qmax'] for c in cases], '.4f')}   "
+             f"Q2/Q_max {_range([c['Q2_over_Qmax'] for c in cases], '.4f')}   band half-width "
+             f"{_range([c.get('band_half_width', float('nan')) for c in cases], '.2%')}"
+             "   (recorded, never a rule)"]
+    if study.kind == "ball":
+        cf = max(max(abs(c[f"Q{j}_over_Qmax"] - c[f"Q{j}_over_Qmax_cf"]) for j in (1, 2)) for c in cases)
+        phi5 = phi_zone_at_st(5.0, study.n)
+        above = sum(c["stribeck"] > 5.0 and c["phi_zone"] >= phi5 for c in cases)
+        below = sum(c["stribeck"] <= 5.0 and c["phi_zone"] < phi5 for c in cases)
+        lines += [f"         Q_j/Q_max closed form [1 - sin^2(pi j/Z)/sin^2(pi N_zone/2Z)]^n: max |solver - cf| {cf:.1e}",
+                  f"         A1 on the continuous curve: St > 5 iff phi_zone < {phi5:.4f} (r03); discrete cases "
+                  f"on the other side: {above} with St > 5, {below} with St <= 5"]
+    return lines
 
 
 # ------------------------------------------------------------------------------------------- across levels
@@ -178,8 +211,14 @@ def _counts(folder: Path) -> dict:
     path = folder / "s001_cases.csv"
     rows = list(csv.DictReader(path.open(newline="", encoding="utf-8"))) if path.exists() else []
     solved = [r for r in rows if not r.get("error")]
+
+    def rng(key, fmt):
+        return _range([float(r[key]) for r in solved if r.get(key, "") != ""], fmt)
     return {"n_cases": len(rows), "n_solved": len(solved), "n_correct": sum(r["correct"] == "True" for r in solved),
-            "n_rule": {r.id: sum(r.id in c["rules_failed"].split(";") for c in solved) for r in Rules.RULES}}
+            "n_rule": {r.id: sum(r.id in c["rules_failed"].split(";") for c in solved) for r in Rules.RULES},
+            "indicators": [rng("phi_zone", ".4f"), rng("N_zone", ".3f"),
+                           _range([int(r["n_load"]) for r in solved], "d"), rng("Q1_over_Qmax", ".4f"),
+                           rng("band_half_width", ".2%")] if solved else ["-"] * 5}
 
 
 def write_summary(results=RESULTS) -> Path:
@@ -193,16 +232,19 @@ def write_summary(results=RESULTS) -> Path:
     head = ["family", "level", "cases", "solved", "no rule", *ids, "C / C0 source", "tol", "run [s]", "commit"]
     lines = ["---", "kind: results", "study: s001", f"date: {_dt.date.today().isoformat()}", "---",
              "# s001 results summary", "",
-             "Cases are distinct physical cases. Rules A1-A4 (application limits of the ratings and of the "
-             "continuous load integral, ``study/application.py``): number of cases where the rule fires. The counts "
-             "follow from the chosen domain (load classes, clearances), not from the family: the boundaries are "
-             "in figure F4b. Criteria per level: ``_criteria_all.csv``.", "",
+             "Cases are distinct physical cases. Rules A1, A2, A4 (application limits of the ratings, "
+             "``evaluation.Rules``): number of cases where the rule fires. The counts follow from the chosen domain "
+             "(load classes, clearances), not from the family: the boundaries are in figure F4b. The load-zone "
+             "indicators (second table) are recorded, never a rule. Criteria per level: ``_criteria_all.csv``.", "",
              "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     for r in runs:
         lines.append("| " + " | ".join(str(x) for x in (
             r["family"], r["level"], r["n_cases"], r["n_solved"], r["n_correct"], *(r["n_rule"][i] for i in ids),
             f"{r['C_source']} / {r['C0_source']}", r["tol"], r["seconds"]["total"],
             r["repo_commit"][:7] + ("+dirty" if r["repo_dirty"] else ""))) + " |")
+    head = ["family", "level", "phi_zone", "N_zone", "n_load", "Q1/Q_max", "band half-width"]
+    lines += ["", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
+    lines += ["| " + " | ".join([r["family"], r["level"], *r["indicators"]]) + " |" for r in runs]
     path = results / "_summary.md"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path

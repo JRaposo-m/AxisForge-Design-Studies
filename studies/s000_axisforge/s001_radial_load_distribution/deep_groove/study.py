@@ -36,7 +36,7 @@ from studies.r00_analytical_references.r03_load_zone import (ring_load_distribut
 from studies.outputs.l000_axisforge.plots import bearing_loads as plots
 
 from .._base import FamilyStudy, Level
-from ..evaluation import TOL_C5, TOL_C6, Rules, criterion, eps_master, s_hat_at_st, s_hat_master
+from ..evaluation import TOL_C5, TOL_C6, criterion, eps_master, s_hat_at_st, s_hat_master
 from ..outputs import jr_curve, jr_points_by_load, plot
 from ..study_levels import N0, N1, N2
 from .inputs import DeepGrooveInputs
@@ -309,6 +309,14 @@ class DeepGrooveStudy(FamilyStudy):
         q = float(ring["Q_N"].max())
         return ring["Fr_N"] / (Z * q) / _j_cont(eps, self.n) - 1.0 if q > 0.0 else math.nan
 
+    def case_indicators(self, level: str, case: dict) -> dict:
+        """``band_half_width``: half-width over the phase of the N2b band (1-DOF ring, ``n2_phases`` phases) at the
+        case's ``Z`` and ``eps`` (every level: 11 load-free ring evaluations per case)."""
+        phases = self.inputs.n2_phases
+        d = [self.dev_at(case["epsilon"], int(case["Z"]), i / (phases - 1)) for i in range(phases)]
+        ok = [x for x in d if math.isfinite(x)]
+        return {"band_half_width": 0.5 * (max(ok) - min(ok)) if ok else math.nan}
+
     def n2_band(self, sweep: list[dict]) -> list[dict]:
         """N2b records, one per ``(Z, eps)``: the deviation over the phase (1-DOF ring at fixed ``eps``, not the
         sweep).
@@ -356,21 +364,18 @@ class DeepGrooveStudy(FamilyStudy):
             r1 = float(k["R1_rel_to_continuous"])
             out.append({"case_id": k["case_id"], "Z": Z, "eps": eps, "N_zone": float(k["N_zone"]), "R1": r1,
                         "dev_min": min(ok), "dev_max": max(ok), "dev_phase0": d[0],
-                        "outside": max(min(ok) - r1, r1 - max(ok), 0.0), "phase0_err": abs(r1 - d[0])})
+                        "outside": max(min(ok) - r1, r1 - max(ok), 0.0), "phase0_err": abs(r1 - d[0]),
+                        "half_width": 0.5 * (max(ok) - min(ok))})
         return out
 
     def n2_records(self, sweep, band, limits, af) -> tuple[dict, list]:
-        """The ball N2 tables and rows: B2 the A3 limit of ``Rules`` equals the 5 % limit of this run; R3 phase of
-        the largest ``St`` (both rings); R4 1-DOF against 2-DOF ring; R5 the ``N_zone`` limits (2, 5, 10 %)."""
+        """The ball N2 tables and rows: R3 phase of the largest ``St`` (both rings); R4 1-DOF against 2-DOF ring;
+        R5 the ``N_zone`` limits (2, 5, 10 %)."""
         pmax = self.n2_phase_of_max(sweep)
         rows = []
 
         def add(cid, what, ok, detail):
             rows.append(criterion(self, "N2", cid, what, ok, detail))
-        a3 = next(r["N_zone_limit"] for r in limits if r["tol"] == 0.05)
-        add("B2", "A3 limit of application.py = N_zone limit at 5 % of this run (rounded up, within 0.05)",
-            0.0 <= Rules.A3_N_ZONE_LIMIT - a3 <= 0.05 and not Rules.A3_PROVISIONAL,
-            f"application {Rules.A3_N_ZONE_LIMIT:g} (provisional {Rules.A3_PROVISIONAL}); run {a3:.2f}")
         for tag in ("1dof", "2dof"):
             at0 = sum(r[f"max_at_phase0_{tag}"] for r in pmax)
             add("R3", f"phase of the largest St ({tag} ring)", None,
@@ -505,7 +510,7 @@ def _figures_n1(fam, lv, out, fig_dir):
                        (0.01 * min(c_over_c0), 0.01 * max(c_over_c0))}},
         panels={"St5": r"$St/5 = Z Q_{max} / (5 F_r)$", "k": r"$k = F_r / C_0$"},
         caption=f"(b) {fam.name} {lv}: {len(pos)} runs (s > 0, phase 0) by all fired rules. A1: St = 5 on the\n"
-                "continuous curve; A2: band over C/C0; A4: line k = 5 / St; A3 (N_zone) is not a line here"))
+                "continuous curve; A2: band over C/C0; A4: line k = 5 / St; N_zone is an indicator (report), not a rule"))
     pts = [{"epsilon": c["epsilon"], "quantity": "J_r", "y": c["J_r"], "series": f"Z = {c['Z']}",
             "source": "AxisForge"} for c in sorted(ok, key=lambda c: c["Z"])]
     figs.append(jr_curve(fam, out, "F5", fig_dir, pts, [(fam.n, f"Eq. 7.20, n = {fam.n:g}")], colours=by_z,
@@ -573,7 +578,7 @@ def _figures_n2(fam, lv, out, fig_dir):
         panels={"dev": r"$J_{r,disc} / J_{r,cont} - 1$ [%]"},
         caption=f"N2b, r03 1-DOF ring at fixed eps, band over the phase, Z {', '.join(map(str, zb))} ({len(zb)} of the "
                 f"{len({r['Z'] for r in bnd})} Z values; dashed max, dotted min);\ngrey: {len(af)} AxisForge N1 runs "
-                "(phase 0); vertical: N_zone above which every phase and Z stays within the tolerance (A3: 5 %)"))
+                "(phase 0); vertical: N_zone above which every phase and Z stays within the tolerance"))
     st5 = [r for r in line]
     recs = [{"s_hat": r["s_hat"], "quantity": "St5", "y": r["y"], "series": cont, "source": "r03"} for r in st5]
     for sh in sorted({r["s_hat"] for r in sweep}):

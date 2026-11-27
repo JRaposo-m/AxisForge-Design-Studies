@@ -2,7 +2,7 @@
 
 - :class:`Ratings`: the basic load ratings C (dynamic) and C0 (static) of a radial bearing from the source the
   family inputs declare (``C_source``, ``C0_source``).
-- :class:`Rule`, :class:`Rules`: the application limits A1-A4 of the ratings and of the continuous load integral.
+- :class:`Rule`, :class:`Rules`: the application limits A1, A2, A4 of the ratings and the load-zone indicators.
 - the judge (module functions, no state): r03 / r02 against one case (:func:`judge`) and the criteria of a
   level (:func:`criteria`), each with the family's part through the hooks of the family study; the master curve of derivation D2 (:func:`s_hat_master`, :func:`eps_master`).
 
@@ -229,22 +229,19 @@ class Rule:
 
 
 class Rules:
-    """Application limits of the ratings and of the continuous load integral: rules A1-A4 on a solved case.
+    """Application limits of the ratings: rules A1, A2, A4 on a solved case; the load-zone indicators.
 
     Each rule names the equation it limits (``limits``): A1 and A4 the ratings (Eq. 7.24 behind Eq. 9.5, and the
-    static rating), A2 the static model itself, A3 the continuous integral (sum -> integral, Eq. 7.17 -> Eq. 7.20,
-    approximation A1 of D1). Eq. 7.22 with the discrete sum holds at any ``eps``: what the rules mark is an
-    approximation leaving its range, not a wrong load distribution. A rule FIRES (a finding) when its condition is
+    static rating), A2 the static model itself. Eq. 7.22 with the discrete sum holds at any ``eps``: what the rules
+    mark is an approximation leaving its range, not a wrong load distribution. The former rule A3 (few elements in
+    the load zone, ``N_zone`` below the N2b limit) left the rules on 2026-11-27 (José's decision 7, D-0043): on
+    the continuous curve of the balls, ``St > 5`` (A1) is ``phi_zone < 0.3994``, so a one-sided ``N_zone`` limit
+    adds no case to A1; ``N_zone`` and its neighbours are recorded as indicators (:meth:`indicators`), never a
+    finding. A rule FIRES (a finding) when its condition is
     true; a case is inside every limit when no rule fires. The rules read a solved case record
     (``FamilyStudy.record`` plus ``Ratings.case_fields``): ``stribeck``, ``N_zone``, ``Q_max_N``, ``Fr_N``,
     ``C_iso281_N``, ``Q_lim_N``. ``kind`` ("ball" / "roller") selects the limits that differ.
     """
-    # A3 limit from the phase band of N2b (deep groove N2, criterion B2 checks it against each run): the N_zone
-    # above which J_r,disc / J_r,cont - 1 stays within +-5 % over every phase of the ball set (run of 2026-11-26:
-    # 6.04, Z 6-30, 1-DOF band; 2 %: 9.5, 10 %: 4.5). Under pure radial load N_zone <= Z/2, so every bearing with
-    # Z <= 12 is below it.
-    A3_PROVISIONAL = False
-    A3_N_ZONE_LIMIT = 6.05
     ST_BANDS = ((1.0, "<= 1"), (1.1, "1-1.1"), (1.25, "1.1-1.25"), (float("inf"), "> 1.25"))   # St / 5, rule A1
 
     RULES = (
@@ -272,17 +269,6 @@ class Rules:
              "groove bearings; a static study cannot evaluate it and does not",
              "skidding check (cage and element dynamics, traction), apply the minimum load",
              lambda c, k: c["Fr_N"] / c["C_iso281_N"], lambda c, k: 0.01 if k == "ball" else 0.02, operator.lt),
-        Rule("A3", "few elements in the load zone", "the continuous integral J_r(eps) of Eq. 7.20 (sum -> integral)",
-             f"N_zone = Z psi_l / pi < {A3_N_ZONE_LIMIT:g}, balls (n = 3/2)"
-             + (" (PROVISIONAL, fixed by N2b)" if A3_PROVISIONAL else ""),
-             "derivation D1 (approximation A1: sum to integral); limit: +-5 % band over the phase, s001 N2b",
-             "with few elements in the load zone the discrete sum of Eq. 7.17 departs from the integral J_r of Eq. "
-             "7.20 and depends on the phase of the element set (an element on the load line or not); N_zone, the "
-             "mean number of elements in the zone, does not depend on the phase",
-             "discrete solver (Eq. 7.17 / ISO/TS 16281) over the phase (rotate the set by up to pi / Z)",
-             # balls only: the band of N2b is computed with n = 3/2; rollers record N_zone, the rule does not fire
-             lambda c, k: c["N_zone"], lambda c, k: Rules.A3_N_ZONE_LIMIT if k == "ball" else float("nan"),
-             operator.lt),
         Rule("A4", "static overload", "the static rating C0 (Eqs 9.5-9.9) and the elastic law",
              "Q_max > Q_lim (balls: 4200 MPa at the governing contact; rollers: Q_lim = C0 / (0.2 Z) of Eq. 9.9)",
              "Harris 2007 vol. 1 Eqs 9.5-9.7 (balls), 9.9 (rollers), Table 9.1 (PDF p. 194)",
@@ -322,6 +308,33 @@ class Rules:
         case.update(St_over_5=st5, St_band=self.st_band(st5), rules_failed=";".join(ids), correct=not ids)
         return findings
 
+    def indicators(self, case: dict, elements: list[dict], n: float) -> dict:
+        """Load-zone indicators of one solved case: recorded, never a rule, never a finding.
+
+        ``phi_zone = psi_l / pi`` (fraction of the ring loaded; a function of ``eps`` only); ``N_zone_lo``,
+        ``N_zone_hi`` = ``ceil(N_zone) - 1``, ``ceil(N_zone)``: the integers the number of loaded elements
+        ``n_load`` lies between at any phase (floor / ceil only for a non-integer ``N_zone``: an element exactly
+        on the edge of the zone carries ``Q = 0``, review finding 7); ``Q1_over_Qmax``, ``Q2_over_Qmax``: the solver
+        loads of the elements ``j = 1, 2`` from the load line (chosen by azimuth, ``2 pi j / Z`` at phase 0; ``j``
+        and ``-j`` are equal by symmetry) over ``Q_max``. Balls also the closed form of the power law,
+        ``Q_j / Q_max = [1 - sin^2(pi j / Z) / sin^2(pi N_zone / (2 Z))]^n`` (Harris Eq. 7.15 with
+        ``2 eps = 1 - cos psi_l``; the bracket clamped at 0 outside the zone) as ``Q<j>_over_Qmax_cf``; rollers have
+        no power law (D5), no closed form.
+        """
+        nz, Z = case["N_zone"], int(case["Z"])
+        finite = math.isfinite(nz)
+        out = {"phi_zone": case["psi_l_deg"] / 180.0, "N_zone_lo": math.ceil(nz) - 1 if finite else math.nan,
+               "N_zone_hi": math.ceil(nz) if finite else math.nan}
+        phi = np.radians([e["phi_deg"] for e in elements])
+        for j in (1, 2):
+            k = int(np.argmin(np.abs(np.angle(np.exp(1j * (phi - 2.0 * math.pi * j / Z))))))
+            out[f"Q{j}_over_Qmax"] = elements[k]["Q_N"] / case["Q_max_N"]
+        if self.kind == "ball":
+            for j in (1, 2):
+                base = 1.0 - math.sin(math.pi * j / Z) ** 2 / math.sin(math.pi * nz / (2.0 * Z)) ** 2 if finite else math.nan
+                out[f"Q{j}_over_Qmax_cf"] = max(base, 0.0) ** n if finite else math.nan
+        return out
+
 
 # ------------------------------------------------------------------------------------------- judge (r03, r02)
 # README section 6: the criteria tolerances, fixed before the run (D-0036 B.2)
@@ -343,8 +356,7 @@ def named_constants() -> dict:
     """The named constants of the evaluation, recorded by name in the provenance: rating constants, rule limits
     and St bands (the criteria tolerances are recorded apart, ``criteria_tolerances``)."""
     return {"ratings": {"B_M": Ratings.B_M, "P_LIMIT_MPA": Ratings.P_LIMIT_MPA, "RATING_STEEL": Ratings.RATING_STEEL},
-            "rules": {"A3_PROVISIONAL": Rules.A3_PROVISIONAL, "A3_N_ZONE_LIMIT": Rules.A3_N_ZONE_LIMIT,
-                      "ST_BANDS": Rules.ST_BANDS, "limits": {r.id: r.limit_text for r in Rules.RULES}},
+            "rules": {"ST_BANDS": Rules.ST_BANDS, "limits": {r.id: r.limit_text for r in Rules.RULES}},
             "other_tolerances": {"C8": TOL_C8, "B1": TOL_B1}}
 
 
@@ -386,6 +398,13 @@ def eps_master(s_hat: float, *, n: float = 1.5) -> float:
 def s_hat_at_st(st: float, n: float) -> float:
     """``s_hat`` on the continuous master curve where ``St = 1 / J_r(eps) = st`` (A1 boundary: 5 -> 1.32)."""
     return s_hat_master(brentq(lambda e: 1.0 / sjovall_integrals(e, n=n)["J_r"] - st, 1e-6, 0.5 - 1e-9), n=n)
+
+
+def phi_zone_at_st(st: float, n: float) -> float:
+    """``phi_zone = psi_l / pi`` on the continuous curve where ``St = 1 / J_r(eps) = st`` (r03 Eq. 7.20; A1:
+    ``St = 5`` at ``eps = 0.34459``, ``phi_zone = 0.3994`` for balls)."""
+    eps = brentq(lambda e: 1.0 / sjovall_integrals(e, n=n)["J_r"] - st, 1e-6, 0.5 - 1e-9)
+    return math.acos(1.0 - 2.0 * eps) / math.pi
 
 
 def jr_line(n: float, label: str, eps_min: float = 0.01) -> list[dict]:

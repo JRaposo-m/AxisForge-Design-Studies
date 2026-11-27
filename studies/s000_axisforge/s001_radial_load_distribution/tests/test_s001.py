@@ -28,8 +28,7 @@ from studies.s000_axisforge.s001_radial_load_distribution.study_levels import N0
 BALL_R, ROLLER_R = Ratings("ball"), Ratings("roller")
 c_study = {"ball": BALL_R.c_study, "roller": ROLLER_R.c_study}
 c0_study = {"ball": BALL_R.c0_study, "roller": ROLLER_R.c0_study}
-A3_N_ZONE_LIMIT, RULES, P_LIMIT_MPA, RATING_STEEL = (Rules.A3_N_ZONE_LIMIT, Rules.RULES, Ratings.P_LIMIT_MPA,
-                                                     Ratings.RATING_STEEL)
+RULES, P_LIMIT_MPA, RATING_STEEL = Rules.RULES, Ratings.P_LIMIT_MPA, Ratings.RATING_STEEL
 
 BALL, ROLLER = DeepGrooveStudy(), CylindricalRollerStudy()
 STUDY = {"deep_groove": BALL, "cylindrical_roller": ROLLER}
@@ -193,7 +192,7 @@ def test_c_study_is_b_m_times_axisforge_at_zero_clearance():
 
 
 # ------------------------------------------------------------------------------------------- rules
-NOMINAL = {"stribeck": 4.4, "Fr_N": 5000.0, "C_iso281_N": 30000.0, "C0_N": 20000.0, "N_zone": A3_N_ZONE_LIMIT + 0.5,
+NOMINAL = {"stribeck": 4.4, "Fr_N": 5000.0, "C_iso281_N": 30000.0, "C0_N": 20000.0, "N_zone": 6.55,
            "Q_max_N": 2400.0, "Q_lim_N": 11000.0, "Z": 9, "s_um": 10.0, "k": 0.25}
 
 
@@ -204,7 +203,6 @@ def test_nominal_case_fires_no_rule():
 
 
 @pytest.mark.parametrize("rule, change", [("A1", {"stribeck": 5.2}), ("A2", {"Fr_N": 250.0}),
-                                          ("A3", {"N_zone": A3_N_ZONE_LIMIT - 0.01}),
                                           ("A4", {"Q_max_N": 12000.0})])
 def test_each_rule_fires_on_a_synthetic_case(rule, change):
     case = {**NOMINAL, **change}
@@ -216,26 +214,58 @@ def test_each_rule_fires_on_a_synthetic_case(rule, change):
 def test_all_fired_rules_are_recorded():
     case = {**NOMINAL, "stribeck": 6.0, "N_zone": 2.9, "Fr_N": 250.0}
     Rules("ball").apply(case)
-    assert case["rules_failed"] == "A1;A2;A3" and case["St_band"] == "1.1-1.25"
+    assert case["rules_failed"] == "A1;A2" and case["St_band"] == "1.1-1.25"
 
 
-def test_a3_is_on_n_zone_not_on_the_loaded_count():
-    """N_zone at the limit does not fire (strict <); the number of loaded balls is not read."""
-    case = {**NOMINAL, "N_zone": A3_N_ZONE_LIMIT, "n_loaded": 1}
-    assert Rules("ball").apply(case) == []
-
-
-def test_a3_is_for_balls_only():
+def test_n_zone_is_an_indicator_not_a_rule():
+    """Decision 7 (2026-11-27): A3 left the rules; a case with few elements in the zone fires nothing."""
+    assert [r.id for r in RULES] == ["A1", "A2", "A4"]
     case = {**NOMINAL, "N_zone": 2.0}
-    assert [f["rule"] for f in Rules("ball").apply(dict(case))] == ["A3"]
-    assert Rules("roller").apply({**case, "Fr_N": 900.0}) == []          # 0.03 C: above the roller A2 limit
+    assert Rules("ball").apply(dict(case)) == [] and Rules("roller").apply({**case, "Fr_N": 900.0}) == []
+
+
+def test_indicators_on_the_6210_like_against_the_closed_form():
+    """phi_zone = psi_l / pi, N_zone = Z phi_zone; Q_j/Q_max of the solver (phase 0) = the closed form of the
+    power law [1 - sin^2(pi j/Z)/sin^2(pi N_zone/(2Z))]^n within 1e-9 (balls)."""
+    for s_mm, Fr in ((0.0, 5000.0), (0.020, 5000.0), (0.120, 1000.0)):
+        b, case, elements = _ball(s_mm, Fr)
+        ind = Rules("ball").indicators(case, elements, 1.5)
+        assert ind["phi_zone"] == pytest.approx(np.arccos(1 - 2 * case["epsilon"]) / np.pi, rel=1e-12)
+        assert case["N_zone"] == pytest.approx(9 * ind["phi_zone"], rel=1e-12)
+        for j in (1, 2):
+            assert ind[f"Q{j}_over_Qmax"] == pytest.approx(ind[f"Q{j}_over_Qmax_cf"], abs=1e-9)
+        assert ind["N_zone_lo"] <= case["n_load"] <= ind["N_zone_hi"]
+
+
+def test_a1_boundary_on_the_continuous_curve_as_phi_zone():
+    """St = 5 on the continuous ball curve (r03 Eq. 7.20) is phi_zone = 0.3994 (eps 0.34459), computed, not typed."""
+    from studies.s000_axisforge.s001_radial_load_distribution.evaluation import phi_zone_at_st
+    phi = phi_zone_at_st(5.0, 1.5)
+    assert phi == pytest.approx(0.3994, abs=5e-5)
+    assert (1 - np.cos(np.pi * phi)) / 2 == pytest.approx(0.34459, abs=5e-6)
+
+
+def test_n_load_between_the_integers_around_n_zone(n0_runs, tmp_path):
+    """n_load in {ceil(N_zone) - 1, ceil(N_zone)} on every case, integer N_zone included (an element on the zone
+    edge carries Q = 0, review finding 7): N0 of both families (the roller N0 at s = 0 has N_zone = 7.0) and a
+    reduced deep groove N1."""
+    _, outs, _ = n0_runs
+    n1 = _run(DeepGrooveStudy, "N1", tmp_path, draw=False, envelopes=(("6208", (40, 80, 18)),),
+              dw_over_section=(0.60,), k_classes=(0.03, 0.4))
+    cases = [c for run in (*outs.values(), n1) for c in run.cases]
+    assert any(float(c["N_zone"]).is_integer() for c in cases)
+    for c in cases:
+        assert c["N_zone_lo"] == np.ceil(c["N_zone"]) - 1 and c["N_zone_hi"] == np.ceil(c["N_zone"])
+        assert c["n_load"] in (c["N_zone_lo"], c["N_zone_hi"]), (c["case_id"], c["N_zone"], c["n_load"])
+    assert all("band_half_width" in c for c in outs["deep_groove"].cases)
+    assert not any("band_half_width" in c for c in outs["cylindrical_roller"].cases)   # rollers: N2 only
 
 
 def test_a2_limit_by_kind():
     case = {**NOMINAL, "Fr_N": 450.0}                       # 0.015 C: above the ball limit, below the roller one
     assert Rules("ball").apply(dict(case)) == []
     assert [f["rule"] for f in Rules("roller").apply(dict(case))] == ["A2"]
-    assert {r.id for r in RULES} == {"A1", "A2", "A3", "A4"}
+    assert {r.id for r in RULES} == {"A1", "A2", "A4"}
 
 
 def test_st_bands():
