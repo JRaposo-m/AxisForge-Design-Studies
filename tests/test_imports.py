@@ -80,6 +80,38 @@ def test_r_module_imports_only_numpy_scipy_stdlib_and_verified_functions(path):
                      f"verifies the library function and it is added to R_VERIFIED with the date")
 
 
+# An s case does not import r00 directly (D-0036 item 4; amendment item 6: the v is the bridge), except an r used as
+# the model the study is about, declared in the case README section 8 (José's ruling of 2026-11-27, layer law
+# option C): s case -> {r case: (reason, date)}.
+S_USES_R = {
+    "s001_radial_load_distribution": {
+        "r02_hertz_contact": ("exact Hertz cp of the ball contacts (C6, F6, N3) and the 4200 MPa check of C0; "
+                              "through v003 later (option B)", "2026-11-27"),
+        "r03_load_zone": ("the analytical load zone studied: master curve D2, continuous ring and roller law D5, "
+                          "phase sweep and band of N2; the judge C1, C3, C7 through v003 later (option B)",
+                          "2026-11-27"),
+    },
+}
+S_LEVEL = sorted(p for p in STUDIES.glob("s*") if p.is_dir())
+
+
+def _s_modules():
+    """Every module of an s case (``studies/s<level>/<case>/``), its tests excluded."""
+    return sorted(p for level in S_LEVEL for p in level.glob("*/**/*.py")
+                  if "tests" not in p.relative_to(level).parts)
+
+
+@pytest.mark.parametrize("path", _s_modules(), ids=lambda p: p.relative_to(STUDIES).as_posix())
+def test_s_module_imports_an_r_only_as_the_written_exception(path):
+    case = path.relative_to(STUDIES).parts[1]
+    allowed = S_USES_R.get(case, {})
+    bad = [f"line {line}: {d}" for _, _, line, dotted in _imports(path) for d in dotted
+           if d.startswith("studies.r00_analytical_references.")
+           and d.split(".")[2] not in allowed]
+    assert not bad, (f"{path.name} imports r00 directly {bad}: an s case reaches an r through a v (D-0036), or José "
+                     f"rules an exception (the r is the model studied) and it is added to S_USES_R with the date")
+
+
 def test_numerical_solvers_import_only_numpy_scipy_stdlib():
     allowed = {"numpy", "scipy", "__future__"} | set(sys.stdlib_module_names)
     bad = []

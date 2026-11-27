@@ -684,3 +684,30 @@ def test_figures_index_of_a_level(n0_runs):
         assert all((root / fam / "N0" / r["file"]).exists() for r in rows)
         assert all(r["plot_model"].startswith("l000_axisforge.plots.bearing_loads.") for r in rows)
         assert all(r["file"] == f"figures/{r['id']}_s001_{st.ABBR}_N0_{st.FIGURES['N0'][r['id']]}.png" for r in rows)
+
+
+# ------------------------------------------------------------------------------------------- README contract (P9)
+def _documented_ids(text):
+    sec6 = text[text.index("## 6."):text.index("### 6.1")]
+    first = " ".join(line.split("|")[1] for line in sec6.splitlines() if line.startswith("| ") and "---" not in line)
+    ids = set(re.findall(r"\b([SCBR]\d+[a-z]?)\b", first))
+    for a, b in re.findall(r"\bR(\d+)-R(\d+)\b", first):
+        ids |= {f"R{i}" for i in range(int(a), int(b) + 1)}
+    return ids
+
+
+def test_readme_results_block():
+    """README section 9.2 sits between the markers; once generated it names one clean commit and uses only the
+    criterion ids of section 6; with a local results/ of that commit (not in CI) it equals the generated text."""
+    text = README.read_text(encoding="utf-8")
+    i, j = text.index(outputs.README_START), text.index(outputs.README_END)
+    assert text.index("### 9.2") < i < j
+    block = text[i + len(outputs.README_START):j]
+    if "Not generated yet" in block:
+        pytest.skip("README 9.2 not generated (run the study with --readme from a clean tree)")
+    commit = re.search(r"design-studies `([0-9a-f]{7})`", block).group(1)
+    used = set(re.findall(r"^\| ([SCBR]\d+[a-z]?) \|", block, flags=re.M))
+    assert used and used <= _documented_ids(text), used - _documented_ids(text)
+    prov = next(outputs.RESULTS.glob(f"*/*/{outputs.PROVENANCE}"), None)
+    if prov is not None and json.loads(prov.read_text())["repo_commit"].startswith(commit):
+        assert block.strip() == outputs.readme_results().strip()
