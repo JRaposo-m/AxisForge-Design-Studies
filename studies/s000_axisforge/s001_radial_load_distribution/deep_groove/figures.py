@@ -12,15 +12,17 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 from axisforge.core.machine_elements.bearings.contact_models.iso16281 import PointContactStiffness
-from scipy.optimize import brentq
 
 from studies.outputs.l000_axisforge.plots import bearing_loads as plots
 from studies.r00_analytical_references.r03_load_zone import sjovall_integrals
 
 from .._base import Family
-from ..common import E_MPA, E_STAR, NU
-from ..master import cp_hertz, jr_line, s_hat_master
-from .inputs import N0_FIGURE_FR_N, N0_FIGURE_S_UM
+from ..evaluation import jr_line, s_hat_at_st, s_hat_master
+from ..master import cp_hertz
+from .inputs import INPUTS
+
+E_MPA, NU, E_STAR = INPUTS.E_MPa, INPUTS.nu, INPUTS.E_STAR
+N0_FIGURE_FR_N, N0_FIGURE_S_UM = INPUTS.n0_figure_Fr_N, INPUTS.n0_figure_s_um
 
 FIGURES = {"N0": ("F0", "F1", "F2", "F3"), "N1": ("F4a", "F4b", "F5", "F6"), "N2": ("F7", "F8", "F9"),
            "N3": ("F10",)}
@@ -92,11 +94,6 @@ def _master_line(n: float, eps_lo: float = 0.005) -> list[dict]:
         out.append({"s_hat": sh, "quantity": "St5", "y": st / 5.0, "series": "master curve D2",
                     "source": "r03 Eq. 7.20", "St": st})
     return out
-
-
-def s_hat_at_st(st: float, n: float) -> float:
-    """``s_hat`` on the continuous master curve where ``St = 1 / J_r(eps) = st`` (A1 boundary: 5 -> 1.32)."""
-    return s_hat_master(brentq(lambda e: 1.0 / sjovall_integrals(e, n=n)["J_r"] - st, 1e-6, 0.5 - 1e-9), n=n)
 
 
 def _cp_lines(gammas) -> list[dict]:

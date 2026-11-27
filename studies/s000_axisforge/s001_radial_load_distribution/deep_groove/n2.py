@@ -26,8 +26,11 @@ from scipy.optimize import minimize, root
 from studies.r00_analytical_references.r03_load_zone import (ring_load_distribution, sjovall_integrals,
                                                               solve_ring_displacement)
 
-from .. import application
-from .inputs import N2_PHASES, N2_PSI_L_DEG, N2_S_HAT, N2_TOLERANCES, N2_Z, N2_Z_BAND
+from ..evaluation import Rules
+from .inputs import INPUTS
+
+N2_PHASES, N2_PSI_L_DEG, N2_S_HAT = INPUTS.n2_phases, INPUTS.n2_psi_l_deg, INPUTS.n2_s_hat
+N2_TOLERANCES, N2_Z, N2_Z_BAND = INPUTS.n2_tolerances, INPUTS.n2_Z, INPUTS.n2_Z_band
 
 TOL_BAND = 1e-6        # criterion B1: AxisForge N1 point inside the r03 band over the phase
 
@@ -260,8 +263,8 @@ def analyses(fam, level, out: dict, results: Path) -> tuple[dict, list[dict]]:
         outside <= TOL_BAND and p0 <= TOL_BAND, f"{len(af)} points; max outside {outside:.1e}, max |R1 - dev(0)| {p0:.1e}")
     a3 = next(r["N_zone_limit"] for r in limits if r["tol"] == 0.05)
     add("B2", "A3 limit of application.py = N_zone limit at 5 % of this run (rounded up, within 0.05)",
-        0.0 <= application.A3_N_ZONE_LIMIT - a3 <= 0.05 and not application.A3_PROVISIONAL,
-        f"application {application.A3_N_ZONE_LIMIT:g} (provisional {application.A3_PROVISIONAL}); run {a3:.2f}")
+        0.0 <= Rules.A3_N_ZONE_LIMIT - a3 <= 0.05 and not Rules.A3_PROVISIONAL,
+        f"application {Rules.A3_N_ZONE_LIMIT:g} (provisional {Rules.A3_PROVISIONAL}); run {a3:.2f}")
     for tag in ("1dof", "2dof"):
         at0 = sum(r[f"max_at_phase0_{tag}"] for r in pmax)
         add("R3", f"phase of the largest St ({tag} ring)", None,

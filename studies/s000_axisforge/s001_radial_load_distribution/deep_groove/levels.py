@@ -4,7 +4,7 @@ N2 has AxisForge cases (N2c, the St / 5 table) and the r03 analyses of ``n2`` (N
 ``Level.extra``. N3 (conformity) has no AxisForge case: the family fixes ``f = 0.52``; its ``extra`` is the
 analytical table :func:`conformity_table`.
 
-Ratings: both levels declare C and C0 from ``study`` (``ratings``; the decision note of 2026-11-26 leaves the
+Ratings: both levels declare C and C0 from ``study`` (``evaluation.Ratings``; the decision note of 2026-11-26 leaves the
 default open). N1 computes C0 once per geometry from the level's declared source, sets the load by
 ``F_r = k C0`` and passes the same C0 in the case (``C0_declared_N``), so the load and the record read one value;
 it records ``Lambda = F_r / (Z E* D_w^2)`` (the exact collapse group) and solves with ``tol = 1e-8`` (the C2 case of
@@ -12,19 +12,49 @@ the run of f63d1f1 missed 1e-6 F_r by 0.3 % with AxisForge's default 1e-6, R-102
 """
 from __future__ import annotations
 
+import math
+
+from axisforge.core.machine_elements.bearings import Bearing, BearingCatalog, ContactAnalysis, DeepGrooveBallFamily
 from axisforge.core.machine_elements.bearings.contact_models.iso16281 import PointContactStiffness
 
 from .._base import Level
-from ..common import E_MPA, E_STAR, NU, S_UM
-from ..master import TOL_C6, cp_hertz
-from ..ratings import rating
+from ..evaluation import TOL_C6, Ratings
+from ..master import cp_hertz
 from . import n2
-from .inputs import (CATALOGUE_C_C0_KN, DW_OVER_SECTION, ENVELOPES, K_CLASSES, N0_FR_N, N0_GEOMETRY,
-                     N2_DW_OVER_SECTION, N2_P_OVER_C, N2_PHI_MAX_DEG, N3_F, N3_GAMMA, PHI_MAX_DEG, bearing,
-                     clearance_groups, conrad_Z)
+from .inputs import INPUTS
 
-C_SOURCE, C0_SOURCE = "study", "study"
-N1_TOL = 1e-8
+ENVELOPES, CATALOGUE_C_C0_KN = dict(INPUTS.envelopes), dict(INPUTS.catalogue_C_C0_kN)
+CLEARANCE = [(lo, hi, dict(g)) for lo, hi, g in INPUTS.clearance]
+STEEL = dict(contact=ContactAnalysis.ISO16281, e1=INPUTS.E_MPa, e2=INPUTS.E_MPa, nu1=INPUTS.nu, nu2=INPUTS.nu)
+RATINGS = Ratings("ball", INPUTS.C_source, INPUTS.C0_source)
+
+
+def clearance_groups(d_mm: float) -> dict[str, tuple[int, int]]:
+    """ISO 5753-1 groups of the bore ``d_mm`` (row with over < d <= incl)."""
+    return next(g for lo, hi, g in CLEARANCE if lo < d_mm <= hi)
+
+
+def conrad_Z(Dw: float, Dpw: float, phi_max_deg: float) -> int:
+    """Largest ball count with assembly angle 2 (Z - 1) Dw / Dpw <= phi_max (Harris 2007 vol. 1 Eq. 1.1)."""
+    return 1 + math.floor(math.radians(phi_max_deg) * Dpw / (2.0 * Dw))
+
+
+def bearing(s_mm: float, *, envelope: str, Dw: float, Z: int, label: str = "") -> Bearing:
+    """Deep groove ball bearing in the ISO 15 envelope ``envelope``, diametral clearance ``s_mm``, unsolved."""
+    d, D, B = ENVELOPES[envelope]
+    Dpw = 0.5 * (d + D)
+    if Dpw * math.sin(math.pi / Z) <= Dw:
+        raise ValueError(f"{Z} balls of {Dw} mm do not fit on the pitch circle {Dpw} mm")
+    return Bearing.assemble(family=DeepGrooveBallFamily(),
+                            catalog=BearingCatalog(d=d, D=D, b=B, designation=f"{envelope}-like",
+                                                   arrangement="locating", label=label or envelope),
+                            geometry=dict(Dw=Dw, Dpw=Dpw, Z=Z, s=s_mm, **STEEL))
+
+N0_GEOMETRY, N0_FR_N, S_UM, K_CLASSES = dict(INPUTS.n0_geometry), INPUTS.n0_Fr_N, INPUTS.s_um, INPUTS.k_classes
+DW_OVER_SECTION, PHI_MAX_DEG = INPUTS.dw_over_section, INPUTS.phi_max_deg
+N2_DW_OVER_SECTION, N2_PHI_MAX_DEG, N2_P_OVER_C = INPUTS.n2_dw_over_section, INPUTS.n2_phi_max_deg, INPUTS.n2_P_over_C
+N3_F, N3_GAMMA = INPUTS.n3_f, INPUTS.n3_gamma
+E_MPA, NU, E_STAR = INPUTS.E_MPa, INPUTS.nu, INPUTS.E_STAR
 
 
 def _tags(level, envelope, Dw, Z, s_um, Fr, **extra):
@@ -60,7 +90,7 @@ def cases_n1(level: Level, envelopes=None, dw_over_section=DW_OVER_SECTION) -> l
             for phi in PHI_MAX_DEG:
                 Z = conrad_Z(Dw, Dpw, phi)
                 label = f"{env}_Dw{Dw:g}_Z{Z}"
-                C0 = rating("C0", level.C0_source, "ball", bearing(0.0, envelope=env, Dw=Dw, Z=Z), {}, label)
+                C0 = RATINGS.declared("C0", bearing(0.0, envelope=env, Dw=Dw, Z=Z), label)
                 for group, limits in clearance_groups(d).items():
                     for bound, s in zip(("min", "max"), limits):
                         for k in K_CLASSES:
@@ -88,7 +118,7 @@ def cases_n2(level: Level) -> list[dict]:
         Dw = round(N2_DW_OVER_SECTION * section, 3)
         Z = conrad_Z(Dw, Dpw, N2_PHI_MAX_DEG)
         label = f"{env}_Dw{Dw:g}_Z{Z}"
-        C = rating("C", level.C_source, "ball", bearing(0.0, envelope=env, Dw=Dw, Z=Z), {}, label)
+        C = RATINGS.declared("C", bearing(0.0, envelope=env, Dw=Dw, Z=Z), label)
         cat_c, cat_c0 = CATALOGUE_C_C0_KN[env]
         for group, limits in clearance_groups(d).items():
             for bound, s in zip(("min", "max"), limits):
@@ -133,15 +163,14 @@ def conformity_table(fam, level, out: dict, results) -> tuple[dict, list[dict]]:
 
 
 LEVELS = {
-    "N0": Level("N0", "Does the clearance sweep of one bearing follow Harris Eq. 7.22?", cases_n0,
-                C_source=C_SOURCE, C0_source=C0_SOURCE),
+    "N0": Level("N0", "Does the clearance sweep of one bearing follow Harris Eq. 7.22?", cases_n0),
     "N1": Level("N1", "Do the geometries of the family collapse on eps(s_hat), and where do the ratings and the "
                       "continuous integral stop applying?",
-                cases_n1, C_source=C_SOURCE, C0_source=C0_SOURCE, tol=N1_TOL),
+                cases_n1),
     "N2": Level("N2", "Where do the continuous integral (phase of the ball set) and the rating approximation "
                       "Eq. 7.24 stop holding?",
-                cases_n2, C_source=C_SOURCE, C0_source=C0_SOURCE, tol=N1_TOL, extra=n2.analyses),
+                cases_n2, extra=n2.analyses),
     "N3": Level("N3", "Does the groove conformity change the master curve? (analytical: the AxisForge family "
                       "fixes f = 0.52)",
-                lambda level: [], C_source=C_SOURCE, C0_source=C0_SOURCE, extra=conformity_table),
+                lambda level: [], extra=conformity_table),
 }

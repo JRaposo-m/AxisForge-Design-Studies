@@ -17,7 +17,7 @@ from studies.r00_analytical_references.r03_load_zone import (K_LIGHT_ROLLER, n_e
 
 from .._base import Family
 from ..deep_groove.figures import colours_by
-from ..master import eps_master, jr_line
+from ..evaluation import eps_master, jr_line
 
 FIGURES = {"N0": ("F3", "F11", "F12"), "N1": ("F13", "F14", "F15"), "N2": ("F16", "F17", "F18")}
 CONT = "continuous lamina model (D5)"

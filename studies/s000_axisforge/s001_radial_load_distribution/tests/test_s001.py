@@ -14,26 +14,28 @@ from axisforge.core.machine_elements.bearings.families.capacity import PointCont
 from axisforge.outputs._format import read_records_csv
 
 from studies.r00_analytical_references.r02_hertz_contact.hertz import hertz
-from studies.s000_axisforge.s001_radial_load_distribution.study import FAMILIES, Level
-from studies.s000_axisforge.s001_radial_load_distribution.study.application import (A3_N_ZONE_LIMIT, RULES,
-                                                                                    apply_rules, st_band)
-from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller import figures as roller_figures
-from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller.inputs import bearing as roller
-from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove import figures as ball_figures
-from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove import n2
-from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inputs import bearing as ball_bearing
-from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.inputs import conrad_Z
-from studies.s000_axisforge.s001_radial_load_distribution.study.deep_groove.levels import cases_n1
-from studies.s000_axisforge.s001_radial_load_distribution.study.master import (TOL_C1, TOL_C3, TOL_C5, TOL_C6,
-                                                                               TOL_C7A, eps_master, j_r_discrete,
-                                                                               judge, law_check, n_eff,
-                                                                               roller_groups, roller_lamina_sum,
-                                                                               roller_law, s_hat_master)
-from studies.s000_axisforge.s001_radial_load_distribution.study.ratings import (P_LIMIT_MPA, RATING_STEEL, c0_study,
-                                                                                c_study, q_limit_ball, rating,
-                                                                                ratings)
-from studies.s000_axisforge.s001_radial_load_distribution.study.results import (export, records, run_level,
-                                                                                solve_bearing, write_summary)
+from studies.s000_axisforge.s001_radial_load_distribution import FAMILIES, results as results_module
+from studies.s000_axisforge.s001_radial_load_distribution.cylindrical_roller import figures as roller_figures
+from studies.s000_axisforge.s001_radial_load_distribution.cylindrical_roller.inputs import CylindricalRollerInputs
+from studies.s000_axisforge.s001_radial_load_distribution.cylindrical_roller.levels import bearing as roller
+from studies.s000_axisforge.s001_radial_load_distribution.deep_groove import figures as ball_figures
+from studies.s000_axisforge.s001_radial_load_distribution.deep_groove import n2
+from studies.s000_axisforge.s001_radial_load_distribution.deep_groove.inputs import DeepGrooveInputs
+from studies.s000_axisforge.s001_radial_load_distribution.deep_groove.levels import bearing as ball_bearing
+from studies.s000_axisforge.s001_radial_load_distribution.deep_groove.levels import cases_n1, conrad_Z
+from studies.s000_axisforge.s001_radial_load_distribution.evaluation import (TOL_C1, TOL_C3, TOL_C5, TOL_C6,
+                                                                             TOL_C7A, Ratings, Rules, eps_master,
+                                                                             j_r_discrete, judge, s_hat_master)
+from studies.s000_axisforge.s001_radial_load_distribution.master import (law_check, n_eff, roller_groups,
+                                                                         roller_lamina_sum, roller_law)
+from studies.s000_axisforge.s001_radial_load_distribution.results import (export, records, run_level,
+                                                                          solve_bearing, write_summary)
+
+BALL_R, ROLLER_R = Ratings("ball"), Ratings("roller")
+c_study = {"ball": BALL_R.c_study, "roller": ROLLER_R.c_study}
+c0_study = {"ball": BALL_R.c0_study, "roller": ROLLER_R.c0_study}
+A3_N_ZONE_LIMIT, RULES, P_LIMIT_MPA, RATING_STEEL = (Rules.A3_N_ZONE_LIMIT, Rules.RULES, Ratings.P_LIMIT_MPA,
+                                                     Ratings.RATING_STEEL)
 
 BALL, ROLLER = FAMILIES["deep_groove"], FAMILIES["cylindrical_roller"]
 README = Path(__file__).resolve().parents[1] / "README.md"
@@ -113,51 +115,49 @@ def test_n1_cases_are_distinct_and_keep_their_origins():
     assert any(";" in c["tags"]["phi_max_deg"] for c in cases) and any(";" in c["tags"]["clearance"] for c in cases)
     c = cases[0]
     assert c["Fr_N"] == pytest.approx(c["tags"]["k"] * c["C0_declared_N"], rel=1e-15)
-    assert c["C0_declared_N"] == pytest.approx(c0_study("ball", c["bearing"]), rel=1e-12)   # one C0, declared source
+    assert c["C0_declared_N"] == pytest.approx(c0_study["ball"](c["bearing"]), rel=1e-12)   # one C0, declared source
 
 
 # ------------------------------------------------------------------------------------------- ratings
 def test_ball_limit_load_is_4200_mpa_by_r02():
     """Q_lim of the 6210-like gives p_max = 4200 MPa at the inner contact by r02 (exact Hertz, rating steel)."""
     b = ball_bearing(0.0, envelope="6210", Dw=12.7, Z=9)
-    Qi, Qe = q_limit_ball(b)
+    Qi, Qe = BALL_R.q_limit_ball(b)
     assert Qi < Qe
     r_ball, r_roll = 0.5 * b.Dw * 1e-3, 0.5 * (b.Dpw - b.Dw) * 1e-3
     h = hertz((r_ball, r_ball), (r_roll, -b.ri * 1e-3), 1e6 * RATING_STEEL["E_MPA"], RATING_STEEL["nu"], Qi)
     assert h.p0_Pa / 1e6 == pytest.approx(P_LIMIT_MPA["ball"], rel=1e-6)
-    assert c0_study("ball", b) == pytest.approx(0.2 * 9 * Qi)
+    assert c0_study["ball"](b) == pytest.approx(0.2 * 9 * Qi)
 
 
 def test_c_study_of_the_real_6210():
     """Review F2.6: 6210, Z 10, D_w 12.7 mm: C = 35.1 kN (ISO 281 with b_m; reviewer's recomputation) within 0.5 %."""
     b = ball_bearing(0.0, envelope="6210", Dw=12.7, Z=10)
-    assert c_study("ball", b) == pytest.approx(35_100.0, rel=5e-3)
-    assert c0_study("ball", b) == pytest.approx(23_200.0, rel=5e-3)     # SKF catalogue 23.2 kN (CATALOGUE_C_C0_KN)
+    assert c_study["ball"](b) == pytest.approx(35_100.0, rel=5e-3)
+    assert c0_study["ball"](b) == pytest.approx(23_200.0, rel=5e-3)     # SKF catalogue 23.2 kN (CATALOGUE_C_C0_KN)
 
 
 def test_c_study_above_25_4_mm_uses_the_d_1_4_branch():
     b = ball_bearing(0.0, envelope="6220", Dw=26.0, Z=10)
     calc = PointContactCapacityRadial(Z=10, Dw=26.0, alpha_0=0.0, ri=b.ri, re=b.re, gamma=b.Dw / b.Dpw,
                                       reduction_factor=b.reduction_factor, i=1)
-    assert c_study("ball", b) == pytest.approx(1.3 * 3.647 * calc._fc * 10 ** (2 / 3) * 26.0 ** 1.4, rel=1e-12)
+    assert c_study["ball"](b) == pytest.approx(1.3 * 3.647 * calc._fc * 10 ** (2 / 3) * 26.0 ** 1.4, rel=1e-12)
 
 
 def test_c0_study_roller_is_eq_9_9():
     g = roller(0.0)
-    assert c0_study("roller", g) == pytest.approx(44.0 * (1 - 11.0 / 70.0) * 12.0 * 14 * 11.0, rel=1e-12)
+    assert c0_study["roller"](g) == pytest.approx(44.0 * (1 - 11.0 / 70.0) * 12.0 * 14 * 11.0, rel=1e-12)
 
 
 def test_declared_source_is_the_one_used():
     b = ball_bearing(0.040, envelope="6210", Dw=12.7, Z=9)
-    lv = Level("X", "", list, C_source="axisforge", C0_source="input")
-    out = ratings(lv, "ball", b, {"C0_N": 12345.0}, "x")
+    out = Ratings("ball", "axisforge", "input").case_fields(b, {"C0_N": 12345.0}, "x")
     assert out["C_N"] == b.C and out["C_source"].startswith("axisforge")
     assert out["C0_N"] == 12345.0 and out["C0_source"].startswith("input")
-    assert out["C_study_N"] == pytest.approx(c_study("ball", b))        # cross-check recorded, not used
-    assert out["C0_study_N"] == pytest.approx(c0_study("ball", b))
-    assert out["C_iso281_N"] == pytest.approx(c_study("ball", b))       # rule A2 reads it whatever the source
-    lv = Level("Y", "", list)
-    out = ratings(lv, "ball", b, {"C0_declared_N": 999.0}, "y")
+    assert out["C_study_N"] == pytest.approx(c_study["ball"](b))        # cross-check recorded, not used
+    assert out["C0_study_N"] == pytest.approx(c0_study["ball"](b))
+    assert out["C_iso281_N"] == pytest.approx(c_study["ball"](b))       # rule A2 reads it whatever the source
+    out = Ratings("ball").case_fields(b, {"C0_declared_N": 999.0}, "y")
     assert out["C0_N"] == 999.0 and out["C0_source"] == "study (Harris 9.5, Hertz 4200 MPa, 207 GPa)"
     assert out["C_source"] == "study (ISO 281, Harris 11.172)"
 
@@ -165,19 +165,19 @@ def test_declared_source_is_the_one_used():
 def test_missing_declared_source_raises():
     b = ball_bearing(0.0, envelope="6210", Dw=12.7, Z=9)
     with pytest.raises(ValueError, match="case 7.*C_N"):
-        rating("C", "input", "ball", b, {}, "case 7")
+        BALL_R.rating("C", "input", b, {}, "case 7")
 
 
 def test_c0_from_axisforge_raises():
     b = ball_bearing(0.0, envelope="6210", Dw=12.7, Z=9)
     with pytest.raises(NotImplementedError, match="R5-40"):
-        rating("C0", "axisforge", "ball", b, {}, "x")
+        BALL_R.rating("C0", "axisforge", b, {}, "x")
 
 
 def test_c_study_is_b_m_times_axisforge_at_zero_clearance():
     b = ball_bearing(0.0, envelope="6210", Dw=12.7, Z=9)
-    assert c_study("ball", b) / b.C == pytest.approx(1.3, rel=1e-12)
-    assert c_study("roller", roller(0.0)) / roller(0.0).C == pytest.approx(1.1, rel=1e-12)
+    assert c_study["ball"](b) / b.C == pytest.approx(1.3, rel=1e-12)
+    assert c_study["roller"](roller(0.0)) / roller(0.0).C == pytest.approx(1.1, rel=1e-12)
 
 
 # ------------------------------------------------------------------------------------------- rules
@@ -187,7 +187,7 @@ NOMINAL = {"stribeck": 4.4, "Fr_N": 5000.0, "C_iso281_N": 30000.0, "C0_N": 20000
 
 def test_nominal_case_fires_no_rule():
     case = dict(NOMINAL)
-    assert apply_rules(case, "ball") == [] and case["correct"] and case["rules_failed"] == ""
+    assert Rules("ball").apply(case) == [] and case["correct"] and case["rules_failed"] == ""
     assert case["St_over_5"] == pytest.approx(0.88) and case["St_band"] == "<= 1"
 
 
@@ -196,38 +196,38 @@ def test_nominal_case_fires_no_rule():
                                           ("A4", {"Q_max_N": 12000.0})])
 def test_each_rule_fires_on_a_synthetic_case(rule, change):
     case = {**NOMINAL, **change}
-    found = apply_rules(case, "ball")
+    found = Rules("ball").apply(case)
     assert [f["rule"] for f in found] == [rule]
     assert case["rules_failed"] == rule and not case["correct"]
 
 
 def test_all_fired_rules_are_recorded():
     case = {**NOMINAL, "stribeck": 6.0, "N_zone": 2.9, "Fr_N": 250.0}
-    apply_rules(case, "ball")
+    Rules("ball").apply(case)
     assert case["rules_failed"] == "A1;A2;A3" and case["St_band"] == "1.1-1.25"
 
 
 def test_a3_is_on_n_zone_not_on_the_loaded_count():
     """N_zone at the limit does not fire (strict <); the number of loaded balls is not read."""
     case = {**NOMINAL, "N_zone": A3_N_ZONE_LIMIT, "n_loaded": 1}
-    assert apply_rules(case, "ball") == []
+    assert Rules("ball").apply(case) == []
 
 
 def test_a3_is_for_balls_only():
     case = {**NOMINAL, "N_zone": 2.0}
-    assert [f["rule"] for f in apply_rules(dict(case), "ball")] == ["A3"]
-    assert apply_rules({**case, "Fr_N": 900.0}, "roller") == []          # 0.03 C: above the roller A2 limit
+    assert [f["rule"] for f in Rules("ball").apply(dict(case))] == ["A3"]
+    assert Rules("roller").apply({**case, "Fr_N": 900.0}) == []          # 0.03 C: above the roller A2 limit
 
 
 def test_a2_limit_by_kind():
     case = {**NOMINAL, "Fr_N": 450.0}                       # 0.015 C: above the ball limit, below the roller one
-    assert apply_rules(dict(case), "ball") == []
-    assert [f["rule"] for f in apply_rules(dict(case), "roller")] == ["A2"]
+    assert Rules("ball").apply(dict(case)) == []
+    assert [f["rule"] for f in Rules("roller").apply(dict(case))] == ["A2"]
     assert {r.id for r in RULES} == {"A1", "A2", "A3", "A4"}
 
 
 def test_st_bands():
-    assert [st_band(v) for v in (0.9, 1.0, 1.05, 1.2, 1.3)] == ["<= 1", "<= 1", "1-1.1", "1.1-1.25", "> 1.25"]
+    assert [Rules.st_band(v) for v in (0.9, 1.0, 1.05, 1.2, 1.3)] == ["<= 1", "<= 1", "1-1.1", "1.1-1.25", "> 1.25"]
 
 
 # ------------------------------------------------------------------------------------------- results
@@ -264,9 +264,10 @@ def test_level_folder_written_and_cleared(n0_runs):
     assert run["C_source"] == "study" and run["n_cases"] == 39 and run["repo_commit"]
     assert {"python", "numpy", "scipy"} <= set(run["versions"]) and "C6" in run["criteria_tolerances"]
     assert {"B_M", "P_LIMIT_MPA", "RATING_STEEL"} <= set(run["constants"]["ratings"])
-    assert "N0_FR_N" in run["constants"]["inputs"] and run["date"][-6] in "+-"      # time zone recorded
+    assert "n0_Fr_N" in run["inputs"] and run["date"][-6] in "+-"      # time zone recorded
     roller_run = json.loads((root / "cylindrical_roller" / "N0" / "_run.json").read_text())
-    assert roller_run["constants"]["inputs"]["NU210"]["Z"] == 14
+    assert dict(roller_run["inputs"]["n0_geometry"])["Z"] == 14
+    assert DeepGrooveInputs.from_json(d / "_run.json") == DeepGrooveInputs()
     found = read_records_csv(d / "findings.csv")
     assert len(found) == sum(run["n_rule"].values())
     text = (d / "s001_application_report.txt").read_text(encoding="ascii")
@@ -353,7 +354,7 @@ def test_roller_lamina_sum_c7a_c7_and_groups():
     with pytest.raises(ValueError, match="2.5 D_we"):
         roller_lamina_sum(10.0, 26.0, 40, 0.01)
     g, k = 11.0 / 70.0, 0.3
-    F_hat = roller_groups(b, k * c0_study("roller", b))["F_hat"]
+    F_hat = roller_groups(b, k * c0_study["roller"](b))["F_hat"]
     coef = 44.0 / (35948.0 * 0.0007 ** (10 / 9))
     assert coef == pytest.approx(3.9194, abs=1e-4)
     assert F_hat == pytest.approx(coef * k * (1 - g) * (12.0 / 11.0) ** (1 / 9), rel=1e-12)
@@ -374,8 +375,7 @@ def test_roller_n1_geometries_fit_and_are_short():
     """Every N1 roller geometry fits on its pitch circle with the assumed gap and has L_we <= 2.5 D_we; Z is the
     largest count that fits (one more does not)."""
     import math
-    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller.inputs import roller_Z
-    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller.levels import n1_geometries
+    from studies.s000_axisforge.s001_radial_load_distribution.cylindrical_roller.levels import n1_geometries, roller_Z
     geos = n1_geometries()
     assert len(geos) == 42 and len({(g["envelope"], g["Dwe"], g["Z"]) for g in geos}) == 42
     for g in geos:
@@ -390,7 +390,7 @@ def test_roller_n1_geometries_fit_and_are_short():
 
 def test_reduced_roller_n1_end_to_end(tmp_path):
     """One envelope, one D_we: solves, judges (C7a, C7, C8, C10 pass), draws the N1 figures."""
-    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller.levels import cases_n1 as rc
+    from studies.s000_axisforge.s001_radial_load_distribution.cylindrical_roller.levels import cases_n1 as rc
     lv = dataclasses.replace(ROLLER.levels["N1"], cases=lambda level: rc(level, envelopes=("NU210",),
                                                                          dwe_over_section=(0.55,)))
     fam = dataclasses.replace(ROLLER, levels={**ROLLER.levels, "N1": lv})
@@ -443,7 +443,7 @@ def test_n3_conformity_table():
 
 def test_level_rejects_unknown_source():
     with pytest.raises(ValueError):
-        dataclasses.replace(BALL.levels["N0"], C_source="catalogue")
+        dataclasses.replace(DeepGrooveInputs(), C_source="catalogue")
 
 
 # ------------------------------------------------------------------------------------------- roller N2 (r03)
@@ -451,7 +451,7 @@ def test_roller_n2_laws_and_energy():
     """phi_fast = r03 phi_roller (1e-7); its energy is the integral of it; lamina_phi = AxisForge's law over
     c_L delta_p^(10/9) (C7a in the units of D5)."""
     from studies.r00_analytical_references.r03_load_zone import phi_roller
-    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller import n2 as rn2
+    from studies.s000_axisforge.s001_radial_load_distribution.cylindrical_roller import n2 as rn2
     u = np.geomspace(1e-8, 1e5, 300)
     assert np.max(np.abs(rn2.phi_fast(u) / phi_roller(u) - 1.0)) <= 1e-7
     h = 1e-5
@@ -465,7 +465,7 @@ def test_roller_n2_laws_and_energy():
 
 
 def test_roller_2dof_with_energy_converges_and_matches_1dof_at_symmetric_phases():
-    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller import n2 as rn2
+    from studies.s000_axisforge.s001_radial_load_distribution.cylindrical_roller import n2 as rn2
     for frac in (0.0, 1.0, 0.3):
         one = rn2._one(9, frac, 20.0, 0.1, rn2.phi_fast)          # one or two rollers loaded, light load
         two = n2.solve_2dof(0.9, one["psi"], n=10 / 9, clearance=40.0, guess=one["u_r"], law=rn2.phi_fast,
@@ -476,8 +476,127 @@ def test_roller_2dof_with_energy_converges_and_matches_1dof_at_symmetric_phases(
 
 
 def test_roller_n2_limits_of_the_union_are_the_largest():
-    from studies.s000_axisforge.s001_radial_load_distribution.study.cylindrical_roller import n2 as rn2
+    from studies.s000_axisforge.s001_radial_load_distribution.cylindrical_roller import n2 as rn2
     bnd = [{"F_hat": f, "N_zone": nz, "dev_abs_max": d} for f, nz, d in
            ((0.1, 9.5, 0.03), (0.1, 9.7, 0.01), (0.5, 9.5, 0.01), (2.0, 9.5, 0.01), (0.5, 9.7, 0.0), (2.0, 9.7, 0.0))]
     lim = {r["F_hat"]: r for r in rn2.limits(bnd)}
     assert lim[0.1]["N_zone_0.02"] == 9.7 and lim[0.5]["N_zone_0.02"] == 9.5 and lim["all"]["N_zone_0.02"] == 9.7
+
+
+# ------------------------------------------------------------------------------------------- restructure (G1)
+def test_provenance_commit_is_head_and_results_next_to_the_case():
+    """Review finding 1 of the restructure plan: the repository commit is HEAD of this repository and the default
+    results folder sits in the case folder (the path constants follow the move of the package)."""
+    import subprocess
+    head = subprocess.run(["git", "-C", str(README.parent), "rev-parse", "HEAD"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+    assert results_module._provenance()["repo_commit"] == head
+    assert results_module.RESULTS.parent == README.parent
+
+
+def test_solver_error_is_recorded_not_judged(tmp_path, monkeypatch):
+    """A solver error is recorded in the case (``error``), the case is not judged and S0 fails (review finding 16)."""
+    real = results_module.solve_bearing
+    calls = []
+
+    def failing(kind, bearing, Fr, *, tol=None):
+        calls.append(Fr)
+        if len(calls) == 1:
+            raise RuntimeError("no convergence")
+        return real(kind, bearing, Fr, tol=tol)
+    monkeypatch.setattr(results_module, "solve_bearing", failing)
+    out = run_level(BALL, "N0", tmp_path, draw=False)
+    assert out["cases"][0]["error"] == "RuntimeError: no convergence" and out["judge"][0]["judged"] is False
+    assert all("error" not in c for c in out["cases"][1:]) and all(k["judged"] for k in out["judge"][1:])
+    crit = {r["id"]: r for r in out["criteria"]}
+    assert crit["S0"]["verdict"] == "FAIL" and crit["S0"]["detail"] == "38/39"
+    assert crit["C1"]["verdict"] == "PASS"
+# ------------------------------------------------------------------------------------------- inputs (restructure)
+DG_LITERAL = {   # today's constants of study/deep_groove/inputs.py and study/common.py at fc17302, copied
+    "envelopes": {"6204": (20, 47, 14), "6206": (30, 62, 16), "6208": (40, 80, 18), "6210": (50, 90, 20),
+                  "6212": (60, 110, 22), "6216": (80, 140, 26), "6220": (100, 180, 34)},
+    "clearance": [
+        (18, 24, {"C2": (0, 10), "CN": (5, 20), "C3": (13, 28), "C4": (20, 36), "C5": (28, 48)}),
+        (24, 30, {"C2": (1, 11), "CN": (5, 20), "C3": (13, 28), "C4": (23, 41), "C5": (30, 53)}),
+        (30, 40, {"C2": (1, 11), "CN": (6, 20), "C3": (15, 33), "C4": (28, 46), "C5": (40, 64)}),
+        (40, 50, {"C2": (1, 11), "CN": (6, 23), "C3": (18, 36), "C4": (30, 51), "C5": (45, 73)}),
+        (50, 65, {"C2": (1, 15), "CN": (8, 28), "C3": (23, 43), "C4": (38, 61), "C5": (55, 90)}),
+        (65, 80, {"C2": (1, 15), "CN": (10, 30), "C3": (25, 51), "C4": (46, 71), "C5": (65, 105)}),
+        (80, 100, {"C2": (1, 18), "CN": (12, 36), "C3": (30, 58), "C4": (53, 84), "C5": (75, 120)})],
+    "catalogue_C_C0_kN": {"6204": (13.5, 6.55), "6206": (20.3, 11.2), "6208": (32.5, 19.0), "6210": (37.1, 23.2),
+                          "6212": (55.3, 36.0), "6216": (72.8, 55.0), "6220": (127.0, 93.0)},
+    "n0_geometry": {"envelope": "6210", "Dw": 12.7, "Z": 9}, "n0_Fr_N": (1_000.0, 5_000.0, 20_000.0),
+    "n0_figure_Fr_N": 5_000.0, "n0_figure_s_um": (0.0, 40.0, 120.0), "dw_over_section": (0.55, 0.60, 0.65),
+    "phi_max_deg": (165.0, 180.0, 195.0), "k_classes": (0.005, 0.03, 0.06, 0.1, 0.2, 0.4, 1.5),
+    "n2_Z": tuple(range(6, 13)), "n2_Z_band": tuple(range(6, 13)) + (14, 16, 20, 24, 30), "n2_phases": 11,
+    "n2_s_hat": tuple(float(x) for x in np.geomspace(0.005, 50.0, 41)),
+    "n2_psi_l_deg": tuple(float(x) for x in np.linspace(0.5, 90.0, 180)), "n2_tolerances": (0.02, 0.05, 0.10),
+    "n2_dw_over_section": 0.60, "n2_phi_max_deg": 180.0, "n2_P_over_C": (0.02, 0.05, 0.1, 0.2),
+    "n3_f": (0.51, 0.515, 0.52, 0.525, 0.53, 0.535, 0.54), "n3_gamma": (0.15, 12.7 / 70.0, 0.25),
+    "E_MPa": 210_000.0, "nu": 0.3, "s_um": tuple(10 * k for k in range(13)), "C_source": "study",
+    "C0_source": "study", "tol": {"N1": 1e-8, "N2": 1e-8}, "levels": ("N0", "N1", "N2", "N3"),
+}
+CR_LITERAL = {   # today's constants of study/cylindrical_roller/inputs.py and levels.py at fc17302, copied
+    "envelopes": {"NU204": (20, 47, 14), "NU206": (30, 62, 16), "NU208": (40, 80, 18), "NU210": (50, 90, 20),
+                  "NU212": (60, 110, 22), "NU216": (80, 140, 26), "NU220": (100, 180, 34)},
+    "catalogue_C_C0_kN": {"NU204": (25.1, 22.0), "NU206": (44.0, 36.5), "NU208": (62.0, 53.0),
+                          "NU210": (73.5, 69.5), "NU212": (108.0, 102.0), "NU216": (160.0, 166.0),
+                          "NU220": (285.0, 305.0)},
+    "clearance": [
+        (0, 24, {"C2": (0, 25), "CN": (20, 45), "C3": (35, 60), "C4": (50, 75), "C5": (65, 90)}),
+        (24, 30, {"C2": (0, 25), "CN": (20, 45), "C3": (35, 60), "C4": (50, 75), "C5": (70, 95)}),
+        (30, 40, {"C2": (5, 30), "CN": (25, 50), "C3": (45, 70), "C4": (60, 85), "C5": (80, 105)}),
+        (40, 50, {"C2": (5, 35), "CN": (30, 60), "C3": (50, 80), "C4": (70, 100), "C5": (95, 125)}),
+        (50, 65, {"C2": (10, 40), "CN": (40, 70), "C3": (60, 90), "C4": (80, 110), "C5": (110, 140)}),
+        (65, 80, {"C2": (10, 45), "CN": (40, 75), "C3": (65, 100), "C4": (90, 125), "C5": (130, 165)}),
+        (80, 100, {"C2": (15, 50), "CN": (50, 85), "C3": (75, 110), "C4": (105, 140), "C5": (155, 190)})],
+    "n0_geometry": {"envelope": "NU210", "Z": 14, "Dw": 11.0, "Lwe": 12.0, "Dpw": 70.0, "n_s": 40},
+    "n0_Fr_N": (2_000.0, 10_000.0, 40_000.0), "n0_st_k": tuple(float(k) for k in np.geomspace(0.01, 3.0, 13)),
+    "n0_law_delta_um": tuple(float(d) for d in np.geomspace(0.1, 200.0, 60)), "st_zero_k_tol": 1e-10,
+    "dwe_over_section": (0.50, 0.55, 0.60), "gap_over_dwe": (0.15, 0.30), "lwe_over_B": 0.60, "n_s": 40,
+    "c8_Z": 12, "c8_states": ((0.0, 0.3), (2.0, 0.5), (5.0, 2.0)), "c8_tol": 1e-12,
+    "n1_surface_s_hat_p": tuple(float(x) for x in np.geomspace(0.05, 50.0, 30)),
+    "n1_boundary_F_hat": tuple(float(x) for x in np.geomspace(0.01, 10.0, 16)),
+    "n2_Z": tuple(range(9, 20)), "n2_Z_band": tuple(range(9, 20)) + (24, 30), "n2_F_hat": (0.1, 0.5, 2.0),
+    "n2_phases": 11, "n2_s_hat_p": (0.0,) + tuple(float(x) for x in np.geomspace(0.02, 50.0, 30)),
+    "n2_tolerances": (0.02, 0.05, 0.10), "n2_dwe_over_section": 0.55, "n2_gap_over_dwe": 0.30,
+    "n2_P_over_C": (0.02, 0.05, 0.1, 0.2), "k_classes": (0.005, 0.03, 0.06, 0.1, 0.2, 0.4, 1.5),
+    "E_MPa": 210_000.0, "nu": 0.3, "s_um": tuple(10 * k for k in range(13)), "C_source": "study",
+    "C0_source": "study", "tol": {"N1": 1e-8, "N2": 1e-8}, "levels": ("N0", "N1", "N2"),
+}
+_AS_DICT = ("envelopes", "catalogue_C_C0_kN", "n0_geometry", "tol")
+
+
+def _literal_view(inputs):
+    out = {}
+    for f in dataclasses.fields(inputs):
+        v = getattr(inputs, f.name)
+        if f.name in _AS_DICT:
+            v = dict(v)
+        elif f.name == "clearance":
+            v = [(lo, hi, dict(g)) for lo, hi, g in v]
+        out[f.name] = v
+    return out
+
+
+@pytest.mark.parametrize("cls, literal", [(DeepGrooveInputs, DG_LITERAL), (CylindricalRollerInputs, CR_LITERAL)])
+def test_inputs_defaults_are_todays_constants(cls, literal):
+    """Every field default equals the literal of fc17302 (the constants hidden in functions included)."""
+    assert _literal_view(cls()) == literal
+    assert cls().E_STAR == 1.0 / (2.0 * (1.0 - 0.3**2) / 210_000.0)
+
+
+def test_inputs_validation_raises():
+    with pytest.raises(ValueError, match="levels"):
+        CylindricalRollerInputs(levels=("N3",))
+    with pytest.raises(ValueError, match="rating source"):
+        DeepGrooveInputs(C_source="catalogue")
+    with pytest.raises(ValueError, match="R5-40"):
+        DeepGrooveInputs(C0_source="axisforge")
+
+
+def test_inputs_rebuilt_from_json():
+    for cls in (DeepGrooveInputs, CylindricalRollerInputs):
+        inputs = dataclasses.replace(cls(), k_classes=(0.1, 0.2), levels=("N1",))
+        assert cls.from_json(json.loads(json.dumps(dataclasses.asdict(inputs)))) == inputs
+        assert cls.from_json({"inputs": dataclasses.asdict(inputs)}) == inputs

@@ -1,11 +1,11 @@
 """Run of s001 by family and level, and its results architecture (README section 9).
 
 Each run solves ONE bearing alone (AxisForge ISO/TS 16281 ``solve_contact``: no shaft, no FEM node), under a
-pure radial load on the local ``phi = 0``; the case is recorded with its ratings (``ratings``), judged by r03
-(``master``) and checked against the application rules (``application``).
+pure radial load on the local ``phi = 0``; the case is recorded with its ratings (``evaluation.Ratings``), judged by r03
+(``evaluation.judge``) and checked against the application rules (``evaluation.Rules``).
 
 Per level, ``results/<family>/<level>/`` (cleared before writing): ``_run.json`` (commits, date, tol, run time,
-counts, declared rating sources, input constants), ``s001_cases.csv``, ``s001_elements.csv``, ``s001_judge.csv``,
+counts, declared rating sources, the inputs object, named constants), ``s001_cases.csv``, ``s001_elements.csv``, ``s001_judge.csv``,
 ``s001_criteria.csv``, ``findings.csv``, ``s001_application_report.txt`` and ``figures/``. Across levels:
 ``results/_summary.md`` and ``results/_criteria_all.csv``, rebuilt from the level folders whose run finished
 (``_run.json`` present). :func:`export` copies a level folder to the vault named by the environment variable
@@ -14,6 +14,7 @@ Units: AxisForge mm, N, rad; degrees only in the records (``*_deg``).
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as _dt
 import importlib
 import json
@@ -35,16 +36,15 @@ from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.val
 
 from studies.r00_analytical_references.r03_load_zone import n_eff_roller
 
-from . import application, common, ratings as _ratings, report
+from . import report
 from ._base import Family
-from .application import RULES, apply_rules
-from .master import BALANCE_RTOL, TOLERANCES, criteria, judge, roller_groups
-from .ratings import ratings
+from .evaluation import BALANCE_RTOL, TOLERANCES, Ratings, Rules, criteria, judge, named_constants
+from .master import roller_groups
 
-RESULTS = Path(__file__).resolve().parents[1] / "results"
+RESULTS = Path(__file__).resolve().parents[0] / "results"
 VAULT_ENV = "TESE_VAULT"                     # the vault root; export writes to <vault>/07_Data/studies/s001
 VAULT_DATA_SUBDIR = Path("07_Data") / "studies" / "s001"
-_REPO = Path(__file__).resolve().parents[4]
+_REPO = Path(__file__).resolve().parents[3]
 _AXISFORGE = Path(list(axisforge.__path__)[0]).resolve().parent   # namespace package: no __file__
 _SOLVER = {"ball": ISO16281BallSolver, "roller": ISO16281RollerSolver}
 
@@ -80,7 +80,7 @@ def records(family: Family, bearing, result, Fr_N: float, tags: dict | None = No
     (AxisForge always puts an element there, review F1.1) and differs as soon as the phase varies (N2a); the groups
     of derivation D2: ``delta_star_mm = (F_r / (Z cp))^(1/n)`` (the approach that would carry ``F_r`` with
     ``J_r = 1``, Eq. 7.22), ``s_hat = (s/2) / delta_star`` and ``cp_tilde = cp / (E* D_w^0.5)`` (``cp`` ISO
-    Eq. (13) [N/mm^1.5], Johnson's ``E*`` of ``common`` [MPa], ``D_w`` [mm]: dimensionless); also the free contact
+    Eq. (13) [N/mm^1.5], Johnson's ``E*`` of the family inputs [MPa], ``D_w`` [mm]: dimensionless); also the free contact
     angle ``alpha_0_deg`` and AxisForge's ``gamma_af = D_w cos(alpha_0) / D_pw`` (the gamma ``cp`` is computed
     with).
     Elements: the tags, then ``family``, ``s_um``, ``Fr_N``, ``j``, ``phi_deg`` (local, 0 on the load line), ``Q_N``,
@@ -106,7 +106,7 @@ def records(family: Family, bearing, result, Fr_N: float, tags: dict | None = No
         case.update(alpha_0_deg=math.degrees(bearing.alpha_0), gamma_af=float(bearing.gamma),
                     Q_line_N=cp * max(dr - 0.5 * s, 0.0) ** family.n,
                     delta_star_mm=delta_star, s_hat=0.5 * s / delta_star,
-                    cp_tilde=cp / (common.E_STAR * math.sqrt(float(bearing.Dw))),
+                    cp_tilde=cp / (family.inputs.E_STAR * math.sqrt(float(bearing.Dw))),
                     C5_delta_a_err_mm=abs(float(result.delta_a) + bearing.A * math.sin(bearing.alpha_0)))
     else:
         # rollers, derivation D5: the groups s_hat_p, F_hat and the state of the most loaded roller (on the load
@@ -139,16 +139,6 @@ def _provenance() -> dict:
             "axisforge_dirty": bool(_git(_AXISFORGE, "status", "--porcelain"))}
 
 
-def _constants(family: str) -> dict:
-    """The upper-case constants of ``common``, of the family's ``inputs`` (geometry, N0 loads, N1 domain), of
-    ``ratings`` (``B_M``, ``P_LIMIT_MPA``, ``RATING_STEEL``) and of ``application`` (rule limits, St bands):
-    the inputs of the run."""
-    mods = {"common": common, "inputs": importlib.import_module(f"{__package__}.{family}.inputs"),
-            "ratings": _ratings, "application": application}
-    return {key: {k: v for k, v in vars(m).items() if k.isupper() and isinstance(v, (int, float, str, tuple, list, dict))}
-            for key, m in mods.items()}
-
-
 def _versions() -> dict:
     return {"python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__}
 
@@ -156,19 +146,21 @@ def _versions() -> dict:
 def run_level(fam: Family, lv: str, results=RESULTS, *, draw: bool = True) -> dict:
     """Solve, record, rate, judge and check every case of one level; write its folder (cleared first).
 
-    A rating source that gives no value raises (``ratings.rating``); a solver error is recorded in the case
+    A rating source that gives no value raises (``Ratings.rating``); a solver error is recorded in the case
     (``error``) and the case is not judged. Returns ``{"cases", "elements", "judge", "criteria", "findings",
     "run", "dir"}``.
     """
     level = fam.levels[lv]
+    rate, rules = Ratings(fam.kind, fam.inputs.C_source, fam.inputs.C0_source), Rules(fam.kind)
+    tol = dict(fam.inputs.tol).get(lv)
     t0 = time.perf_counter()
     cases, elements, judged, findings = [], [], [], []
     for i, c in enumerate(level.cases(level)):
         bearing, Fr, tags = c["bearing"], c["Fr_N"], c["tags"]
         cid = f"{fam.name}/{lv}/{i:04d}"
-        rated = ratings(level, fam.kind, bearing, c, cid)
+        rated = rate.case_fields(bearing, c, cid)
         try:
-            result = solve_bearing(fam.kind, bearing, Fr, tol=level.tol)
+            result = solve_bearing(fam.kind, bearing, Fr, tol=tol)
         except Exception as exc:                                  # noqa: BLE001 -- recorded, not hidden
             cases.append({"case_id": cid, **tags, "family": fam.name, "s_um": round(1e3 * float(bearing.s), 3),
                           "Fr_N": Fr, **rated, "error": f"{type(exc).__name__}: {exc}"})
@@ -176,9 +168,9 @@ def run_level(fam: Family, lv: str, results=RESULTS, *, draw: bool = True) -> di
                            "judged": False})
             continue
         case, rows = records(fam, bearing, result, Fr, tags)
-        # k: the level's class when it set F_r = k C0 (same C0 as the record, ratings.ratings), else F_r / C0
+        # k: the level's class when it set F_r = k C0 (same C0 as the record, Ratings.case_fields), else F_r / C0
         case = {"case_id": cid, **case, **rated, "k": tags.get("k", Fr / rated["C0_N"])}
-        findings += apply_rules(case, fam.kind, cid)
+        findings += rules.apply(case, cid)
         cases.append(case)
         elements += rows
         judged.append({"case_id": cid, **judge(fam, bearing, case, rows)})
@@ -206,17 +198,18 @@ def run_level(fam: Family, lv: str, results=RESULTS, *, draw: bool = True) -> di
     out["run"] = {"study": "s001", "family": fam.name, "level": lv, "question": level.question,
                   **_provenance(), "versions": _versions(),
                   "date": _dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-                  "tol": level.tol if level.tol is not None else "AxisForge default (1e-6)",
+                  "tol": tol if tol is not None else "AxisForge default (1e-6)",
                   "criteria_tolerances": TOLERANCES,
-                  "C_source": level.C_source, "C0_source": level.C0_source,
+                  "C_source": fam.inputs.C_source, "C0_source": fam.inputs.C0_source,
                   "C_source_text": solved[0]["C_source"] if solved else "",
                   "C0_source_text": solved[0]["C0_source"] if solved else "",
                   "n_cases": len(cases), "n_solved": len(solved), "n_correct": sum(c["correct"] for c in solved),
-                  "n_rule": {r.id: sum(r.id in c["rules_failed"].split(";") for c in solved) for r in RULES},
-                  "rule_limits": {r.id: r.limit_text for r in RULES},
+                  "n_rule": {r.id: sum(r.id in c["rules_failed"].split(";") for c in solved) for r in Rules.RULES},
+                  "rule_limits": {r.id: r.limit_text for r in Rules.RULES},
                   "criteria": {r["id"]: r["verdict"] for r in crit},
                   "seconds_cases": round(seconds_cases, 2), "seconds_total": round(time.perf_counter() - t0, 2),
-                  "figures": [p.name for p in figs], "constants": _constants(fam.name)}
+                  "figures": [p.name for p in figs], "inputs": dataclasses.asdict(fam.inputs),
+                  "constants": named_constants()}
     report.write_report(fam, lv, out, out_dir / "s001_application_report.txt")
     (out_dir / "_run.json").write_text(json.dumps(out["run"], indent=1, default=str), encoding="utf-8")
     return out
@@ -230,7 +223,7 @@ def write_summary(results=RESULTS) -> Path:
     runs = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
     crit = [r for p in paths for r in read_records_csv(p.parent / "s001_criteria.csv")]
     write_records_csv(results / "_criteria_all.csv", crit)
-    ids = [r.id for r in RULES]
+    ids = [r.id for r in Rules.RULES]
     head = ["family", "level", "cases", "solved", "no rule", *ids, "C / C0 source", "tol", "run [s]", "commit"]
     lines = ["---", "kind: results", "study: s001", f"date: {_dt.date.today().isoformat()}", "---",
              "# s001 results summary", "",

@@ -33,9 +33,12 @@ from studies.r00_analytical_references.r03_load_zone import (K_LIGHT_ROLLER, phi
                                                               solve_ring_displacement)
 
 from ..deep_groove.n2 import _forces, azimuths, band_table, n_zone_limits, solve_2dof
-from .inputs import N2_F_HAT, N2_PHASES, N2_S_HAT_P, N2_TOLERANCES, N2_Z_BAND
+from ..evaluation import TOL_B1
+from .inputs import INPUTS
 
-TOL_B1 = 1e-6          # AxisForge N1 point (phase 0) = phase-0 member of its r03 band, and inside the band
+N2_F_HAT, N2_PHASES, N2_S_HAT_P = INPUTS.n2_F_hat, INPUTS.n2_phases, INPUTS.n2_s_hat_p
+N2_TOLERANCES, N2_Z_BAND = INPUTS.n2_tolerances, INPUTS.n2_Z_band
+
 _A = 10.0 / 9.0
 _U0 = 2.0 - 2.0 * math.log(2.0)   # heavy-load offset of Phi (review of D5, N-1)
 

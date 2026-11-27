@@ -10,7 +10,9 @@ from collections import defaultdict
 from pathlib import Path
 
 from ._base import Family
-from .application import RULES, ST_BANDS
+from .evaluation import Rules
+
+RULES, ST_BANDS = Rules.RULES, Rules.ST_BANDS
 
 _W = 100
 _RULE = {r.id: r for r in RULES}
