@@ -224,14 +224,17 @@ class CylindricalRollerStudy(FamilyStudy):
         ``L_we / n_s`` centred at ``x_k = (L_we / n_s)(k + 1/2) - L_we / 2``;
         ``P(x) = 0.00035 D_we ln(1 / (1 - (2x / L_we)^2))`` (Eq. (42), ``L_we <= 2.5 D_we`` only);
         ``q_k = (c_L / n_s) max(delta - 2 P(x_k), 0)^(10/9)``, ``c_L = 35 948 L_we^(8/9)`` (Eqs (35)-(37), (41) with
-        ``psi = 0``). The judge of AxisForge's law cannot be AxisForge's own ``elements`` (that is
-        :meth:`roller_law`).
+        ``psi = 0``). With ``delta_p = 2 x 0.00035 D_we`` and ``xi_k = 2 x_k / L_we`` the sum is
+        ``c_L delta_p^(10/9) mean_k max(u - g(xi_k), 0)^(10/9)``, ``u = delta / delta_p``: the lamina sum of
+        :meth:`lamina_phi`, written once (José's decision 13); the ISO constants stay literal here, so C7a still
+        checks AxisForge's constant and exponent (review finding 6). The judge of AxisForge's law cannot be
+        AxisForge's own ``elements`` (that is :meth:`roller_law`).
         """
         if Lwe > 2.5 * Dwe:
             raise ValueError(f"L_we {Lwe} > 2.5 D_we {Dwe}: Eqs (43)-(44), not covered by s001")
-        x = (Lwe / n_s) * (np.arange(n_s) + 0.5) - 0.5 * Lwe
-        P = 0.00035 * Dwe * np.log(1.0 / (1.0 - (2.0 * x / Lwe) ** 2))
-        return float(35948.0 * Lwe ** (8.0 / 9.0) / n_s * np.sum(np.clip(delta_mm - 2.0 * P, 0.0, None) ** (10.0 / 9.0)))
+        dp = 2.0 * 0.00035 * Dwe                       # Eq. (42): P(x) = 0.00035 D_we g(2x / L_we)
+        return float(35948.0 * Lwe ** (8.0 / 9.0) * dp ** (10.0 / 9.0)
+                     * CylindricalRollerStudy.lamina_phi(delta_mm / dp, n_s))
 
     def law_check(self, bearing) -> dict:
         """C7a and C7 of one roller geometry (cached on ``(D_we, L_we, n_s)``) on the approaches ``u`` of ``C7_U``.
