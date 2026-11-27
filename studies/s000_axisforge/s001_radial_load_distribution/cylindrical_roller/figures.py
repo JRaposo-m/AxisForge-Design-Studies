@@ -15,7 +15,6 @@ import matplotlib
 from studies.r00_analytical_references.r03_load_zone import (K_LIGHT_ROLLER, n_eff_roller, ring_roller,
                                                               sjovall_integrals, stribeck_constant)
 
-from .._base import Family
 from ..deep_groove.figures import colours_by
 from ..evaluation import eps_master, jr_line
 
@@ -24,7 +23,7 @@ CONT = "continuous lamina model (D5)"
 N_LIGHT, N_HEAVY = 29 / 18, 10 / 9
 
 
-def figures(fam: Family, lv: str, out: dict, fig_dir: Path) -> list[Path]:
+def figures(fam, lv: str, out, fig_dir: Path) -> list[Path]:
     """The figures of level ``lv`` (``FIGURES``) from the records of ``results.run_level``."""
     return {"N0": _n0, "N1": _n1, "N2": _n2}[lv](fam, lv, out, Path(fig_dir))
 
@@ -38,7 +37,7 @@ def _n0(fam, lv, out, fig_dir):
     """F3 J_r(eps) by F_r; F11 n_eff(u) of one roller; F12 St(s = 0) against k."""
     tag, figs = f"{fam.name}_{lv}", []
     recs = [{"epsilon": k["epsilon"], "quantity": "J_r", "y": k["J_r_AF"], "series": f"F_r = {k['Fr_N'] / 1e3:g} kN",
-             "source": "AxisForge"} for k in out["judge"] if k["judged"]]
+             "source": "AxisForge"} for k in out.judge if k["judged"]]
     for n, label in ((N_LIGHT, "29/18 (light limit)"), (N_HEAVY, "10/9 (heavy limit)")):
         recs += jr_line(n, f"Eq. 7.20, n = {label}")
     figs.append(plots.load_zone_sweep(recs, fig_dir, "F3_s001", x="epsilon", x_label=r"$\varepsilon$",
@@ -49,8 +48,8 @@ def _n0(fam, lv, out, fig_dir):
                                               "Harris Eq. 7.22; the roller law lies between the two limits of D5 "
                                               "(n = 29/18 light, 10/9 heavy), the curves are bounds, not judges"))
     # F11: n_eff(u)
-    law = out["tables"]["s001_roller_law"]
-    zero = sorted((k for k in out["judge"] if k.get("judged") and k["s_um"] == 0.0), key=lambda k: k["Fr_N"])
+    law = out.tables["s001_roller_law"]
+    zero = sorted((k for k in out.judge if k.get("judged") and k["s_um"] == 0.0), key=lambda k: k["Fr_N"])
     uu = np.geomspace(0.01, 100.0, 120)
     recs = [{"u": float(u), "quantity": "n", "y": n_eff_roller(float(u)), "series": CONT, "source": "r03"} for u in uu]
     for name, y in ((f"29/18 = {N_LIGHT:.3f} (light limit)", N_LIGHT), ("1.5 (ball)", 1.5),
@@ -72,7 +71,7 @@ def _n0(fam, lv, out, fig_dir):
                 "AxisForge law, finite difference\n(ripple of the 40 laminae); continuous n_eff at the most loaded "
                 f"roller: {pts}"))
     # F12: St(s = 0) against k
-    st = out["tables"]["s001_N0_St_zero_k"]
+    st = out.tables["s001_N0_St_zero_k"]
     ks = [r["k"] for r in st]
     recs = [{"k": r["k"], "quantity": "St", "y": r["St_cont"], "series": CONT, "source": "r03 ring"} for r in st]
     recs += [{"k": r["k"], "quantity": "St", "y": r["St_phase_half"], "series": "phase pi/Z (r03, AxisForge law)",
@@ -81,7 +80,7 @@ def _n0(fam, lv, out, fig_dir):
     for name, n in ((f"n = 29/18: {stribeck_constant(n=N_LIGHT):.3f}", N_LIGHT),
                     (f"n = 10/9: {stribeck_constant(n=N_HEAVY):.3f} (Harris Eq. 7.25)", N_HEAVY)):
         recs += _flat(name, "St", "k", ks[::len(ks) - 1], stribeck_constant(n=n))
-    c = next(c for c in out["cases"] if c["s_um"] == 0.0)
+    c = next(c for c in out.cases if c["s_um"] == 0.0)
     c_over_c0 = c["C_iso281_N"] / c["C0_N"]
     spread = max(abs(r["St_AF"] / r["St_phase_half"] - 1.0) for r in st)
     figs.append(plots.load_zone_sweep(
@@ -102,10 +101,10 @@ def _n0(fam, lv, out, fig_dir):
 def _n1(fam, lv, out, fig_dir):
     """F13 the master surface eps(s_hat_p; F_hat) with the two limit curves; F14 St / 5 and the plane (s_hat_p, k)
     with the rule boundaries; F15 F_hat and St(s = 0) against k."""
-    tag, figs, t = f"{fam.name}_{lv}", [], out["tables"]
-    ok = [c for c in out["cases"] if "epsilon" in c and np.isfinite(c["epsilon"])]
+    tag, figs, t = f"{fam.name}_{lv}", [], out.tables
+    ok = [c for c in out.cases if "epsilon" in c and np.isfinite(c["epsilon"])]
     pos = [c for c in ok if c["s_hat_p"] > 0.0]
-    judge = {k["case_id"]: k for k in out["judge"] if k.get("judged")}
+    judge = {k["case_id"]: k for k in out.judge if k.get("judged")}
     ks = sorted({c["k"] for c in ok})
     by_k = colours_by(ks, cmap="viridis", fmt=lambda k: f"k = {k:g}")
     xlim = (0.8 * min(c["s_hat_p"] for c in pos), 1.25 * max(c["s_hat_p"] for c in pos))
@@ -203,7 +202,7 @@ def _n2(fam, lv, out, fig_dir):
     """F16 St over the phase against s_hat_p, one panel per F_hat (2-DOF ring, law Phi); F17 the band
     J_r,disc / J_r,cont - 1 against N_zone per F_hat, the ball band and the AxisForge N1 points; F18 St / 5 of the N2c
     AxisForge cases."""
-    tag, figs, t = f"{fam.name}_{lv}", [], out["tables"]
+    tag, figs, t = f"{fam.name}_{lv}", [], out.tables
     sweep, bnd, balls, af = t["s001_N2_phase"], t["s001_N2_band"], t["s001_N2_ball_band"], t["s001_N2_axisforge"]
     fhs = sorted({r["F_hat"] for r in sweep})
     zs = sorted({r["Z"] for r in sweep})
@@ -255,7 +254,7 @@ def _n2(fam, lv, out, fig_dir):
                 f"by F_hat; black: the same for balls (law u^1.5);\ngrey: {len(af)} AxisForge N1 runs "
                 "(phase 0) against the continuous ring; vertical: N_zone above which every phase, Z and F_hat stays "
                 "within the tolerance"))
-    cases = [c for c in out["cases"] if c.get("s_hat_p", 0.0) > 0.0 and "St_over_5" in c]
+    cases = [c for c in out.cases if c.get("s_hat_p", 0.0) > 0.0 and "St_over_5" in c]
     envs = list(dict.fromkeys(c["envelope"] for c in cases))
     recs = [{"s_hat_p": c["s_hat_p"], "quantity": "St5", "y": c["St_over_5"], "series": c["envelope"],
              "source": "AxisForge"} for c in cases]

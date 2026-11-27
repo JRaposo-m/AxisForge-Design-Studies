@@ -71,5 +71,3 @@ class DeepGrooveInputs(FamilyInputs):
     n3_f: tuple = (0.51, 0.515, 0.52, 0.525, 0.53, 0.535, 0.54)
     n3_gamma: tuple = (0.15, 12.7 / 70.0, 0.25)      # 12.7/70: the 6210-like of N0
 
-
-INPUTS = DeepGrooveInputs()   # the default instance the level modules read (until the family studies, group 2)

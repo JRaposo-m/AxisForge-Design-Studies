@@ -3,8 +3,8 @@
 - :class:`Ratings`: the basic load ratings C (dynamic) and C0 (static) of a radial bearing from the source the
   family inputs declare (``C_source``, ``C0_source``).
 - :class:`Rule`, :class:`Rules`: the application limits A1-A4 of the ratings and of the continuous load integral.
-- the judge (module functions): r03 / r02 against one case (:func:`judge`) and the criteria S0, C0-C10, R1, R2 of
-  a level (:func:`criteria`); the master curve of derivation D2 (:func:`s_hat_master`, :func:`eps_master`).
+- the judge (module functions, no state): r03 / r02 against one case (:func:`judge`) and the criteria of a
+  level (:func:`criteria`), each with the family's part through the hooks of the family study; the master curve of derivation D2 (:func:`s_hat_master`, :func:`eps_master`).
 
 A criterion asks whether AxisForge reproduces Harris; a rule asks whether the case lies where an equation of
 Harris is meant to be used. Units: AxisForge mm, N, MPa, rad; r03 SI (m, N).
@@ -23,8 +23,7 @@ from axisforge.core.machine_elements.bearings.families.capacity import (LineCont
 from scipy.optimize import brentq
 from scipy.special import ellipe
 
-from studies.r00_analytical_references.r03_load_zone import (ring_load_distribution, ring_roller,
-                                                              sjovall_integrals, solve_ring_displacement,
+from studies.r00_analytical_references.r03_load_zone import (ring_load_distribution, sjovall_integrals,
                                                               stribeck_constant)
 
 RATING_SOURCES = ("input", "axisforge", "study")   # declared source of C and C0
@@ -395,55 +394,27 @@ def jr_line(n: float, label: str, eps_min: float = 0.01) -> list[dict]:
              "source": "r03"} for e in np.linspace(eps_min, 0.5, 100)]
 
 
-def _judge_roller(bearing, case, Q, phi, n, out) -> dict:
-    """Roller part of :func:`judge` (moves to the roller family study)."""
-    from .master import law_check, n_eff, roller_law
-    law = roller_law(bearing)
-    Z = len(phi)
-    ring = solve_ring_displacement(case["Fr_N"], psi_rad=phi, K_n=float(bearing.cL) * 1e3 ** n, n=n,
-                                   clearance_m=1e-6 * case["s_um"], law=law)
-    q_r03 = float(np.max(ring["Q_N"]))
-    cont = ring_roller(case["s_hat_p"], case["F_hat"])
-    return dict(r03_delta_r_um=1e6 * ring["delta_r_m"], C3_power_rel=out["C3_rel"],
-                C1_dQ_over_Qmax=float(np.max(np.abs(Q - ring["Q_N"])) / case["Q_max_N"]),
-                C3_rel=abs(case["J_r"] / (case["Fr_N"] / (Z * q_r03)) - 1.0),
-                delta_max_um=1e6 * ring["delta_max_m"], n_eff_lamina=n_eff(law, ring["delta_max_m"]),
-                s_hat_p=case["s_hat_p"], F_hat=case["F_hat"], u_max=case["u_max"], n_eff=case["n_eff"],
-                St_AF=case["stribeck"], St_cont=cont["St"], epsilon_cont=cont["epsilon"],
-                N_zone=case["N_zone"], C9_St_rel=case["stribeck"] / cont["St"] - 1.0,
-                C10_C_ratio=1.0 / case["C_axisforge_over_declared"], **law_check(bearing))
+def criterion(study, level: str, cid: str, what: str, ok, detail: str) -> dict:
+    """One row of the criteria table: verdict RECORD (``ok`` is ``None``), else PASS / FAIL by ``bool(ok)`` (a NumPy
+    bool counts: ``ok is True`` would turn a NumPy PASS into RECORD)."""
+    verdict = "RECORD" if ok is None else "PASS" if ok else "FAIL"
+    return {"family": study.name, "level": level, "id": cid, "what": what, "verdict": verdict, "detail": detail}
 
 
-def _judge_ball(bearing, case, Q, phi, n) -> dict:
-    """Ball part of :func:`judge` (moves to the deep groove family study)."""
-    from .master import cp_hertz
-    eps = case["epsilon"]
-    ring = solve_ring_displacement(case["Fr_N"], psi_rad=phi, K_n=float(bearing.cp) * 1e3 ** 1.5, n=n,
-                                   clearance_m=1e-6 * case["s_um"])
-    e_cont = eps_master(case["s_hat"], n=n)
-    cp_r02 = cp_hertz(float(bearing.Dw), float(bearing.gamma), float(bearing.ri), float(bearing.re),
-                      float(bearing.e1), float(bearing.nu1))
-    return dict(r03_delta_r_um=1e6 * ring["delta_r_m"],
-                C1_dQ_over_Qmax=float(np.max(np.abs(Q - ring["Q_N"])) / case["Q_max_N"]),
-                s_hat=case["s_hat"], epsilon_master=e_cont, R2_eps_minus_master=eps - e_cont,
-                N_zone=case["N_zone"], cp_r02=cp_r02, C6_cp_rel=float(bearing.cp) / cp_r02 - 1.0)
+def judge(study, bearing, case: dict, elements: list[dict]) -> dict:
+    """r03 / r02 against one case: the common fields C0, C3, R1 here, the family's through ``study.judge_case``.
 
-
-def judge(family, bearing, case: dict, elements: list[dict]) -> dict:
-    """r03 / r02 against one case: C0, C1, C3, C6 (balls), R1, R2 (balls) fields.
-
-    Balls: r03 with ``K_n = cp`` (ISO ``cp`` [N/mm^1.5] as r03's ``K_n`` [N/m^1.5]: ``cp (1e3)^1.5``),
-    ``n = 3/2``; C3 against the load-free discrete ``J_r(eps)``. Rollers: r03 with the roller's own law
-    (``master.roller_law``; ``K_n = cL``, ``n = 10/9`` only for the first bracket), C1 element by element and C3
-    ``|J_r(AxisForge) / J_r(r03, same F_r, s) - 1|`` (with a law that is not a power ``J_r`` depends on the load,
-    not on ``eps`` only); ``n_eff`` at the most loaded roller; R1 against the power-law curve."""
+    The discrete sum of r03 (Harris Eq. 7.17) at the azimuths of AxisForge and the case's ``eps``: C0 (azimuths),
+    C3 (``J_r`` against the load-free discrete ``J_r(eps)``), R1 (against the continuous ``J_r`` of Eq. 7.20).
+    Balls add C1 with ``K_n = cp``, R2, C6; rollers C1 with the roller's own law, C3 at the same ``F_r``, C7a, C7,
+    C9, C10 (``judge_case`` of each family study)."""
     out = {"family": case["family"], "level": case.get("level", ""), "s_um": case["s_um"], "Fr_N": case["Fr_N"],
-           "kind": family.kind}
+           "kind": study.kind}
     if not elements or not math.isfinite(case["epsilon"]):
         return {**out, "judged": False}
     phi = np.radians([e["phi_deg"] for e in elements])
     Q = np.array([e["Q_N"] for e in elements])
-    Z, eps, n = len(phi), case["epsilon"], family.n
+    Z, eps, n = len(phi), case["epsilon"], study.n
     order = np.sort(np.mod(phi, 2.0 * np.pi))
     spacing = np.diff(np.r_[order, order[0] + 2.0 * np.pi])
     J_disc = j_r_discrete(eps, phi, n=n)
@@ -451,29 +422,25 @@ def judge(family, bearing, case: dict, elements: list[dict]) -> dict:
                C0_spacing_err_rad=float(np.max(np.abs(spacing - 2.0 * np.pi / Z))),
                epsilon=eps, J_r_AF=case["J_r"], J_r_r03_discrete=J_disc,
                J_r_r03_continuous=sjovall_integrals(eps, n=n)["J_r"],
-               J_r_r03_continuous_n1p1=sjovall_integrals(eps, n=1.1)["J_r"] if family.kind == "roller" else math.nan,
+               J_r_r03_continuous_n1p1=(sjovall_integrals(eps, n=study.JR_N_ALT)["J_r"] if study.JR_N_ALT
+                                        else math.nan),
                C3_rel=abs(case["J_r"] / J_disc - 1.0),
                R1_rel_to_continuous=case["J_r"] / sjovall_integrals(eps, n=n)["J_r"] - 1.0)
-    if family.kind == "roller":
-        out.update(_judge_roller(bearing, case, Q, phi, n, out))
-    if family.kind == "ball":
-        out.update(_judge_ball(bearing, case, Q, phi, n))
+    out.update(study.judge_case(bearing, case, Q, phi, out))
     return out
 
 
-def criteria(family, level: str, cases: list[dict], judged: list[dict]) -> list[dict]:
-    """S0, C0-C10, R1, R2 of README section 6 for the runs of one family and level.
+def criteria(study, level: str, cases: list[dict], judged: list[dict]) -> list[dict]:
+    """S0, C0-C4, R1 of README section 6 for the runs of one family and level, and the family's criteria
+    (``study.family_criteria``: balls C5, C6, R2; rollers C7a, C7, C9, C10).
 
     Rows: ``family``, ``level``, ``id``, ``what``, ``verdict`` (PASS / FAIL / RECORD), ``detail``.
     """
     rows = []
     js = [k for k in judged if k["judged"]]
-    ball = family.kind == "ball"
 
     def add(cid, what, ok, detail):
-        verdict = "PASS" if ok is True else "FAIL" if ok is False else "RECORD"
-        rows.append({"family": family.name, "level": level, "id": cid, "what": what, "verdict": verdict,
-                     "detail": detail})
+        rows.append(criterion(study, level, cid, what, ok, detail))
 
     solved = [c for c in cases if "residual_N" in c]
     add("S0", "every case solved", len(solved) == len(cases), f"{len(solved)}/{len(cases)}")
@@ -482,57 +449,24 @@ def criteria(family, level: str, cases: list[dict], judged: list[dict]) -> list[
     c0 = max(max(abs(k["C0_phi0_rad"]), k["C0_spacing_err_rad"]) for k in js)
     add("C0", "element azimuths: first on the load line, spacing 2 pi / Z", c0 <= TOL_C0, f"max {c0:.2e} rad")
     c1 = max(k["C1_dQ_over_Qmax"] for k in js)
-    add("C1", "AxisForge = discrete Harris Eq. 7.17 (r03), element by element" + ("" if ball else
-        ", with the roller's own law (lamina model, ISO profile)"), c1 <= TOL_C1, f"max |dQ|/Q_max = {c1:.2e}")
+    add("C1", study.C1_WHAT, c1 <= TOL_C1, f"max |dQ|/Q_max = {c1:.2e}")
     nb = sum(c["balanced"] for c in solved)
     add("C2", "radial balance |residual| <= 1e-6 F_r", nb == len(solved),
         f"{nb}/{len(solved)}; AxisForge ok flag {sum(c['ok'] for c in solved)}/{len(solved)}")
     c3 = max(k["C3_rel"] for k in js)
-    if ball:
-        add("C3", "J_r depends on eps only: every F_r on the discrete curve J_r(eps)", c3 <= TOL_C3,
-            f"max |J_r/J_r,disc - 1| = {c3:.2e}")
-    else:
-        add("C3", "J_r = r03 discrete J_r with the roller's own law at the same F_r and s", c3 <= TOL_C3,
-            f"max |J_r/J_r,r03 - 1| = {c3:.2e} (power law 10/9 instead: "
-            f"{max(k['C3_power_rel'] for k in js):.2e}, recorded)")
+    c3p = max(k.get("C3_power_rel", math.nan) for k in js)
+    add("C3", study.C3_WHAT, c3 <= TOL_C3, study.C3_DETAIL.format(c3=c3, c3_power=c3p))
     zero = [c for c in solved if c["s_um"] == 0.0]
     if zero:
         e = max(abs(c["epsilon"] - 0.5) for c in zero)
         st = sorted({round(c["stribeck"], 4) for c in zero})
         st = st if len(st) <= 6 else f"{st[0]}-{st[-1]} ({len(st)} values)"
         add("C4", "s = 0: eps = 0.5; Z Q_max / F_r vs Stribeck (Harris Eq. 7.23 / 7.25)", e <= 1e-9,
-            f"max |eps - 0.5| = {e:.1e}; Z Q_max/F_r = {st} vs {stribeck_constant(n=family.n):.4f} "
-            "(continuous; the difference is " + ("the finite-Z effect A1 of derivation D1, at phase 0)" if ball
-                                                 else "the ISO profile and the finite Z at phase 0, README sec. 6)"))
-    if ball:
-        c5 = max(c["C5_delta_a_err_mm"] for c in solved)
-        add("C5", "ring axially centred under F_a = 0: delta_a = -A sin(alpha_0) (Eq. (12) -> Harris 7.10)",
-            c5 <= TOL_C5, f"max |delta_a + A sin(alpha_0)| = {c5:.1e} mm")
-        geo = {k["cp_r02"]: k["C6_cp_rel"] for k in js}          # one entry per geometry (D_w, gamma, r_i, r_e)
-        c6 = [abs(v) for v in geo.values()]
-        add("C6", "stiffness: AxisForge cp (ISO/TS 16281 Eq. (11)) = exact Hertz (r02), per geometry",
-            max(c6) <= TOL_C6, f"max |cp/cp_r02 - 1| = {max(c6):.2e} over {len(geo)} geometries")
-    if not ball:
-        geo = {k["roller_law"]: (k["C7a_rel"], k["C7_ratio"]) for k in js}   # one entry per law (D_we/L_we/n_s)
-        c7a, c7 = max(g[0] for g in geo.values()), max(g[1] for g in geo.values())
-        add("C7a", "one roller: AxisForge Q = lamina sum written from ISO Eqs (35)-(37), (41), (42) alone",
-            c7a <= TOL_C7A, f"max |Q/Q_sum - 1| = {c7a:.1e} over {len(geo)} roller laws (D_we, L_we, n_s), u 0.3-20")
-        worst = max(js, key=lambda k: k["C7_ratio"])
-        add("C7", "one roller: AxisForge Q = c_L delta_p^(10/9) Phi(u) within the midpoint bound "
-            "min(0.15, 0.8/max(u,1))/n_s (u 0.3-20)", c7 <= 1.0,
-            f"max |e|/bound = {c7:.2f} at u = {worst['C7_u_worst']:.2f} (|e| {worst['C7_e_worst']:.2e}); largest "
-            f"|e| {worst['C7_e_max']:.2e} at u = {worst['C7_u_emax']:.2f}")
-        c9 = [k["C9_St_rel"] for k in js]
-        add("C9", "St(AxisForge, Z rollers, n_s laminae, phase 0) / St(continuous ring of D5 at s_hat_p, F_hat) - 1",
-            None, f"from {min(c9):+.2%} to {max(c9):+.2%} (finite Z and n_s; judged in N2)")
-        c10 = max(abs(k["C10_C_ratio"] - 1.1) for k in js)
-        add("C10", "C_study / C_axisforge = b_m = 1.1 exactly (alpha_0 = 0; AxisForge C without b_m)",
-            c10 <= TOL_C10, f"max |ratio - 1.1| = {c10:.1e}")
+            f"max |eps - 0.5| = {e:.1e}; Z Q_max/F_r = {st} vs {stribeck_constant(n=study.n):.4f} "
+            "(continuous; the difference is " + study.C4_NOTE)
+    before, after = study.family_criteria(level, js, solved)
+    rows += before
     r1 = [k["R1_rel_to_continuous"] for k in js]
     add("R1", "distance to the continuous curve Eq. 7.20 (finite Z at phase 0; rollers also the ISO profile)", None,
         f"J_r/J_r,cont - 1 from {min(r1):+.2%} to {max(r1):+.2%}")
-    if ball:
-        r2 = [k["R2_eps_minus_master"] for k in js]
-        add("R2", "distance to the continuous master curve eps(s_hat) (derivation D2; finite Z at phase 0, as R1)",
-            None, f"eps - eps_cont(s_hat) from {min(r2):+.4f} to {max(r2):+.4f}")
-    return rows
+    return rows + after

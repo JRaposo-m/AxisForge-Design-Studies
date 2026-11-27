@@ -76,5 +76,3 @@ class CylindricalRollerInputs(FamilyInputs):
     n2_dwe_over_section: float = 0.55
     n2_gap_over_dwe: float = 0.30
 
-
-INPUTS = CylindricalRollerInputs()   # the default instance the level modules read (until the family studies, group 2)

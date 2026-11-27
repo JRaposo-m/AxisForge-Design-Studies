@@ -16,20 +16,15 @@ from axisforge.core.machine_elements.bearings.contact_models.iso16281 import Poi
 from studies.outputs.l000_axisforge.plots import bearing_loads as plots
 from studies.r00_analytical_references.r03_load_zone import sjovall_integrals
 
-from .._base import Family
 from ..evaluation import jr_line, s_hat_at_st, s_hat_master
-from ..master import cp_hertz
-from .inputs import INPUTS
-
-E_MPA, NU, E_STAR = INPUTS.E_MPa, INPUTS.nu, INPUTS.E_STAR
-N0_FIGURE_FR_N, N0_FIGURE_S_UM = INPUTS.n0_figure_Fr_N, INPUTS.n0_figure_s_um
+from .study import cp_hertz
 
 FIGURES = {"N0": ("F0", "F1", "F2", "F3"), "N1": ("F4a", "F4b", "F5", "F6"), "N2": ("F7", "F8", "F9"),
            "N3": ("F10",)}
 F_GROOVE = 0.52   # r_i = r_e = f D_w, the AxisForge deep groove family (inputs.py)
 
 
-def figures(fam: Family, lv: str, out: dict, fig_dir: Path) -> list[Path]:
+def figures(fam, lv: str, out, fig_dir: Path) -> list[Path]:
     """The figures of level ``lv`` (``FIGURES``) from the records of ``results.run_level``."""
     return {"N0": _n0, "N1": _n1, "N2": _n2, "N3": _n3}[lv](fam, lv, out, Path(fig_dir))
 
@@ -43,7 +38,8 @@ def colours_by(values, cmap: str = "viridis", fmt=str) -> dict:
 
 def _n0(fam, lv, out, fig_dir):
     """F0 ring displacement, F1 load field, F2 polar element loads (base load), F3 J_r(eps) by F_r."""
-    cases, elements, judged = out["cases"], out["elements"], out["judge"]
+    cases, elements, judged = out.cases, out.elements, out.judge
+    N0_FIGURE_FR_N, N0_FIGURE_S_UM = fam.inputs.n0_figure_Fr_N, fam.inputs.n0_figure_s_um
     tag, figs = f"{fam.name}_{lv}", []
     ok = [c for c in cases if "epsilon" in c]
     pick = {c["s_um"]: c for c in ok if c["Fr_N"] == N0_FIGURE_FR_N and c["s_um"] in N0_FIGURE_S_UM}
@@ -96,9 +92,10 @@ def _master_line(n: float, eps_lo: float = 0.005) -> list[dict]:
     return out
 
 
-def _cp_lines(gammas) -> list[dict]:
+def _cp_lines(gammas, inputs) -> list[dict]:
     """``cp_tilde(gamma)`` of AxisForge (ISO/TS 16281 Eq. (11), ``PointContactStiffness``) and of exact Hertz (r02,
-    ``master.cp_hertz``); ``D_w = 1`` mm, ``r_i = r_e = 0.52 D_w``, steel of ``common``."""
+    ``cp_hertz``); ``D_w = 1`` mm, ``r_i = r_e = 0.52 D_w``, steel of the inputs."""
+    E_MPA, NU, E_STAR = inputs.E_MPa, inputs.nu, inputs.E_STAR
     recs = []
     for g in gammas:
         k = PointContactStiffness(1.0, 1.0 / g, g, F_GROOVE, F_GROOVE, 0.0, E_MPA, E_MPA, NU, NU)
@@ -112,9 +109,9 @@ def _n1(fam, lv, out, fig_dir):
     """F4a master curve and residual by Z; F4b St / 5 and the plane (s_hat, k) with the rule boundaries;
     F5 J_r(eps) by Z; F6 cp_tilde(gamma), relative."""
     tag, figs = f"{fam.name}_{lv}", []
-    ok = [c for c in out["cases"] if "epsilon" in c and math.isfinite(c["epsilon"])]
+    ok = [c for c in out.cases if "epsilon" in c and math.isfinite(c["epsilon"])]
     pos = [c for c in ok if c["s_hat"] > 0.0]                       # s = 0 (eps = 0.5) has no place on a log axis
-    resid = {k["case_id"]: k["R2_eps_minus_master"] for k in out["judge"] if k.get("judged")}
+    resid = {k["case_id"]: k["R2_eps_minus_master"] for k in out.judge if k.get("judged")}
     by_z = colours_by([c["Z"] for c in ok], fmt=lambda z: f"Z = {z}")
     line = _master_line(fam.n)
     xlim = (0.8 * min(c["s_hat"] for c in pos), 1.25 * max(c["s_hat"] for c in pos))
@@ -174,7 +171,7 @@ def _n1(fam, lv, out, fig_dir):
     recs = [{"gamma": c["gamma_af"], "quantity": "cp", "y": 100.0 * (c["cp_tilde"] / mean - 1.0),
              "series": c["envelope"], "source": "AxisForge"} for c in pts.values()]
     recs += [{"gamma": r["gamma"], "quantity": "cp", "y": 100.0 * (r["cp_tilde"] / mean - 1.0), "series": r["source"],
-              "source": "fine gamma grid"} for r in _cp_lines(np.linspace(min(gs), max(gs), 40))]
+              "source": "fine gamma grid"} for r in _cp_lines(np.linspace(min(gs), max(gs), 40), fam.inputs)]
     figs.append(plots.load_zone_sweep(recs, fig_dir, "F6_s001", x="gamma",
                                       x_label=r"$\gamma = D_w \cos\alpha_0 / D_{pw}$",
                                       panels={"cp": r"$\tilde c_p / \overline{\tilde c_p} - 1$ [%]"},
@@ -188,7 +185,7 @@ def _n1(fam, lv, out, fig_dir):
 
 def _n3(fam, lv, out, fig_dir):
     """F10 cp_tilde against the groove conformity f, relative to f_i = f_e = 0.52, at the gamma of the 6210-like."""
-    table = out["tables"]["s001_N3_conformity"]
+    table = out.tables["s001_N3_conformity"]
     g = sorted({r["gamma"] for r in table}, key=lambda x: abs(x - 12.7 / 70.0))[0]
     rows = [r for r in table if r["gamma"] == g]
     ref = next(r["cp_tilde_r02"] for r in rows if r["f_i"] == 0.52 and r["f_e"] == 0.52)
@@ -213,7 +210,7 @@ def _n3(fam, lv, out, fig_dir):
 def _n2(fam, lv, out, fig_dir):
     """F7 St(s_hat) over the phase by Z (2-DOF ring) and the 1-DOF error; F8 J_r,disc / J_r,cont - 1 against N_zone,
     band over the phase by Z, AxisForge N1 points; F9 St / 5 on s_hat with the N2c AxisForge cases."""
-    tag, figs, t = f"{fam.name}_{lv}", [], out["tables"]
+    tag, figs, t = f"{fam.name}_{lv}", [], out.tables
     sweep, bnd, af, lims = t["s001_N2a_phase"], t["s001_N2b_band"], t["s001_N2b_axisforge"], t["s001_N2b_limits"]
     cont = "continuous Eq. 7.20"
     zs = sorted({r["Z"] for r in sweep})
@@ -262,7 +259,7 @@ def _n2(fam, lv, out, fig_dir):
         for src, f in (("max over phase and Z", max), ("min over phase and Z", min)):
             recs.append({"s_hat": sh, "quantity": "St5", "y": f(r["St_2dof"] for r in rows) / 5.0,
                          "series": "r03, Z 6-12", "source": src})
-    cases = [c for c in out["cases"] if c.get("s_hat", 0.0) > 0.0]
+    cases = [c for c in out.cases if c.get("s_hat", 0.0) > 0.0]
     envs = list(dict.fromkeys(c["envelope"] for c in cases))
     recs += [{"s_hat": c["s_hat"], "quantity": "St5", "y": c["St_over_5"], "series": c["envelope"],
               "source": "AxisForge"} for c in cases]
