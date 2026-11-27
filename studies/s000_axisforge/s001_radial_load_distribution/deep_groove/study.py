@@ -33,8 +33,11 @@ from studies.r00_analytical_references.r02_hertz_contact.hertz import hertz
 from studies.r00_analytical_references.r03_load_zone import (ring_load_distribution, sjovall_integrals,
                                                               solve_ring_displacement)
 
+from studies.outputs.l000_axisforge.plots import bearing_loads as plots
+
 from .._base import FamilyStudy, Level
-from ..evaluation import TOL_C5, TOL_C6, Rules, criterion, eps_master
+from ..evaluation import TOL_C5, TOL_C6, Rules, criterion, eps_master, s_hat_at_st, s_hat_master
+from ..outputs import jr_curve, jr_points_by_load, plot
 from ..study_levels import N0, N1, N2
 from .inputs import DeepGrooveInputs
 
@@ -73,9 +76,35 @@ class ConformityN3(Level):
     Eq. (11) = exact Hertz within ``TOL_C6`` over every ``(gamma, f_i, f_e)``.
     """
     name = "N3"
+    AXISFORGE_CASES = False
 
     def cases(self, study) -> list[dict]:
         return []
+
+    def figures(self, study, run, fig_dir: Path) -> list[Path]:
+        """F10: ``cp_tilde`` against the groove conformity f, relative to f_i = f_e = 0.52, at the gamma of the
+        6210-like; lines exact Hertz (r02), markers AxisForge Eq. (11)."""
+        fam, lv, out = study, self.name, run
+        table = out.tables["s001_N3_conformity"]
+        g = sorted({r["gamma"] for r in table}, key=lambda x: abs(x - 12.7 / 70.0))[0]
+        rows = [r for r in table if r["gamma"] == g]
+        ref = next(r["cp_tilde_r02"] for r in rows if r["f_i"] == 0.52 and r["f_e"] == 0.52)
+        cuts = {"f_i = f_e = f": lambda r: r["f_i"] == r["f_e"], "f_i = f, f_e = 0.52": lambda r: r["f_e"] == 0.52,
+                "f_i = 0.52, f_e = f": lambda r: r["f_i"] == 0.52}
+        recs = []
+        for name, keep in cuts.items():
+            for r in filter(keep, rows):
+                f = r["f_i"] if name != "f_i = 0.52, f_e = f" else r["f_e"]
+                recs += [{"f": f, "quantity": "cp", "y": 100.0 * (r["cp_tilde_r02"] / ref - 1.0), "series": name,
+                          "source": "exact Hertz, r02"},
+                         {"f": f, "quantity": "cp", "y": 100.0 * (r["cp_tilde_axisforge"] / ref - 1.0), "series": name,
+                          "source": "AxisForge"}]
+        return [plot(fam, out, "F10", plots.load_zone_sweep,
+            recs, fig_dir, variant=f"conformity_{fam.name}_{lv}", x="f", x_label=r"groove conformity $f = r / D_w$",
+            panels={"cp": r"$\tilde c_p / \tilde c_p(0.52, 0.52) - 1$ [%]"}, limits={"cp": 0.0}, x_marks={"AxisForge family": 0.52},
+            caption=f"N3, analytical: gamma = {g:.4f} (6210-like); lines exact Hertz (r02), markers AxisForge Eq. (11); "
+                    "f moves a case along\nthe master curve eps(s_hat) through cp (delta*), it does not change the curve "
+                    "(D2); not run in AxisForge (family fixes f = 0.52)")]
 
     def analyses(self, study, run, data) -> tuple[dict, list]:
         E, nu, E_STAR = study.inputs.E_MPa, study.inputs.nu, study.inputs.E_STAR
@@ -91,13 +120,11 @@ class ConformityN3(Level):
                                   "r02_over_f052_minus_1": cp_r02 / ref - 1.0})
         c6 = max(abs(r["af_over_r02_minus_1"]) for r in table)
         span = [r["r02_over_f052_minus_1"] for r in table]
-        rows = [{"family": study.name, "level": self.name, "id": "C6f", "verdict": "PASS" if c6 <= TOL_C6 else "FAIL",
-                 "what": "AxisForge cp (Eq. (11)) = exact Hertz (r02) over f_i, f_e 0.51-0.54 and gamma",
-                 "detail": f"max |cp/cp_r02 - 1| = {c6:.2e} over {len(table)} (gamma, f_i, f_e)"},
-                {"family": study.name, "level": self.name, "id": "R9", "verdict": "RECORD",
-                 "what": "cp_tilde(f_i, f_e) / cp_tilde(0.52, 0.52) - 1 (r02), f 0.51-0.54",
-                 "detail": f"from {min(span):+.1%} to {max(span):+.1%}; master curve unchanged (D2), N3 not run "
-                           "(the AxisForge family fixes f = 0.52)"}]
+        rows = [criterion(study, self.name, "C6f", "AxisForge cp (Eq. (11)) = exact Hertz (r02) over f_i, f_e 0.51-0.54 "
+                          "and gamma", c6 <= TOL_C6, f"max |cp/cp_r02 - 1| = {c6:.2e} over {len(table)} (gamma, f_i, f_e)"),
+                criterion(study, self.name, "R9", "cp_tilde(f_i, f_e) / cp_tilde(0.52, 0.52) - 1 (r02), f 0.51-0.54", None,
+                          f"from {min(span):+.1%} to {max(span):+.1%}; master curve unchanged (D2), N3 not run "
+                          "(the AxisForge family fixes f = 0.52)")]
         return {"s001_N3_conformity": table}, rows
 
 
@@ -118,6 +145,11 @@ class DeepGrooveStudy(FamilyStudy):
               "holding?",
         "N3": "Does the groove conformity change the master curve? (analytical: the AxisForge family fixes f = 0.52)"}
     GEOMETRY_GRID = ("dw_over_section", "phi_max_deg")
+    N2_COVERAGE = (("Z", "n2_Z_band"), ("s_hat", "n2_s_hat"))   # R14: N1 key, N2 grid
+    ABBR = "dg"
+    FIGURES = {"N0": {"F0": "ring_displacement", "F1": "load_field", "F2": "element_loads", "F3": "jr_curve"},
+               "N1": {"F4a": "master", "F4b": "limits", "F5": "jr_curve", "F6": "cp_gamma"},
+               "N2": {"F7": "phase", "F8": "band", "F9": "st5"}, "N3": {"F10": "conformity"}}
     C1_WHAT = "AxisForge = discrete Harris Eq. 7.17 (r03), element by element"
     C3_WHAT = "J_r depends on eps only: every F_r on the discrete curve J_r(eps)"
     C3_DETAIL = "max |J_r/J_r,disc - 1| = {c3:.2e}"
@@ -218,8 +250,9 @@ class DeepGrooveStudy(FamilyStudy):
                            f"eps - eps_cont(s_hat) from {min(r2):+.4f} to {max(r2):+.4f}")])
 
     def figures(self, level: str, run, fig_dir: Path) -> list[Path]:
-        from . import figures
-        return figures.figures(self, level, run, Path(fig_dir))
+        """F0-F3 (N0), F4a, F4b, F5, F6 (N1), F7-F9 (N2): records in, PNG out through ``studies/outputs``; F3 and F5
+        with the shared builder ``outputs.jr_curve``. Every AxisForge point is at phase 0 (review F1.1)."""
+        return {"N0": _figures_n0, "N1": _figures_n1, "N2": _figures_n2}[level](self, level, run, Path(fig_dir))
 
     # ------------------------------------------------------------------------------- N2 (r03)
     def n2_phase_sweep(self) -> list[dict]:
@@ -357,12 +390,214 @@ class DeepGrooveStudy(FamilyStudy):
         return tables, rows
 
 
-def main(argv=None) -> None:
-    """``python -m studies.s000_axisforge.s001_radial_load_distribution.deep_groove.study`` (the deep groove only)."""
-    from ..study import main as run_all
-    run_all(["--family", DeepGrooveStudy.name, *(argv or [])])
+
+# ------------------------------------------------------------------------------------------- figures
+def _figures_n0(fam, lv, out, fig_dir):
+    """F0 ring displacement, F1 load field, F2 polar element loads (base load), F3 J_r(eps) by F_r."""
+    cases, elements = out.cases, out.elements
+    N0_FIGURE_FR_N, N0_FIGURE_S_UM = fam.inputs.n0_figure_Fr_N, fam.inputs.n0_figure_s_um
+    tag, figs = f"{fam.name}_{lv}", []
+    ok = [c for c in cases if "epsilon" in c]
+    pick = {c["s_um"]: c for c in ok if c["Fr_N"] == N0_FIGURE_FR_N and c["s_um"] in N0_FIGURE_S_UM}
+    s_lo, s_mid, _ = N0_FIGURE_S_UM
+    c = pick[s_mid]
+    name = f"{c['envelope']}-like, Z = {c['Z']}, F_r = {c['Fr_N'] / 1e3:g} kN"
+    figs.append(plot(fam, out, "F0", plots.ring_displacement, {"s_um": c["s_um"], "delta_r_um": c["delta_r_um"],
+                                         "psi_l_deg": c["psi_l_deg"]}, fig_dir, variant=tag,
+                                        caption=f"{name}, AxisForge"))
+    recs = []
+    for s in (s_lo, s_mid):
+        c, panel = pick[s], f"s = {s:.0f} um"
+        recs += [{"panel": panel, "source": "AxisForge", "phi_deg": e["phi_deg"], "Q_N": e["Q_N"]}
+                 for e in elements if e["Fr_N"] == N0_FIGURE_FR_N and e["s_um"] == s]
+        for p in np.linspace(-c["psi_l_deg"], c["psi_l_deg"], 61):
+            q = c["Q_max_N"] * max(0.0, 1.0 - (1.0 - math.cos(math.radians(p))) / (2.0 * c["epsilon"])) ** fam.n
+            recs.append({"panel": panel, "source": "r03 Eq. 7.15", "phi_deg": float(p), "Q_N": q})
+        recs.append({"panel": panel, "source": "meta", "epsilon": c["epsilon"], "psi_l_deg": c["psi_l_deg"],
+                     "Q_max_N": c["Q_max_N"], "s_um": s})
+    figs.append(plot(fam, out, "F1", plots.load_field, recs, fig_dir, variant=tag,
+                                 caption=f"{name}; balls AxisForge (phase 0), field Harris Eq. 7.15"))
+    recs = [{"series": f"s = {e['s_um']:.0f} um", "source": "AxisForge", "phi_deg": e["phi_deg"], "Q_N": e["Q_N"]}
+            for e in elements if e["Fr_N"] == N0_FIGURE_FR_N and e["s_um"] in pick]
+    figs.append(plot(fam, out, "F2", plots.element_loads, recs, fig_dir, polar=True, marks_deg=(0.0,), connect=False,
+                                    theta_zero="S", variant=f"clearance_{tag}",
+                                    caption=f"{name}; phi local, 0 on the load line (down, as F1; R-003), "
+                                            "counter-clockwise; dash-dot: F_r; one marker per ball"))
+    figs.append(jr_curve(fam, out, "F3", fig_dir, jr_points_by_load(out), [(fam.n, f"Eq. 7.20, n = {fam.n:g}")],
+                         caption=f"{fam.name} {lv}: each point one AxisForge run (one s, one F_r, phase 0); "
+                                 "Harris Eq. 7.22"))
+    return figs
 
 
-if __name__ == "__main__":
-    import sys
-    main(sys.argv[1:])
+def _master_line(n: float, eps_lo: float = 0.005) -> list[dict]:
+    """The continuous master curve of D2 on ``eps`` in [eps_lo, 0.499] (zero clearance excluded: log axis):
+    ``eps``, ``St / 5`` and, per point, ``s_hat`` and ``St = 1 / J_r``."""
+    out = []
+    for e in np.linspace(eps_lo, 0.499, 300):
+        sh, st = s_hat_master(float(e), n=n), 1.0 / sjovall_integrals(float(e), n=n)["J_r"]
+        out.append({"s_hat": sh, "quantity": "epsilon", "y": float(e), "series": "master curve D2",
+                    "source": "r03 Eq. 7.20", "St": st})
+        out.append({"s_hat": sh, "quantity": "St5", "y": st / 5.0, "series": "master curve D2",
+                    "source": "r03 Eq. 7.20", "St": st})
+    return out
+
+
+def _cp_lines(gammas, inputs) -> list[dict]:
+    """``cp_tilde(gamma)`` of AxisForge (ISO/TS 16281 Eq. (11), ``PointContactStiffness``) and of exact Hertz (r02,
+    ``cp_hertz``); ``D_w = 1`` mm, ``r_i``, ``r_e`` of the AxisForge family, steel of the inputs."""
+    E_MPA, NU, E_STAR = inputs.E_MPa, inputs.nu, inputs.E_STAR
+    recs = []
+    for g in gammas:
+        k = PointContactStiffness(1.0, 1.0 / g, g, DeepGrooveBallFamily.RI_OVER_DW, DeepGrooveBallFamily.RE_OVER_DW, 0.0, E_MPA, E_MPA, NU, NU)
+        recs.append({"gamma": g, "cp_tilde": k.cp / E_STAR, "source": "AxisForge c_p, ISO/TS 16281 Eq. (11)"})
+        recs.append({"gamma": g, "cp_tilde": cp_hertz(1.0, float(g), DeepGrooveBallFamily.RI_OVER_DW, DeepGrooveBallFamily.RE_OVER_DW, E_MPA, NU) / E_STAR,
+                     "source": "exact Hertz, r02"})
+    return recs
+
+
+def _figures_n1(fam, lv, out, fig_dir):
+    """F4a master curve and residual by Z; F4b St / 5 and the plane (s_hat, k) with the rule boundaries;
+    F5 J_r(eps) by Z; F6 cp_tilde(gamma), relative."""
+    tag, figs = f"{fam.name}_{lv}", []
+    ok = [c for c in out.cases if "epsilon" in c and math.isfinite(c["epsilon"])]
+    pos = [c for c in ok if c["s_hat"] > 0.0]                       # s = 0 (eps = 0.5) has no place on a log axis
+    resid = {k["case_id"]: k["R2_eps_minus_master"] for k in out.judge if k.get("judged")}
+    by_z = plots.sequential_colours([c["Z"] for c in ok], fmt=lambda z: f"Z = {z}")
+    line = _master_line(fam.n)
+    xlim = (0.8 * min(c["s_hat"] for c in pos), 1.25 * max(c["s_hat"] for c in pos))
+    sh5 = s_hat_at_st(5.0, fam.n)
+    # F4a: eps(s_hat) by Z and the residual to the continuous curve
+    recs = [r for r in line if r["quantity"] == "epsilon"]
+    for c in sorted(pos, key=lambda c: c["Z"]):
+        recs += [{"s_hat": c["s_hat"], "quantity": "epsilon", "y": c["epsilon"], "series": f"Z = {c['Z']}",
+                  "source": "AxisForge"},
+                 {"s_hat": c["s_hat"], "quantity": "resid", "y": resid[c["case_id"]], "series": f"Z = {c['Z']}",
+                  "source": "AxisForge"}]
+    figs.append(plot(fam, out, "F4a", plots.load_zone_sweep,
+        recs, fig_dir, variant=f"master_{tag}", log_x=True, x_lim=xlim, x="s_hat",
+        x_label=r"$\hat s = (s/2)/\delta^*$", y_lim={"epsilon": (0.0, 0.62)}, limits={"epsilon": 0.5, "resid": 0.0},
+        panels={"epsilon": r"$\varepsilon$", "resid": r"$\varepsilon - \varepsilon_{cont}(\hat s)$"},
+        colours=by_z, markersize=2.0,
+        caption=f"(a) {fam.name} {lv}: all {len(pos)} runs with s > 0 ({len(ok) - len(pos)} more at s = 0), "
+                r"by Z, phase 0; line $\hat s^{-n} = (2\varepsilon/(1-2\varepsilon))^n J_r$ (D2)"))
+    # F4b: St / 5 against s_hat (A1), and the plane (s_hat, k) with A1, A2, A4
+    c_over_c0 = [c["C_iso281_N"] / c["C0_N"] for c in ok]
+    recs = [r for r in line if r["quantity"] == "St5"]
+    recs += [{"s_hat": r["s_hat"], "quantity": "k", "y": 1.0 / r["St"], "series": "A4 boundary k St = 5",
+              "source": "r03 Eq. 7.20"} for r in line if r["quantity"] == "St5"]
+    def combo(c):
+        return f"fires {c['rules_failed'].replace(';', '+')}" if c["rules_failed"] else "no rule fires"
+    pos_sorted = sorted(pos, key=lambda c: (c["rules_failed"].count(";"), c["rules_failed"]))
+    for c in pos_sorted:
+        recs += [{"s_hat": c["s_hat"], "quantity": "St5", "y": c["St_over_5"], "series": combo(c),
+                  "source": "AxisForge"},
+                 {"s_hat": c["s_hat"], "quantity": "k", "y": c["k"], "series": combo(c), "source": "AxisForge"}]
+    by_rules = {"master curve D2": "k", "A4 boundary k St = 5": "k",
+                **plots.categorical_colours(combo(c) for c in pos_sorted)}
+    st5_max = max(c["St_over_5"] for c in pos)
+    figs.append(plot(fam, out, "F4b", plots.load_zone_sweep,
+        recs, fig_dir, variant=f"limits_{tag}", log_x=True, x_lim=xlim, x="s_hat",
+        x_label=r"$\hat s = (s/2)/\delta^*$", log_y=("k",), limits={"St5": 1.0}, markersize=2.0,
+        y_lim={"St5": (0.8, 1.1 * st5_max)}, colours=by_rules,
+        x_marks={rf"A1: $\hat s$ = {sh5:.2f}": sh5},
+        y_spans={"St5": {"1-1.1": (1.0, 1.1), "1.1-1.25": (1.1, 1.25), "> 1.25": (1.25, 1.1 * st5_max)},
+                 "k": {f"A2: k < 0.01 C/C0 ({min(c_over_c0):.2f}-{max(c_over_c0):.2f})":
+                       (0.01 * min(c_over_c0), 0.01 * max(c_over_c0))}},
+        panels={"St5": r"$St/5 = Z Q_{max} / (5 F_r)$", "k": r"$k = F_r / C_0$"},
+        caption=f"(b) {fam.name} {lv}: {len(pos)} runs (s > 0, phase 0) by all fired rules. A1: St = 5 on the\n"
+                "continuous curve; A2: band over C/C0; A4: line k = 5 / St; A3 (N_zone) is not a line here"))
+    pts = [{"epsilon": c["epsilon"], "quantity": "J_r", "y": c["J_r"], "series": f"Z = {c['Z']}",
+            "source": "AxisForge"} for c in sorted(ok, key=lambda c: c["Z"])]
+    figs.append(jr_curve(fam, out, "F5", fig_dir, pts, [(fam.n, f"Eq. 7.20, n = {fam.n:g}")], colours=by_z,
+                         markersize=2.0, caption=f"{fam.name} {lv}: series by ball count Z (phase 0: a ball on the "
+                                                 "load line); line Harris Eq. 7.20; plateaus 1/Z: one ball loaded"))
+    pts = {(c["envelope"], c["Dw_mm"], c["Z"], c["gamma_af"]): c for c in ok}
+    mean = float(np.mean([c["cp_tilde"] for c in pts.values()]))
+    gs = [c["gamma_af"] for c in pts.values()]
+    recs = [{"gamma": c["gamma_af"], "quantity": "cp", "y": 100.0 * (c["cp_tilde"] / mean - 1.0),
+             "series": c["envelope"], "source": "AxisForge"} for c in pts.values()]
+    recs += [{"gamma": r["gamma"], "quantity": "cp", "y": 100.0 * (r["cp_tilde"] / mean - 1.0), "series": r["source"],
+              "source": "fine gamma grid"} for r in _cp_lines(np.linspace(min(gs), max(gs), 40), fam.inputs)]
+    figs.append(plot(fam, out, "F6", plots.load_zone_sweep, recs, fig_dir, x="gamma",
+                                      x_label=r"$\gamma = D_w \cos\alpha_0 / D_{pw}$",
+                                      panels={"cp": r"$\tilde c_p / \overline{\tilde c_p} - 1$ [%]"},
+                                      variant=f"cp_gamma_{tag}",
+                                      caption=f"{fam.name} {lv}: one point per geometry and clearance; "
+                                              rf"$\tilde c_p = c_p/(E^* D_w^{{1/2}})$, mean {mean:.4f}; f = 0.52; "
+                                              "the spread along gamma within one envelope is the clearance, "
+                                              r"through AxisForge's $\cos\alpha_0$ (free contact angle)"))
+    return figs
+
+
+def _figures_n2(fam, lv, out, fig_dir):
+    """F7 St(s_hat) over the phase by Z (2-DOF ring) and the 1-DOF error; F8 J_r,disc / J_r,cont - 1 against N_zone,
+    band over the phase by Z, AxisForge N1 points; F9 St / 5 on s_hat with the N2c AxisForge cases."""
+    tag, figs, t = f"{fam.name}_{lv}", [], out.tables
+    sweep, bnd, af, lims = t["s001_N2a_phase"], t["s001_N2b_band"], t["s001_N2b_axisforge"], t["s001_N2b_limits"]
+    cont = "continuous Eq. 7.20"
+    zs = sorted({r["Z"] for r in sweep})
+    by_z = {cont: "k", **plots.sequential_colours(zs, fmt=lambda z: f"Z = {z}")}
+    recs = []
+    for Z in zs:
+        for sh in sorted({r["s_hat"] for r in sweep}):
+            rows = [r for r in sweep if r["Z"] == Z and r["s_hat"] == sh]
+            for src, f in (("max over phase", max), ("min over phase", min)):
+                recs.append({"s_hat": sh, "quantity": "St", "y": f(r["St_2dof"] for r in rows), "series": f"Z = {Z}",
+                             "source": src})
+            recs.append({"s_hat": sh, "quantity": "err", "series": f"Z = {Z}", "source": "max over phase",
+                         "y": 100.0 * max(abs(r["St"] / r["St_2dof"] - 1.0) for r in rows)})
+    line = [r for r in _master_line(fam.n, eps_lo=0.02) if r["quantity"] == "St5"]
+    recs = [{"s_hat": r["s_hat"], "quantity": "St", "y": r["St"], "series": cont, "source": "r03"} for r in line] + recs
+    figs.append(plot(fam, out, "F7", plots.load_zone_sweep,
+        recs, fig_dir, variant=f"phase_{tag}", x="s_hat", x_label=r"$\hat s = (s/2)/\delta^*$",
+        log_x=True, colours=by_z, x_lim=(min(r["s_hat"] for r in sweep), max(r["s_hat"] for r in sweep)),
+        y_lim={"St": (3.0, 1.05 * max(r["St_2dof"] for r in sweep))},
+        panels={"St": r"$St = Z Q_{max} / F_r$ (2-DOF ring)", "err": r"$|St_{1DOF}/St_{2DOF} - 1|$ [%]"},
+        caption=f"N2a, r03: ball set rotated by psi_0 in [0, pi/Z] ({len(sweep) // len(zs) // len({r['s_hat'] for r in sweep})}"
+                " phases); dashed max (phase 0), dotted min over the phase;\nlower: error of the 1-DOF ring "
+                "(displacement along the load line, D1 H6) off the symmetric phases"))
+    zb = (6, 9, 12, 20, 30)                         # drawn; the limits use every Z of the band (N2_Z_BAND)
+    by_zb = {"AxisForge N1 (phase 0)": "0.5", **plots.sequential_colours(zb, fmt=lambda z: f"Z = {z}")}
+    recs = [{"N_zone": a["N_zone"], "quantity": "dev", "y": 100.0 * a["R1"], "series": "AxisForge N1 (phase 0)",
+             "source": "AxisForge"} for a in af]
+    for r in (r for r in bnd if r["Z"] in zb):
+        recs += [{"N_zone": r["N_zone"], "quantity": "dev", "y": 100.0 * r["dev_max"], "series": f"Z = {r['Z']}",
+                  "source": "max over phase"},
+                 {"N_zone": r["N_zone"], "quantity": "dev", "y": 100.0 * r["dev_min"], "series": f"Z = {r['Z']}",
+                  "source": "min over phase"}]
+    figs.append(plot(fam, out, "F8", plots.load_zone_sweep,
+        recs, fig_dir, variant=f"band_{tag}", x="N_zone", x_label=r"$N_{zone} = Z \psi_l / \pi$",
+        colours=by_zb, markersize=1.5, y_lim={"dev": (-30.0, 30.0)}, limits={"dev": 0.0},
+        x_marks={f"{r['tol']:.0%}: {r['N_zone_limit']:.2f}": r["N_zone_limit"] for r in lims
+                 if math.isfinite(r["N_zone_limit"])},
+        panels={"dev": r"$J_{r,disc} / J_{r,cont} - 1$ [%]"},
+        caption=f"N2b, r03 1-DOF ring at fixed eps, band over the phase, Z {', '.join(map(str, zb))} ({len(zb)} of the "
+                f"{len({r['Z'] for r in bnd})} Z values; dashed max, dotted min);\ngrey: {len(af)} AxisForge N1 runs "
+                "(phase 0); vertical: N_zone above which every phase and Z stays within the tolerance (A3: 5 %)"))
+    st5 = [r for r in line]
+    recs = [{"s_hat": r["s_hat"], "quantity": "St5", "y": r["y"], "series": cont, "source": "r03"} for r in st5]
+    for sh in sorted({r["s_hat"] for r in sweep}):
+        rows = [r for r in sweep if r["s_hat"] == sh]
+        for src, f in (("max over phase and Z", max), ("min over phase and Z", min)):
+            recs.append({"s_hat": sh, "quantity": "St5", "y": f(r["St_2dof"] for r in rows) / 5.0,
+                         "series": "r03, Z 6-12", "source": src})
+    cases = [c for c in out.cases if c.get("s_hat", 0.0) > 0.0]
+    envs = list(dict.fromkeys(c["envelope"] for c in cases))
+    recs += [{"s_hat": c["s_hat"], "quantity": "St5", "y": c["St_over_5"], "series": c["envelope"],
+              "source": "AxisForge"} for c in cases]
+    top = max(r["y"] for r in recs if r["quantity"] == "St5" and r["s_hat"] <= max(c["s_hat"] for c in cases))
+    figs.append(plot(fam, out, "F9", plots.load_zone_sweep,
+        recs, fig_dir, variant=f"st5_{tag}", x="s_hat", x_label=r"$\hat s = (s/2)/\delta^*$",
+        log_x=True, limits={"St5": 1.0}, colours={cont: "k", "r03, Z 6-12": "0.4"},
+        x_lim=(0.8 * min(c["s_hat"] for c in cases), 1.25 * max(c["s_hat"] for c in cases)),
+        y_lim={"St5": (0.75, 1.05 * top)},
+        y_spans={"St5": {"1-1.1": (1.0, 1.1), "1.1-1.25": (1.1, 1.25), "> 1.25": (1.25, 1.05 * top)}},
+        panels={"St5": r"$St/5 = Z Q_{max} / (5 F_r)$"},
+        caption=f"N2c: {len(cases)} AxisForge runs (phase 0), {len(envs)} envelopes (ASSUMED Z, D_w), clearance "
+                "groups C2-C5 at both limits,\nP/C 0.02-0.2; grey: r03 range over phase and Z 6-12 (2-DOF)"))
+    return figs
+
+
+
+if __name__ == "__main__":       # python -m studies.s000_axisforge.s001_radial_load_distribution.deep_groove.study
+    DeepGrooveStudy.main(prog="deep_groove.study")

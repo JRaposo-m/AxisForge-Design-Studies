@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Arc, Circle, FancyArrowPatch
@@ -20,7 +21,8 @@ from matplotlib.patches import Arc, Circle, FancyArrowPatch
 from ...common.figures import MARKERS, figure_path, save
 from ...common.style import PAPER, THESIS
 
-__all__ = ["element_loads", "load_zone_sweep", "lamina_map", "load_field", "ring_displacement"]
+__all__ = ["element_loads", "load_zone_sweep", "lamina_map", "load_field", "ring_displacement",
+           "sequential_colours", "categorical_colours"]
 
 _COMPUTED = "AxisForge"     # the source drawn as filled markers
 _PUBLISHED = "published"    # the source drawn as open markers
@@ -39,7 +41,7 @@ def _style(source: str, k: int, refs: int, colour, open_sources=(), filled_sourc
 
 def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = False, marks_deg=(),
                   connect: bool | None = None, theta_zero: str = "N", variant: str = "",
-                  caption: str = "") -> Path:
+                  caption: str = "", name: str = "") -> Path:
     """Rolling-element loads around the bearing: computed elements on the judge's continuous load zone.
 
     Shows: the normal load ``Q`` [N] of each element against its azimuth ``phi`` [deg]; per ``series`` (a
@@ -74,12 +76,16 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
         line drawn downwards as in ``load_field``). The angle runs counter-clockwise in both.
     variant, caption : str, optional
         Last part of the file name; caption line under the axes.
+    name : str, optional
+        A short file name ``<name>.png`` instead of the default (``common.figures.figure_path``).
 
     Returns
     -------
     Path
-        ``<case>_bearing_loads_element_loads[_<variant>].png``. Called by v003, s001, s002, s102, s003.
+        ``<case>_bearing_loads_element_loads[_<variant>].png`` (or ``<name>.png``). Called by v003, s001, s002,
+        s102, s003.
     """
+    file_name = name                  # the local loops below reuse `name`
     series = list(dict.fromkeys(r["series"] for r in records))
     connect = polar if connect is None else connect
     with plt.style.context(PAPER):
@@ -125,7 +131,7 @@ def element_loads(records: list[dict], results_dir, case: str, *, polar: bool = 
                       frameon=False)
         else:
             ax.legend(fontsize=6, loc="upper right")
-        return save(fig, figure_path(results_dir, case, "bearing_loads", "element_loads", variant), caption)
+        return save(fig, figure_path(results_dir, case, "bearing_loads", "element_loads", variant, file_name), caption)
 
 
 def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_label: str, panels: dict,
@@ -133,7 +139,7 @@ def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_la
                     x_spans: dict | None = None, open_sources: tuple = (), filled_sources: tuple = (),
                     x_lim: tuple | None = None, y_lim: dict | None = None, log_y: tuple = (),
                     y_spans: dict | None = None, colours: dict | None = None, markersize: float = 4.0,
-                    variant: str = "", caption: str = "") -> Path:
+                    variant: str = "", caption: str = "", name: str = "") -> Path:
     """Load-zone quantities along a sweep: computed points on the judge's curves, with their limit values.
 
     Shows: one panel per ``quantity`` (e.g. the load distribution factor ``eps`` and Stribeck's
@@ -175,18 +181,19 @@ def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_la
         ``quantity -> {label: (y_start, y_end)}``: horizontal grey bands in that panel, darker one after the other
         (bands of a value, e.g. s001 St / 5), the label at the left inside the band.
     colours : dict, optional
-        ``series -> colour``: fixed colours (e.g. a sequential map over a parameter, s001 F5); series not named
-        keep the style cycle.
+        ``series -> colour``: fixed colours (e.g. :func:`sequential_colours` over a parameter, s001 F5); series not
+        named keep the style cycle.
     markersize : float, optional
         Size of the filled markers (default 4; smaller for dense scatters).
-    results_dir, case, variant, caption
+    results_dir, case, variant, caption, name
         As :func:`element_loads`.
 
     Returns
     -------
     Path
-        ``<case>_bearing_loads_load_zone_sweep[_<variant>].png``. Called by v003, s001, s002, v105, s104, s102, s005.
+        ``<case>_bearing_loads_load_zone_sweep[_<variant>].png`` (or ``<name>.png``). Called by v003, s001, s002, v105, s104, s102, s005.
     """
+    file_name = name                  # the local loops below reuse `name`
     series = list(dict.fromkeys(r["series"] for r in records))
     limits, colours_fixed = limits or {}, colours
     with plt.style.context(PAPER):
@@ -233,7 +240,7 @@ def load_zone_sweep(records: list[dict], results_dir, case: str, *, x: str, x_la
             axes[-1, 0].set_xlim(*x_lim)
         axes[-1, 0].set_xlabel(x_label)
         axes[0, 0].legend(fontsize=6, ncol=2, loc="best")
-        return save(fig, figure_path(results_dir, case, "bearing_loads", "load_zone_sweep", variant), caption)
+        return save(fig, figure_path(results_dir, case, "bearing_loads", "load_zone_sweep", variant, file_name), caption)
 
 
 def lamina_map(records: list[dict], results_dir, case: str, *, panel: str, panel_label: str = "",
@@ -295,7 +302,8 @@ def _arrow(ax, a, b, lw, color="k", ms=8):
     ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=ms, lw=lw, color=color, shrinkA=0, shrinkB=0))
 
 
-def load_field(records: list[dict], results_dir, case: str, *, variant: str = "", caption: str = "") -> Path:
+def load_field(records: list[dict], results_dir, case: str, *, variant: str = "", caption: str = "",
+               name: str = "") -> Path:
     """Load field on the inner ring, one panel per ``panel`` (Harris Fig. 7.3 type).
 
     Shows: the inner ring, the radial load ``F_r`` on the load line, and the ball loads as arrows pointing at
@@ -307,10 +315,11 @@ def load_field(records: list[dict], results_dir, case: str, *, variant: str = ""
     Record fields: ``panel``, ``source``, ``phi_deg`` (local, 0 on the load line), ``Q_N``; meta: see above.
     """
     with plt.style.context(THESIS):
-        return _load_field(records, results_dir, case, variant=variant, caption=caption)
+        return _load_field(records, results_dir, case, variant=variant, caption=caption, name=name)
 
 
-def _load_field(records, results_dir, case, *, variant, caption):
+def _load_field(records, results_dir, case, *, variant, caption, name=""):
+    file_name = name                  # the local loops below reuse `name`
     panels = list(dict.fromkeys(r["panel"] for r in records))
     qmax = max(r["Q_N"] for r in records if r["source"] != "meta")
     R, L = 1.0, 0.95 / qmax
@@ -347,10 +356,11 @@ def _load_field(records, results_dir, case, *, variant, caption):
             ax.text(0, -2.3, rf"$\varepsilon$ = {meta['epsilon']:.3f},  $\psi_l$ = {meta['psi_l_deg']:.0f}°,  "
                     rf"$Q_{{max}}$ = {meta['Q_max_N']:.0f} N", ha="center", fontsize=8.5)
     fig.tight_layout()
-    return save(fig, figure_path(results_dir, case, "bearing_loads", "load_field", variant), caption)
+    return save(fig, figure_path(results_dir, case, "bearing_loads", "load_field", variant, file_name), caption)
 
 
-def ring_displacement(record: dict, results_dir, case: str, *, variant: str = "", caption: str = "") -> Path:
+def ring_displacement(record: dict, results_dir, case: str, *, variant: str = "", caption: str = "",
+                      name: str = "") -> Path:
     """Inner ring before and after the radial displacement (Harris Fig. 7.1 type), deflections exaggerated.
 
     Shows: (a) the fixed outer raceway and the circle "inner raceway + ball diameter" at ``P_d / 2``;
@@ -362,10 +372,11 @@ def ring_displacement(record: dict, results_dir, case: str, *, variant: str = ""
     Record fields: ``s_um`` (> 0), ``delta_r_um``, ``psi_l_deg``.
     """
     with plt.style.context(THESIS):
-        return _ring_displacement(record, results_dir, case, variant=variant, caption=caption)
+        return _ring_displacement(record, results_dir, case, variant=variant, caption=caption, name=name)
 
 
-def _ring_displacement(record, results_dir, case, *, variant, caption):
+def _ring_displacement(record, results_dir, case, *, variant, caption, name=""):
+    file_name = name                  # the local loops below reuse `name`
     Ro, g = 1.0, 0.10
     dr = g * record["delta_r_um"] / (record["s_um"] / 2.0)
     rd = Ro - g
@@ -412,5 +423,20 @@ def _ring_displacement(record, results_dir, case, *, variant, caption):
     note = (f"deflections exaggerated, true ratios: s = {record['s_um']:.0f} um, delta_r = {record['delta_r_um']:.1f} um, "
             f"psi_l = {record['psi_l_deg']:.0f} deg")
     fig.tight_layout()
-    return save(fig, figure_path(results_dir, case, "bearing_loads", "ring_displacement", variant),
+    return save(fig, figure_path(results_dir, case, "bearing_loads", "ring_displacement", variant, file_name),
                 caption + ("; " if caption else "") + note)
+
+
+def sequential_colours(values, cmap: str = "viridis", fmt=str) -> dict:
+    """``fmt(value) -> colour``: a sequential colour map over the sorted distinct ``values`` (e.g. series by
+    ``Z`` or by load class ``k``), from the start to 0.9 of ``cmap``; for the ``colours`` argument. Called by s001."""
+    vals = sorted(set(values))
+    cm = matplotlib.colormaps[cmap]
+    return {fmt(v): cm(0.9 * i / max(len(vals) - 1, 1)) for i, v in enumerate(vals)}
+
+
+def categorical_colours(names, cmap: str = "tab10") -> dict:
+    """``name -> colour``: the distinct ``names`` in their order on a categorical map (cycled after its 10
+    colours), e.g. the combinations of fired rules; for the ``colours`` argument. Called by s001."""
+    cm = matplotlib.colormaps[cmap]
+    return {n: cm(i % 10) for i, n in enumerate(dict.fromkeys(names))}

@@ -37,8 +37,10 @@ class N1(Level):
 
     DISTINCT cases: the physical key ``(envelope, D_w, Z, s, k)`` is kept once (clearance limits repeat between
     groups, review F4.1) and its origins are joined in the tag ``clearance`` (``"CN max;C3 min"``); the case order
-    is the order of first occurrence (case ids ``<family>/N1/0000``...)."""
+    is the order of first occurrence (case ids ``<family>/N1/0000``...). Validated by N0 (the same solver on
+    one bearing, judged element by element)."""
     name = "N1"
+    validated_by = ("N0",)
 
     def cases(self, study) -> list[dict]:
         keys: dict[tuple, dict] = {}
@@ -69,6 +71,7 @@ class N2(Level):
     """
     name = "N2"
     needs = ("N1",)
+    validated_by = ("N0",)
 
     def cases(self, study) -> list[dict]:
         out = []
@@ -94,12 +97,27 @@ class N2(Level):
         table = self.st5_table(run.cases)
         outside, p0 = max(a["outside"] for a in af), max(a["phase0_err"] for a in af)
         rows = [criterion(study, self.name, "B1", study.B1_WHAT, outside <= TOL_B1 and p0 <= TOL_B1,
-                          study.B1_DETAIL.format(n=len(af), outside=outside, p0=p0))]
+                          study.B1_DETAIL.format(n=len(af), outside=outside, p0=p0)),
+                self.coverage(study, data["N1"])]
         tables, more = study.n2_records(sweep, band, limits, af)
         inside = [t for t in table if t["St5_max"] <= 1.0]
         rows += more + [criterion(study, self.name, "R6", "N2c: St <= 5 (St/5 <= 1 at both group limits)", None,
                                   f"{len(inside)}/{len(table)} cells (envelope x group x P/C)")]
         return {**tables, "s001_N2c_St5_table": table}, rows
+
+    def coverage(self, study, n1) -> dict:
+        """R14 (RECORD): the range of the N1 points of B1 (judged, ``s > 0``) against the N2 grids
+        (``study.N2_COVERAGE``: record key, inputs field), so that the N2 limits are read inside their grid. The
+        grids are inputs chosen to cover N1, not derived from it (dependencies.md 1)."""
+        pts = [k for k in n1.judge if k["judged"] and k["s_um"] > 0.0]
+        parts = []
+        for key, grid in study.N2_COVERAGE:
+            lo, hi = min(k[key] for k in pts), max(k[key] for k in pts)
+            g = getattr(study.inputs, grid)
+            parts.append(f"{key} {lo:.3g}-{hi:.3g} in {grid} {min(g):.3g}-{max(g):.3g}: "
+                         + ("inside" if min(g) <= lo and hi <= max(g) else "NOT inside"))
+        return criterion(study, self.name, "R14", "coverage: the N1 points of B1 against the N2 grids", None,
+                         f"{len(pts)} points; " + "; ".join(parts))
 
     # ------------------------------------------------------------------- shared steps (r03, dimensionless)
     @staticmethod

@@ -95,8 +95,10 @@ class LevelRun:
     ``cases`` (one record per distinct case, solved or with ``error``), ``elements`` (one per rolling element),
     ``judge`` (the r03 / r02 fields of every case), ``criteria`` (rows ``family, level, id, what, verdict,
     detail``), ``findings`` (one per fired rule), ``tables`` (the level's analysis tables, ``{name: records}``),
-    ``provenance`` (what ``outputs.write_level`` recorded), ``dir`` (the level folder, ``None`` if not written),
-    ``seconds_cases`` (generation, solves, judge, criteria, analyses).
+    ``provenance`` (what ``outputs.write_level`` recorded), ``dependencies`` (per level of ``needs``: written or
+    in memory, commit, inputs hash), ``figures`` (one row per figure: id, file, plot model, variant, caption),
+    ``dir`` (the level folder, ``None`` if not written), ``seconds_cases`` (generation, solves, judge, criteria,
+    analyses).
     """
     family: str
     level: str
@@ -107,6 +109,8 @@ class LevelRun:
     findings: list = field(default_factory=list)
     tables: dict = field(default_factory=dict)
     provenance: dict = field(default_factory=dict)
+    dependencies: dict = field(default_factory=dict)
+    figures: list = field(default_factory=list)
     dir: Path | None = None
     seconds_cases: float = 0.0
 
@@ -118,10 +122,15 @@ class Level(ABC):
     (``study.solve``), records (``study.record``), checks the rules (``study.rules``) and judges
     (``evaluation.judge``); then the criteria (``evaluation.criteria``), the level's own analyses
     (:meth:`analyses`) and the family's (``study.analyses``). A level never tests the family: what differs is a
-    hook of the family study. ``needs``: the levels whose data (``LevelRun``) this level reads, run first.
+    hook of the family study. ``needs``: the levels whose data (``LevelRun``) this level reads, run first (in
+    memory, not written, when not requested). ``validated_by``: the levels whose verdict at the same commits the
+    report states (read from their folder, never run). ``AXISFORGE_CASES = False``: an analytical level (no case,
+    no case CSV, no S0).
     """
     name: ClassVar[str]
     needs: ClassVar[tuple[str, ...]] = ()
+    validated_by: ClassVar[tuple[str, ...]] = ()
+    AXISFORGE_CASES: ClassVar[bool] = True
 
     @abstractmethod
     def cases(self, study: "FamilyStudy") -> list[dict]:
@@ -133,7 +142,8 @@ class Level(ABC):
         return {}, []
 
     def figures(self, study: "FamilyStudy", run: LevelRun, fig_dir: Path) -> list[Path]:
-        """The figures of the level (the family's figure module until the figures are split by level)."""
+        """The figures of the level: the family's (``study.figures``, which uses the shared builders of
+        ``outputs``)."""
         return study.figures(self.name, run, fig_dir)
 
     def run(self, study: "FamilyStudy", data: dict) -> LevelRun:
@@ -162,7 +172,8 @@ class Level(ABC):
             run.cases.append(case)
             run.elements += rows
             run.judge.append({"case_id": cid, **evaluation.judge(study, bearing, case, rows)})
-        run.criteria = evaluation.criteria(study, self.name, run.cases, run.judge)
+        if self.AXISFORGE_CASES:
+            run.criteria = evaluation.criteria(study, self.name, run.cases, run.judge)
         for tables, rows in (self.analyses(study, run, data), study.analyses(self.name, run)):
             run.tables.update(tables)
             run.criteria += rows
@@ -179,7 +190,9 @@ class FamilyStudy(ABC):
     procedures. Units: AxisForge mm, N, rad inside; um and degrees only in the records.
 
     ``run(results_dir)`` runs the levels of ``inputs.levels`` in the order of ``LEVELS`` and writes each level
-    folder under ``results_dir/<family>/<level>/`` (no default: another study passes its own folder).
+    folder under ``results_dir/<family>/<level>/`` (no default: another study passes its own folder); a level in
+    ``needs`` that is not requested runs first in memory, without figures, and is not written (an earlier full
+    folder of it is never replaced by a partial one). ``main(argv)`` is the command line of one family.
     """
     name: ClassVar[str]
     kind: ClassVar[str]                       # "ball" / "roller"
@@ -187,6 +200,9 @@ class FamilyStudy(ABC):
     INPUTS: ClassVar[type[FamilyInputs]]
     LEVELS: ClassVar[tuple[type[Level], ...]]
     QUESTIONS: ClassVar[dict[str, str]]
+    FIGURES: ClassVar[dict[str, dict[str, str]]]  # {level: {figure id: short name}} (README section 7)
+    ABBR: ClassVar[str]                       # short family tag of the figure names ("dg", "cr")
+    N2_COVERAGE: ClassVar[tuple]              # ((N1 record key, N2 inputs grid), ...) of criterion R14
     GEOMETRY_GRID: ClassVar[tuple[str, str]]  # inputs fields of N1: section fraction of D_w, parameter of the Z rule
     JR_N_ALT: ClassVar[float | None] = None   # a second continuous J_r recorded by the judge at this exponent
     # texts of the common criteria that differ by family (evaluation.criteria)
@@ -208,20 +224,64 @@ class FamilyStudy(ABC):
 
     # ------------------------------------------------------------------------------- run
     def run(self, results_dir, *, draw: bool = True) -> dict[str, LevelRun]:
-        """Run and write every level of ``inputs.levels`` (order of ``LEVELS``); ``{level: LevelRun}``."""
+        """Run and write every level of ``inputs.levels`` (order of ``LEVELS``); ``{level: LevelRun}`` of the
+        requested levels. A dependency (``needs``) not requested runs first in memory and is not written."""
+        by_name = {cls.name: cls for cls in self.LEVELS}
         data: dict[str, LevelRun] = {}
+        out: dict[str, LevelRun] = {}
         for cls in self.LEVELS:
             if cls.name not in self.inputs.levels:
                 continue
             level = cls()
-            missing = [n for n in level.needs if n not in data]
-            if missing:
-                raise RuntimeError(f"{self.name} {level.name} reads {missing}: run them in the same call")
+            for need in level.needs:
+                if need not in data:                      # in memory: no figures, no folder
+                    data[need] = by_name[need]().run(self, data)
             t0 = time.perf_counter()
             run = level.run(self, data)
+            run.dependencies = {need: outputs.dependency(self, data[need]) for need in level.needs}
             outputs.write_level(self, level, run, Path(results_dir), draw=draw, t0=t0)
-            data[level.name] = run
-        return data
+            data[level.name] = out[level.name] = run
+        return out
+
+    @classmethod
+    def main(cls, argv=None, *, prog: str | None = None) -> dict[str, LevelRun]:
+        """Command line of one family: ``[--levels N1 N2] [--results DIR] [--export]`` (default: every level,
+        the s001 ``results/``); writes the summary of the results folder and prints the criteria."""
+        import argparse
+        parser = argparse.ArgumentParser(prog=prog, description=f"s001 {cls.name} by level")
+        cls.add_arguments(parser)
+        args = parser.parse_args(argv)
+        return cls.run_from_args(args)
+
+    @classmethod
+    def add_arguments(cls, parser) -> None:
+        parser.add_argument("--levels", nargs="+", help="levels to run (default: every level of the family)")
+        parser.add_argument("--results", default=str(outputs.RESULTS), help="results folder (default: s001 results/)")
+        parser.add_argument("--export", action="store_true",
+                            help="copy the level folders to <TESE_VAULT>/07_Data/studies/s001 (environment variable)")
+
+    @classmethod
+    def run_from_args(cls, args) -> dict[str, LevelRun]:
+        """Run the family as the parsed command line says; print one line per level and the criteria."""
+        import dataclasses
+
+        from axisforge.outputs._format import format_table
+        inputs = cls.INPUTS()
+        levels = tuple(lv for lv in (args.levels or inputs.levels) if lv in inputs.levels)
+        if not levels:
+            return {}
+        runs = cls(dataclasses.replace(inputs, levels=levels)).run(args.results)
+        for lv, run in runs.items():
+            solved = [c for c in run.cases if "error" not in c]
+            print(f"{cls.name} {lv}: {len(run.cases)} cases, {len(solved)} solved, "
+                  f"{sum(c['correct'] for c in solved)} with no rule, {run.provenance['seconds']['cases']:.1f} s cases, "
+                  f"{run.provenance['seconds']['total']:.1f} s total")
+            if args.export:
+                print("exported to", outputs.export(cls.name, lv, args.results))
+        print(format_table([(k, k, "s") for k in ("family", "level", "id", "verdict", "detail")],
+                           [r for run in runs.values() for r in run.criteria]))
+        print(outputs.write_summary(args.results))
+        return runs
 
     def tol(self, level: str) -> float | None:
         """The AxisForge solver tolerance of ``level`` (``inputs.tol``; ``None``: AxisForge's default 1e-6)."""

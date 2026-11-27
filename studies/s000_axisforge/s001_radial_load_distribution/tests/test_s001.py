@@ -17,9 +17,7 @@ from studies.r00_analytical_references.r02_hertz_contact.hertz import hertz
 from studies.s000_axisforge.s001_radial_load_distribution import (CylindricalRollerInputs,
                                                                    CylindricalRollerStudy, DeepGrooveInputs,
                                                                    DeepGrooveStudy, outputs)
-from studies.s000_axisforge.s001_radial_load_distribution.cylindrical_roller import figures as roller_figures
 from studies.s000_axisforge.s001_radial_load_distribution.deep_groove import ConformityN3
-from studies.s000_axisforge.s001_radial_load_distribution.deep_groove import figures as ball_figures
 from studies.s000_axisforge.s001_radial_load_distribution.evaluation import (TOL_B1, TOL_C1, TOL_C3, TOL_C5,
                                                                              TOL_C6, TOL_C7A, Ratings, Rules,
                                                                              eps_master, j_r_discrete, judge,
@@ -271,20 +269,19 @@ def test_level_folder_written_and_cleared(n0_runs):
     root, outs, stale = n0_runs
     d = root / "deep_groove" / "N0"
     assert not stale.exists()
-    for name in ("_run.json", "s001_cases.csv", "s001_elements.csv", "s001_judge.csv", "s001_criteria.csv",
-                 "findings.csv", "s001_application_report.txt"):
+    for name in ("s001_provenance.json", "s001_cases.csv", "s001_elements.csv", "s001_judge.csv", "s001_criteria.csv",
+                 "s001_findings.csv", "s001_report.txt", "figures.csv"):
         assert (d / name).exists(), name
-    run = json.loads((d / "_run.json").read_text())
-    assert run["C_source"] == "study" and run["n_cases"] == 39 and run["repo_commit"]
+    run = json.loads((d / "s001_provenance.json").read_text())
+    assert run["C_source"] == "study" and run["repo_commit"] and run["slippy_commit"] and "n_cases" not in run
     assert {"python", "numpy", "scipy"} <= set(run["versions"]) and "C6" in run["criteria_tolerances"]
     assert {"B_M", "P_LIMIT_MPA", "RATING_STEEL"} <= set(run["constants"]["ratings"])
     assert "n0_Fr_N" in run["inputs"] and run["date"][-6] in "+-"      # time zone recorded
-    roller_run = json.loads((root / "cylindrical_roller" / "N0" / "_run.json").read_text())
+    roller_run = json.loads((root / "cylindrical_roller" / "N0" / "s001_provenance.json").read_text())
     assert dict(roller_run["inputs"]["n0_geometry"])["Z"] == 14
-    assert DeepGrooveInputs.from_json(d / "_run.json") == dataclasses.replace(DeepGrooveInputs(), levels=("N0",))
-    found = read_records_csv(d / "findings.csv")
-    assert len(found) == sum(run["n_rule"].values())
-    text = (d / "s001_application_report.txt").read_text(encoding="ascii")
+    found = read_records_csv(d / "s001_findings.csv")
+    assert len(found) == sum(len(c["rules_failed"].split(";")) for c in outs["deep_groove"].cases if c["rules_failed"])
+    text = (d / "s001_report.txt").read_text(encoding="ascii")
     assert "BEARING  6210" in text and "A1" in text and "St / 5" in text
     cases = read_records_csv(d / "s001_cases.csv")
     assert {"C_N", "C_source", "C0_N", "C0_source", "rules_failed", "k", "Q_line_N", "N_zone",
@@ -299,11 +296,10 @@ def test_readme_figure_index(n0_runs):
     text = README.read_text(encoding="utf-8")
     sec7 = text[text.index("## 7."):text.index("## 8.")]
     listed = set(re.findall(r"^- (F\d+[a-z]?) ", sec7, flags=re.M))
-    mods = {"deep_groove": ball_figures, "cylindrical_roller": roller_figures}
-    assert listed == {i for m in mods.values() for ids in m.FIGURES.values() for i in ids}
-    for fam, m in mods.items():
+    assert listed == {i for st in STUDY.values() for ids in st.FIGURES.values() for i in ids}
+    for fam, st in STUDY.items():
         made = {p.name.split("_")[0] for p in (root / fam / "N0" / "figures").glob("*.png")}
-        assert made == set(m.FIGURES["N0"])
+        assert made == set(st.FIGURES["N0"])
 
 
 def test_reduced_n1_end_to_end_and_export(tmp_path, monkeypatch):
@@ -314,7 +310,7 @@ def test_reduced_n1_end_to_end_and_export(tmp_path, monkeypatch):
     crit = {r["id"]: r["verdict"] for r in out.criteria}
     assert all(crit[i] == "PASS" for i in ("S0", "C0", "C1", "C2", "C3", "C5", "C6"))
     made = {p.name.split("_")[0] for p in (out.dir / "figures").glob("*.png")}
-    assert made == set(ball_figures.FIGURES["N1"])
+    assert made == set(BALL.FIGURES["N1"])
     inside = BALL.n2_axisforge_band(out)                      # criterion B1 of N2 on these points
     assert inside and max(a["outside"] for a in inside) <= TOL_B1
     assert max(a["phase0_err"] for a in inside) <= TOL_B1
@@ -322,12 +318,12 @@ def test_reduced_n1_end_to_end_and_export(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="TESE_VAULT"):
         export("deep_groove", "N1", tmp_path / "results")
     vault = tmp_path / "vault"
-    run_path = out.dir / "_run.json"
+    run_path = out.dir / "s001_provenance.json"
     run = json.loads(run_path.read_text())
     run_path.write_text(json.dumps({**run, "repo_dirty": False, "axisforge_dirty": True}))
     with pytest.raises(RuntimeError, match="committed"):
         export("deep_groove", "N1", tmp_path / "results", vault)
-    run_path.write_text(json.dumps({**run, "repo_dirty": False, "axisforge_dirty": False}))
+    run_path.write_text(json.dumps({**run, "repo_dirty": False, "axisforge_dirty": False, "slippy_dirty": False}))
     dst = export("deep_groove", "N1", tmp_path / "results", vault)
     assert (dst / "s001_cases.csv").exists() and dst.is_relative_to(vault / "07_Data" / "studies" / "s001")
     with pytest.raises(RuntimeError, match="not empty"):
@@ -406,7 +402,7 @@ def test_reduced_roller_n1_end_to_end(tmp_path):
     crit = {r["id"]: r["verdict"] for r in out.criteria}
     assert all(crit[i] == "PASS" for i in ("S0", "C0", "C1", "C2", "C3", "C4", "C7a", "C7", "C8", "C10"))
     made = {p.name.split("_")[0] for p in (out.dir / "figures").glob("*.png")}
-    assert made == set(roller_figures.FIGURES["N1"])
+    assert made == set(ROLLER.FIGURES["N1"])
     b = out.tables["s001_N1_boundaries"]
     assert all(x["s_hat_p_A1"] > 0 for x in b) and [x["s_hat_p_A1"] for x in b] == sorted(x["s_hat_p_A1"] for x in b)
 
@@ -605,3 +601,56 @@ def test_inputs_rebuilt_from_json():
         inputs = dataclasses.replace(cls(), k_classes=(0.1, 0.2), levels=("N1",))
         assert cls.from_json(json.loads(json.dumps(dataclasses.asdict(inputs)))) == inputs
         assert cls.from_json({"inputs": dataclasses.asdict(inputs)}) == inputs
+
+
+# ------------------------------------------------------------------------------------------- restructure (G3)
+SMALL_N2 = dict(envelopes=(("6210", (50, 90, 20)),), dw_over_section=(0.60,), n2_Z=(9,), n2_Z_band=(9,),
+                n2_s_hat=(0.5, 2.0), n2_psi_l_deg=(30.0, 70.0), n2_P_over_C=(0.1,), k_classes=(0.1, 0.4))
+
+
+def test_n2_alone_runs_n1_in_memory_and_records_it(tmp_path):
+    """Asking for N2 only runs N1 in memory (needs), writes no N1 folder and records the dependency."""
+    run = _run(DeepGrooveStudy, "N2", tmp_path, draw=False, **SMALL_N2)
+    assert not (tmp_path / "deep_groove" / "N1").exists() and (tmp_path / "deep_groove" / "N2").is_dir()
+    dep = json.loads((tmp_path / "deep_groove" / "N2" / "s001_provenance.json").read_text())["dependencies"]
+    assert dep["N1"]["written"] is False and len(dep["N1"]["inputs_hash"]) == 16
+    crit = {r["id"]: r for r in run.criteria}
+    assert crit["B1"]["verdict"] == "PASS" and crit["R14"]["verdict"] == "RECORD"
+    report = (tmp_path / "deep_groove" / "N2" / "s001_report.txt").read_text(encoding="ascii")
+    assert "needs    N1: computed in this run, in memory only" in report
+
+
+def test_provenance_file_rebuilds_the_inputs(n0_runs):
+    root, _, _ = n0_runs
+    for fam, cls in (("deep_groove", DeepGrooveInputs), ("cylindrical_roller", CylindricalRollerInputs)):
+        assert cls.from_json(root / fam / "N0" / "s001_provenance.json") == dataclasses.replace(cls(), levels=("N0",))
+
+
+def test_family_entry_point_runs_the_levels_into_a_folder(tmp_path, capsys):
+    runs = DeepGrooveStudy.main(["--levels", "N3", "--results", str(tmp_path)])
+    assert list(runs) == ["N3"] and (tmp_path / "deep_groove" / "N3" / "s001_provenance.json").exists()
+    assert (tmp_path / "_summary.md").exists() and "C6f" in capsys.readouterr().out
+    assert not (tmp_path / "deep_groove" / "N3" / "s001_cases.csv").exists()         # analytical: no case CSV
+    assert "S0" not in {r["id"] for r in runs["N3"].criteria}
+
+
+def test_report_states_the_n0_status(tmp_path):
+    """N1 reads the verdict of N0 at the same commits from its folder (validated_by), never runs it."""
+    st = DeepGrooveStudy(dataclasses.replace(DeepGrooveInputs(), levels=("N0", "N1"), envelopes=(("6210", (50, 90, 20)),),
+                                             dw_over_section=(0.60,), k_classes=(0.1,)))
+    st.run(tmp_path, draw=False)
+    report = (tmp_path / "deep_groove" / "N1" / "s001_report.txt").read_text(encoding="ascii")
+    assert "validated by N0: PASS" in report
+    prov = json.loads((tmp_path / "deep_groove" / "N1" / "s001_provenance.json").read_text())
+    assert prov["validated_by"] == {"N0": "PASS"}
+
+
+def test_figures_index_of_a_level(n0_runs):
+    """figures.csv lists every figure of the level with its plot model; the files exist (structural)."""
+    root, _, _ = n0_runs
+    for fam, st in STUDY.items():
+        rows = read_records_csv(root / fam / "N0" / "figures.csv")
+        assert [r["id"] for r in rows] == list(st.FIGURES["N0"])
+        assert all((root / fam / "N0" / r["file"]).exists() for r in rows)
+        assert all(r["plot_model"].startswith("l000_axisforge.plots.bearing_loads.") for r in rows)
+        assert all(r["file"] == f"figures/{r['id']}_s001_{st.ABBR}_N0_{st.FIGURES['N0'][r['id']]}.png" for r in rows)
