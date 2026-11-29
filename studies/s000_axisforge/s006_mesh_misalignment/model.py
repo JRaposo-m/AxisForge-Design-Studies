@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from studies.v000_axisforge.v001_shaft_uniform.check import node_value
+from studies.references.v_numerical.v000_axisforge.v001_shaft_uniform.check import node_value
 
 __all__ = ["line_of_action", "mesh_misalignment", "bearing_tilts", "pinion_twist", "MM_TO_UM"]
 

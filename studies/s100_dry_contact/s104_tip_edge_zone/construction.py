@@ -23,7 +23,7 @@ from slippy_bridge.contact import hertz
 from slippy_bridge.contact.core.machine_elements.gears import CylindricalGearContact
 
 # OPEN R5-110 (R2-02 pattern): the FZG pair, torque table and assumptions are v107's, imported
-from studies.v100_dry_contact.v107_fzg_contact_path.construction import (DRIVER, E_MPA, FAMILY, NU, PAIRS,
+from studies.references.v_numerical.v100_dry_contact.v107_fzg_contact_path.construction import (DRIVER, E_MPA, FAMILY, NU, PAIRS,
                                                                         WHEEL_TORQUE_NM, build_pair)
 
 __all__ = ["fzg_c40", "contact_at", "contacts_near_end", "edge_of", "TARGET_D_OVER_B", "STAGE", "PAIR", "Z"]

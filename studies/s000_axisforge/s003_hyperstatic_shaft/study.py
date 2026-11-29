@@ -29,13 +29,13 @@ from studies.outputs.l000_axisforge.plots.bearing_loads import element_loads
 from studies.outputs.l100_dry_contact.plots.contact import relative_errors
 from studies.s000_axisforge.s001_bearing_clearance_and_contact_angle import loaded_zone
 from studies.s000_axisforge.s004_bearing_compliance import rigid_line, ring_displacement
-from studies.v000_axisforge.v001_shaft_uniform.check import node_value
-from studies.v000_axisforge.v001_shaft_uniform.construction import E_MPA
-from studies.v000_axisforge.v003_iso16281_load_zone import check as v003_check
-from studies.v000_axisforge.v005_shaft_three_supports import along_shaft, check as v005_check
+from studies.references.v_numerical.v000_axisforge.v001_shaft_uniform.check import node_value
+from studies.references.v_numerical.v000_axisforge.v001_shaft_uniform.construction import E_MPA
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import check as v003_check
+from studies.references.v_numerical.v000_axisforge.v005_shaft_three_supports import along_shaft, check as v005_check
 # OPEN R5-162: v005's condensed beam (hertz_problem), settled solve (solve) and Hertz solve used by an s (R5-54)
-from studies.v000_axisforge.v005_shaft_three_supports.construction import DIAMETER_MM
-from studies.v000_axisforge.v005_shaft_three_supports.study import EB, hertz_problem, solve, solve_hertz
+from studies.references.v_numerical.v000_axisforge.v005_shaft_three_supports.construction import DIAMETER_MM
+from studies.references.v_numerical.v000_axisforge.v005_shaft_three_supports.study import EB, hertz_problem, solve, solve_hertz
 
 from .construction import E_UM, N_ELEMENTS, P_N, S_MM, SUPPORTS_MM, X_GEAR_MM, X_MIDDLE_MM, bearings, shaft
 from .model import NEWTON, ball_loads, solve_shaft

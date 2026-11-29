@@ -19,8 +19,8 @@ from axisforge.outputs._format import write_records_csv
 
 from studies.outputs.l000_axisforge.plots.bearing_loads import load_zone_sweep
 from studies.outputs.l100_dry_contact.plots.contact import relative_errors
-from studies.v100_dry_contact.v107_fzg_contact_path import check as v107_check
-from studies.v100_dry_contact.v107_fzg_contact_path.check import TOL_CLOSED_FORM
+from studies.references.v_numerical.v100_dry_contact.v107_fzg_contact_path import check as v107_check
+from studies.references.v_numerical.v100_dry_contact.v107_fzg_contact_path.check import TOL_CLOSED_FORM
 
 from .construction import N_SWEEP, PAIRS, PUBLISHED_SPLITS, STAGE, WHEEL_TORQUE_NM, pair_data, split_pair, x_sum
 from .model import bounds, split_point

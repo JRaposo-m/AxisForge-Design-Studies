@@ -26,7 +26,7 @@ from dataclasses import replace
 from axisforge.core.machine_elements.gears import Gear, GearPair, ManufacturedCylindricalFamily
 
 # OPEN R5-130 (R2-02 pattern): the FZG pairs, torque table and assumptions are v107's, imported
-from studies.v100_dry_contact.v107_fzg_contact_path.construction import (DRIVER, E_MPA, FAMILY, NU, PAIRS,
+from studies.references.v_numerical.v100_dry_contact.v107_fzg_contact_path.construction import (DRIVER, E_MPA, FAMILY, NU, PAIRS,
                                                                         WHEEL_TORQUE_NM, build_pair)
 
 __all__ = ["split_pair", "as_cut", "pair_data", "x_sum", "STAGE", "PAIRS", "WHEEL_TORQUE_NM", "DRIVER", "E_MPA", "NU",

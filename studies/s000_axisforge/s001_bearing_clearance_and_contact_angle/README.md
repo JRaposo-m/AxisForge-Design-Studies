@@ -108,7 +108,7 @@ Answer:
 Tables and figures are copied to the vault, `80_Inbox/2026-10-28/r5_studies/s001/`.
 
 ## 10. Depends on
-v003 (`studies.v000_axisforge.v003_iso16281_load_zone.check`, R5 run, uncommitted at the time of this run: fill its
+v003 (`studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone.check`, R5 run, uncommitted at the time of this run: fill its
 commit when it lands), `studies/outputs/l000_axisforge/plots/bearing_loads.py`, `l100_dry_contact/plots/contact.py`.
 AxisForge `feature/newton-solver` `d34ec7f` (read only): `resolve_solver_cls`, `ISO16281BallSolver` (`elements`
 reused for the dense Q(phi) curve of the figures), `BearingNodeData`, `axisforge.outputs.solvers.bearings` record

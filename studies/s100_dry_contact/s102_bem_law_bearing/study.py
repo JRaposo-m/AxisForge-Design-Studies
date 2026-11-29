@@ -20,7 +20,7 @@ from studies.outputs.l000_axisforge.plots import bearing_loads as plots
 from studies.s000_axisforge.s001_bearing_clearance_and_contact_angle import (load_node, loaded_zone, records,
                                                                              solve_bearing)
 from studies.s100_dry_contact.s101_bem_ball_raceway_law import bem_law
-from studies.v000_axisforge.v003_iso16281_load_zone import check as v003_check
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import check as v003_check
 
 from .construction import LAW_DELTA_FACTORS, cases
 from .model import law_mm, power_law, series_law, solve_distribution

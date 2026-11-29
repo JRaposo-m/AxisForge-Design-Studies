@@ -13,7 +13,7 @@ import math
 import numpy as np
 from scipy.optimize import minimize, root
 
-from studies.r00_analytical_references.r03_load_zone import ring_load_distribution, solve_ring_displacement
+from studies.references.r_analytical.r000_axisforge.r002_load_zone import ring_load_distribution, solve_ring_displacement
 
 from ._base import Level
 from .evaluation import TOL_B1, criterion

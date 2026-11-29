@@ -18,9 +18,9 @@ from studies.outputs.common.plots.convergence import newton_history
 from studies.outputs.l000_axisforge.plots.bearing_loads import load_zone_sweep
 from studies.outputs.l100_dry_contact.plots.contact import relative_errors
 from studies.s000_axisforge.s004_bearing_compliance import coupled_tilt, ring_displacement
-from studies.v000_axisforge.v002_shaft_stepped_gear import check as v002_check
-from studies.v000_axisforge.v002_shaft_stepped_gear.study import solve      # OPEN R5-54 (s004): v002's solve
-from studies.v000_axisforge.v003_iso16281_load_zone import check as v003_check
+from studies.references.v_numerical.v000_axisforge.v002_shaft_stepped_gear import check as v002_check
+from studies.references.v_numerical.v000_axisforge.v002_shaft_stepped_gear.study import solve      # OPEN R5-54 (s004): v002's solve
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import check as v003_check
 
 from .construction import FA_OVER_FR, FLOATING, S_KEYS, SPANS_MM, axial_loads, build
 from .model import BEARING_TOL, EB, N_ELEMENTS, NEWTON, moment_balance, moment_on_shaft, solve_feedback

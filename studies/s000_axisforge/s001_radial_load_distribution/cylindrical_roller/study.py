@@ -40,7 +40,7 @@ from scipy.integrate import cumulative_trapezoid
 from scipy.interpolate import PchipInterpolator
 from scipy.optimize import brentq
 
-from studies.r00_analytical_references.r03_load_zone import (DELTA_P_OVER_DWE, K_LIGHT_ROLLER, n_eff_roller,
+from studies.references.r_analytical.r000_axisforge.r002_load_zone import (DELTA_P_OVER_DWE, K_LIGHT_ROLLER, n_eff_roller,
                                                               phi_roller, ring_roller, solve_ring_displacement,
                                                               stribeck_constant)
 

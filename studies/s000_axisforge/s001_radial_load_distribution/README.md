@@ -152,7 +152,7 @@ regime, not a rule A5).
 `s = 2 s_hat_p`): `F_hat` 0.1, 0.5, 2 (about `k` 0.03, 0.15, 0.6), `Z` 9-19 and 24, 30, 31 `s_hat_p` from 0 to 50,
 11 phases; N2c one ASSUMED geometry per envelope (`D_we / section` 0.55, gap 0.30).
 
-References: r03 (`studies/r00_analytical_references/r03_load_zone`): `sjovall_integrals` (Eq. 7.20),
+References: r03 (`studies/references/r_analytical/r000_axisforge/r002_load_zone`): `sjovall_integrals` (Eq. 7.20),
 `solve_ring_displacement` + `ring_load_distribution` (Eqs 7.16-7.17; optional `law=` callable for an element law that
 is not a power), `stribeck_constant` (Eqs 7.23, 7.25); the profiled roller of D5: `phi_roller`, `n_eff_roller`,
 `K_LIGHT_ROLLER`, `DELTA_P_OVER_DWE` (0.0007), `ring_roller(s_hat_p, F_hat)` (the continuous ring); r02

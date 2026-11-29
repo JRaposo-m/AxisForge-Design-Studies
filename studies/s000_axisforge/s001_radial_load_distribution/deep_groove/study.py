@@ -29,8 +29,8 @@ from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.con
 from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.validation import check_bearing_ready
 import numpy as np
 
-from studies.r00_analytical_references.r02_hertz_contact.hertz import hertz
-from studies.r00_analytical_references.r03_load_zone import (ring_load_distribution, sjovall_integrals,
+from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact.hertz import hertz
+from studies.references.r_analytical.r000_axisforge.r002_load_zone import (ring_load_distribution, sjovall_integrals,
                                                               solve_ring_displacement)
 
 from studies.outputs.l000_axisforge.plots import bearing_loads as plots

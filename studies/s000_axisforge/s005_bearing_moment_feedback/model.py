@@ -60,9 +60,9 @@ from axisforge.core.loads import DistributedRadialLoad, ExternalMoment, LoadPlan
 from numerical_solvers import NewtonOptions, newton
 from studies.s000_axisforge.s004_bearing_compliance import (DISPLACEMENT_SIGN, rigid_line, ring_displacement,
                                                             support_force)
-from studies.v000_axisforge.v001_shaft_uniform.check import node_value
-from studies.v000_axisforge.v002_shaft_stepped_gear import THEORIES
-from studies.v000_axisforge.v002_shaft_stepped_gear.study import solve      # OPEN R5-54 (s004): v002's solve
+from studies.references.v_numerical.v000_axisforge.v001_shaft_uniform.check import node_value
+from studies.references.v_numerical.v000_axisforge.v002_shaft_stepped_gear import THEORIES
+from studies.references.v_numerical.v000_axisforge.v002_shaft_stepped_gear.study import solve      # OPEN R5-54 (s004): v002's solve
 
 __all__ = ["moment_on_shaft", "with_moments", "pin_flexibility", "solve_feedback", "moment_balance", "NEWTON",
            "BEARING_TOL", "M_UNIT_NMM", "MZ_LABEL", "EB", "N_ELEMENTS"]

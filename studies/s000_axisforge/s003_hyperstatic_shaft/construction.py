@@ -29,8 +29,8 @@ import numpy as np
 from axisforge.core.loads import RadialLoad
 
 from studies.s000_axisforge.s001_bearing_clearance_and_contact_angle import deep_groove
-from studies.v000_axisforge.v005_shaft_three_supports import three_support_shaft
-from studies.v000_axisforge.v005_shaft_three_supports.construction import SUPPORTS_MM
+from studies.references.v_numerical.v000_axisforge.v005_shaft_three_supports import three_support_shaft
+from studies.references.v_numerical.v000_axisforge.v005_shaft_three_supports.construction import SUPPORTS_MM
 
 __all__ = ["shaft", "bearings", "SUPPORTS_MM", "X_MIDDLE_MM", "X_GEAR_MM", "P_N", "S_MM", "E_UM", "N_ELEMENTS"]
 

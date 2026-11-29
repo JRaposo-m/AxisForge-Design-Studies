@@ -17,10 +17,10 @@ from axisforge.outputs._format import format_table, write_records_csv
 from studies.outputs.common.plots.convergence import newton_history
 from studies.outputs.l000_axisforge.plots import shaft as plots
 from studies.s000_axisforge.s006_mesh_misalignment import bearing_tilts, gear_station, line_of_action
-from studies.v000_axisforge.v001_shaft_uniform.check import node_value, reference, section
-from studies.v000_axisforge.v002_shaft_stepped_gear import THEORIES, along_shaft, check
-from studies.v000_axisforge.v002_shaft_stepped_gear.study import solve      # OPEN R5-54: v002's settled solve
-from studies.v000_axisforge.v003_iso16281_load_zone import check as v003_check
+from studies.references.v_numerical.v000_axisforge.v001_shaft_uniform.check import node_value, reference, section
+from studies.references.v_numerical.v000_axisforge.v002_shaft_stepped_gear import THEORIES, along_shaft, check
+from studies.references.v_numerical.v000_axisforge.v002_shaft_stepped_gear.study import solve      # OPEN R5-54: v002's settled solve
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import check as v003_check
 
 from .construction import FLOATING, LOAD_FACTORS, POSITIONS, S_MM, SPAN_MM, TORQUE_REF_NM, bearings, shaft
 from .model import DISPLACEMENT_SIGN, TOL_PSI_RAD, coupled_tilt, rigid_line, ring_displacement

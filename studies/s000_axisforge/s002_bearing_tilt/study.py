@@ -17,7 +17,7 @@ from axisforge.outputs.solvers.bearings.load_distribution import load_distributi
 from studies.outputs.l000_axisforge.plots import bearing_loads as plots
 from studies.s000_axisforge.s001_bearing_clearance_and_contact_angle import (BALANCE_RTOL, load_node, records,
                                                                              solve_bearing)
-from studies.v000_axisforge.v003_iso16281_load_zone import check as v003_check
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import check as v003_check
 
 from .construction import FA_OVER_FR, FR_N, PSI_BALL_MRAD, PSI_ISO_LIMIT_MRAD, PSI_ROLLER_MRAD, bearings
 

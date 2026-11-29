@@ -16,10 +16,10 @@ from slippy_bridge.contact import hertz
 
 from numerical_solvers import RichardsonOptions, richardson
 from studies.outputs.l100_dry_contact.plots import contact as plots
-from studies.v100_dry_contact.v101_hertz_point import pressure_cuts
-from studies.v000_axisforge.v003_iso16281_load_zone import r02_bodies
-from studies.v100_dry_contact.v105_ball_contacts import check as v105_check
-from studies.v100_dry_contact.v105_ball_contacts import series_records
+from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import pressure_cuts
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import r02_bodies
+from studies.references.v_numerical.v100_dry_contact.v105_ball_contacts import check as v105_check
+from studies.references.v_numerical.v100_dry_contact.v105_ball_contacts import series_records
 
 from .construction import B_OVER_H, B_OVER_H_LEVELS, DELTA_FACTORS, FR_N, SPAN, contacts
 from .model import bem_law, fit_power_law, solve_at_approach

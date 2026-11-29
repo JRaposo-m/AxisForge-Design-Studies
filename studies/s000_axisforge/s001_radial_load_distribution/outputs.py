@@ -34,7 +34,7 @@ from axisforge.outputs._format import read_records_csv, write_records_csv
 
 from studies.outputs.l000_axisforge.plots import bearing_loads as plots
 from studies.outputs.l000_axisforge.reports.application_report import application_report
-from studies.r00_analytical_references.r03_load_zone import sjovall_integrals
+from studies.references.r_analytical.r000_axisforge.r002_load_zone import sjovall_integrals
 
 from .evaluation import TOLERANCES, Rules, jr_line, named_constants, phi_zone_at_st
 

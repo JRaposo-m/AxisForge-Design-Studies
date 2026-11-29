@@ -1,7 +1,8 @@
 """
 Every case package imports, and the layer law holds where an import test can see it (D-0036).
 
-- A case package is ``studies/<level>/<case>/`` with an ``__init__.py``; it is imported through
+- A case package is ``studies/s<level>/<case>/``, ``studies/references/r_analytical/r<series>/<case>/`` or
+  ``studies/references/v_numerical/v<level>/<case>/`` with an ``__init__.py``; it is imported through
   its public API. Case folders without ``__init__.py`` (not migrated yet) are not imported.
 - An r module (rule 13 of the D-0036 amendment, AST scan) imports nothing from ``studies`` (no other case, no
   outputs) and only NumPy, SciPy and the standard library, plus the library functions of ``R_VERIFIED``:
@@ -29,15 +30,19 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 STUDIES = ROOT / "studies"
-R_LEVEL = STUDIES / "r00_analytical_references"
+R_LEVEL = STUDIES / "references" / "r_analytical"
+V_LEVEL = STUDIES / "references" / "v_numerical"
 ALLOWED_IN_R = {"numpy", "scipy", "__future__"} | set(sys.stdlib_module_names)
 LIBRARIES = {"axisforge", "slippy", "slippy_bridge"}
 R_VERIFIED = {   # r case -> {library function it may import: date José verified it} (rule 13)
-    "r02_hertz_contact": {"slippy.contact.hertz.hertz_full": "2026-10-27"},   # against Johnson / Hamrock-Brewe
+    "r101_hertz_contact": {"slippy.contact.hertz.hertz_full": "2026-10-27"},   # against Johnson / Hamrock-Brewe
 }
 
-# cases sit in the r / v / s level folders; studies/outputs holds plot and report models, not cases
-CASES = sorted(p.parent for p in STUDIES.glob("*/*/__init__.py") if p.parents[1].name != "outputs")
+# cases: s<level>/<case>/, references/r_analytical/r<series>/<case>/, references/v_numerical/v<level>/<case>/;
+# studies/outputs holds plot and report models, not cases
+CASES = sorted([p.parent for p in STUDIES.glob("s*/*/__init__.py")]
+               + [p.parent for p in R_LEVEL.glob("*/*/__init__.py")]
+               + [p.parent for p in V_LEVEL.glob("*/*/__init__.py")])
 
 
 def _imports(path: pathlib.Path):
@@ -54,7 +59,7 @@ def _imports(path: pathlib.Path):
 
 def _r_modules():
     """Every module of an r case, its tests excluded."""
-    return sorted(p for p in R_LEVEL.glob("r*/**/*.py") if "tests" not in p.relative_to(R_LEVEL).parts)
+    return sorted(p for p in R_LEVEL.glob("r*/r*/**/*.py") if "tests" not in p.relative_to(R_LEVEL).parts)
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c.name for c in CASES])
@@ -72,7 +77,7 @@ def test_r_module_imports_no_study(path):
 
 @pytest.mark.parametrize("path", _r_modules(), ids=lambda p: p.relative_to(R_LEVEL).as_posix())
 def test_r_module_imports_only_numpy_scipy_stdlib_and_verified_functions(path):
-    verified = R_VERIFIED.get(path.relative_to(R_LEVEL).parts[0], {})
+    verified = R_VERIFIED.get(path.relative_to(R_LEVEL).parts[1], {})
     bad = [f"line {line}: {', '.join(dotted)}" for name, level, line, dotted in _imports(path)
            if level == 0 and name not in ALLOWED_IN_R and name != "studies"
            and not (name in LIBRARIES and all(d in verified for d in dotted))]
@@ -85,13 +90,14 @@ def test_r_module_imports_only_numpy_scipy_stdlib_and_verified_functions(path):
 # option C): s case -> {r case: (reason, date)}.
 S_USES_R = {
     "s001_radial_load_distribution": {
-        "r02_hertz_contact": ("exact Hertz cp of the ball contacts (C6, F6, N3) and the 4200 MPa check of C0; "
+        "r101_hertz_contact": ("exact Hertz cp of the ball contacts (C6, F6, N3) and the 4200 MPa check of C0; "
                               "through v003 later (option B)", "2026-11-27"),
-        "r03_load_zone": ("the analytical load zone studied: master curve D2, continuous ring and roller law D5, "
+        "r002_load_zone": ("the analytical load zone studied: master curve D2, continuous ring and roller law D5, "
                           "phase sweep and band of N2; the judge C1, C3, C7 through v003 later (option B)",
                           "2026-11-27"),
     },
 }
+R_PREFIX = "studies.references.r_analytical."
 S_LEVEL = sorted(p for p in STUDIES.glob("s*") if p.is_dir())
 
 
@@ -106,9 +112,8 @@ def test_s_module_imports_an_r_only_as_the_written_exception(path):
     case = path.relative_to(STUDIES).parts[1]
     allowed = S_USES_R.get(case, {})
     bad = [f"line {line}: {d}" for _, _, line, dotted in _imports(path) for d in dotted
-           if d.startswith("studies.r00_analytical_references.")
-           and d.split(".")[2] not in allowed]
-    assert not bad, (f"{path.name} imports r00 directly {bad}: an s case reaches an r through a v (D-0036), or José "
+           if d.startswith(R_PREFIX) and (d.split(".") + [""])[4] not in allowed]
+    assert not bad, (f"{path.name} imports an r directly {bad}: an s case reaches an r through a v (D-0036), or José "
                      f"rules an exception (the r is the model studied) and it is added to S_USES_R with the date")
 
 

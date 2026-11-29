@@ -9,7 +9,7 @@ from studies.s000_axisforge.s003_hyperstatic_shaft import ball_loads, bearings, 
 from studies.s000_axisforge.s003_hyperstatic_shaft.construction import P_N, SUPPORTS_MM, X_GEAR_MM, X_MIDDLE_MM
 from studies.s000_axisforge.s003_hyperstatic_shaft.study import (EI_NMM2, TOL_HERTZ, hertz_judge, hertz_K, law_check,
                                                                  linear_limit, stiff_limit)
-from studies.v000_axisforge.v005_shaft_three_supports.study import EB, hertz_problem
+from studies.references.v_numerical.v000_axisforge.v005_shaft_three_supports.study import EB, hertz_problem
 
 N = 27                                     # coarse mesh: supports (10, 110, 260) and gear (60) on 10 mm nodes
 

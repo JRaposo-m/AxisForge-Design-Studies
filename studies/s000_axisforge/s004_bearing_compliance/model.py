@@ -47,7 +47,7 @@ import math
 import numpy as np
 
 from studies.s000_axisforge.s001_bearing_clearance_and_contact_angle import load_node, records, solve_bearing
-from studies.v000_axisforge.v001_shaft_uniform.check import node_value, rigid_body
+from studies.references.v_numerical.v000_axisforge.v001_shaft_uniform.check import node_value, rigid_body
 
 __all__ = ["support_force", "ring_displacement", "rigid_line", "coupled_tilt", "TOL_PSI_RAD", "MAX_PASSES",
            "DISPLACEMENT_SIGN"]

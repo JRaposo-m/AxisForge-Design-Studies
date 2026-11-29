@@ -30,7 +30,7 @@ import math
 from axisforge.core.machine_elements.gears import CylindricalFamily, CylindricalGearData, Gear, GearPair
 from axisforge.core.mechanical_system import GearElement, PairStage, ResolvedTransmission, Transmission
 
-from studies.v000_axisforge.v001_shaft_uniform import uniform_shaft
+from studies.references.v_numerical.v000_axisforge.v001_shaft_uniform import uniform_shaft
 
 __all__ = ["stage", "gear_station", "shaft_length", "POSITIONS", "SPANS_MM", "BETAS_DEG", "MODULE_MM", "Z", "X",
            "FACE_WIDTH_MM", "ALPHA_N_DEG", "DIAMETER_MM", "TORQUE_NM", "SPEED_RPM", "PHI_DEG"]

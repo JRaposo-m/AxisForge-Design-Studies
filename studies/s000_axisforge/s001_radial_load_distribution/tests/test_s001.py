@@ -13,7 +13,7 @@ import pytest
 from axisforge.core.machine_elements.bearings.families.capacity import PointContactCapacityRadial
 from axisforge.outputs._format import read_records_csv
 
-from studies.r00_analytical_references.r02_hertz_contact.hertz import hertz
+from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact.hertz import hertz
 from studies.s000_axisforge.s001_radial_load_distribution import (CylindricalRollerInputs,
                                                                    CylindricalRollerStudy, DeepGrooveInputs,
                                                                    DeepGrooveStudy, outputs)
@@ -439,7 +439,7 @@ def test_reduced_roller_n1_end_to_end(tmp_path):
 
 # ------------------------------------------------------------------------------------------- N2 (r03)
 def test_2dof_ring_balances_and_equals_1dof_at_symmetric_phases():
-    from studies.r00_analytical_references.r03_load_zone import solve_ring_displacement
+    from studies.references.r_analytical.r000_axisforge.r002_load_zone import solve_ring_displacement
     for frac in (0.0, 1.0, 0.37):
         psi = N2.azimuths(9, frac)
         one = solve_ring_displacement(9.0, psi_rad=psi, K_n=1.0, n=1.5, clearance_m=2.0)
@@ -452,7 +452,7 @@ def test_2dof_ring_balances_and_equals_1dof_at_symmetric_phases():
 
 def test_band_phase0_is_the_discrete_sum():
     """At phase 0 the band member is Eq. 7.17 (j_r_discrete) over the continuous J_r: AxisForge's R1."""
-    from studies.r00_analytical_references.r03_load_zone import sjovall_integrals
+    from studies.references.r_analytical.r000_axisforge.r002_load_zone import sjovall_integrals
     eps = 0.3
     assert BALL.dev_at(eps, 9, 0.0) == pytest.approx(
         j_r_discrete(eps, 2 * np.pi * np.arange(9) / 9) / sjovall_integrals(eps)["J_r"] - 1.0, abs=1e-12)
@@ -484,7 +484,7 @@ def test_level_rejects_unknown_source():
 def test_roller_n2_laws_and_energy():
     """phi_fast = r03 phi_roller (1e-7); its energy is the integral of it; lamina_phi = AxisForge's law over
     c_L delta_p^(10/9) (C7a in the units of D5)."""
-    from studies.r00_analytical_references.r03_load_zone import phi_roller
+    from studies.references.r_analytical.r000_axisforge.r002_load_zone import phi_roller
     u = np.geomspace(1e-8, 1e5, 300)
     assert np.max(np.abs(CylindricalRollerStudy.phi_fast(u) / phi_roller(u) - 1.0)) <= 1e-7
     h = 1e-5

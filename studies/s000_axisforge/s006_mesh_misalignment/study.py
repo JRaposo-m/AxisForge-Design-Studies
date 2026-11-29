@@ -16,9 +16,9 @@ from axisforge.outputs._format import write_records_csv
 from axisforge.solvers.machine_elements.shaft.fem_solvers.global_solver.rigid_support import RigidSupportFEMSolver
 
 from studies.outputs.l000_axisforge.plots import shaft as plots
-from studies.v000_axisforge.v001_shaft_uniform.check import TOL_NODAL as TOL
-from studies.v000_axisforge.v001_shaft_uniform.check import node_value
-from studies.v000_axisforge.v002_shaft_stepped_gear import (THEORIES, along_shaft, check, gear_identities, mesh_judge,
+from studies.references.v_numerical.v000_axisforge.v001_shaft_uniform.check import TOL_NODAL as TOL
+from studies.references.v_numerical.v000_axisforge.v001_shaft_uniform.check import node_value
+from studies.references.v_numerical.v000_axisforge.v002_shaft_stepped_gear import (THEORIES, along_shaft, check, gear_identities, mesh_judge,
                                                             physical_couples, reference)
 
 from .construction import (ALPHA_N_DEG, FACE_WIDTH_MM, MODULE_MM, PHI_DEG, POSITIONS, SPANS_MM, TORQUE_NM, X, Z,

@@ -18,7 +18,7 @@ from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.con
 from axisforge.solvers.machine_elements.gears.contact import contact_inputs, load_sharing  # noqa: E402
 
 from cases import ball_6210 as case_6210, fzg_gears  # noqa: E402  (tests/ is on the pytest pythonpath)
-from studies.r00_analytical_references.r02_hertz_contact import hertz_point  # noqa: E402
+from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import hertz_point  # noqa: E402
 
 from slippy_bridge.contact.core.contact import Body, Contact, SweptCircleBody  # noqa: E402
 from slippy_bridge.contact.core.machine_elements.bearings import (AngularContactBallContact,  # noqa: E402

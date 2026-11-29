@@ -17,8 +17,8 @@ from slippy_bridge.contact import hertz
 
 from studies.outputs.l000_axisforge.plots.bearing_loads import load_zone_sweep
 from studies.outputs.l100_dry_contact.plots.contact import pressure_cut
-from studies.v100_dry_contact.v103_hertz_line import check as v103_check
-from studies.v100_dry_contact.v107_fzg_contact_path import check as v107_check
+from studies.references.v_numerical.v100_dry_contact.v103_hertz_line import check as v103_check
+from studies.references.v_numerical.v100_dry_contact.v107_fzg_contact_path import check as v107_check
 
 from .construction import TARGET_D_OVER_B, contact_at, contacts_near_end, edge_of, fzg_c40
 from .model import METRICS, grid_series, hertz_measures

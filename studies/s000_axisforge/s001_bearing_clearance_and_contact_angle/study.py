@@ -16,7 +16,7 @@ from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.con
 
 from studies.outputs.l000_axisforge.plots import bearing_loads as plots
 from studies.outputs.l100_dry_contact.plots import contact as contact_plots
-from studies.v000_axisforge.v003_iso16281_load_zone import check as v003_check
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import check as v003_check
 
 from .construction import ALPHA_0_DEG, FA_OVER_FR, FR_N, S_MM, angular_contact, cylindrical_roller, deep_groove
 from .model import load_node, records, solve_bearing

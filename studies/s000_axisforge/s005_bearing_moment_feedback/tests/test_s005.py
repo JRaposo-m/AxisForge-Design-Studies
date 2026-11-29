@@ -8,7 +8,7 @@ from studies.s000_axisforge.s004_bearing_compliance import coupled_tilt, ring_di
 from studies.s000_axisforge.s005_bearing_moment_feedback import (axial_loads, build, moment_balance, moment_on_shaft,
                                                                  pin_flexibility, solve_feedback, with_moments)
 from studies.s000_axisforge.s005_bearing_moment_feedback.model import BEARING_TOL, EB, N_ELEMENTS
-from studies.v000_axisforge.v002_shaft_stepped_gear.study import solve
+from studies.references.v_numerical.v000_axisforge.v002_shaft_stepped_gear.study import solve
 
 
 @pytest.fixture(scope="module")

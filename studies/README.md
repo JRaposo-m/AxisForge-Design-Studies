@@ -8,9 +8,13 @@ of D-0036 with its amendment of 2026-10-27; the reasons are in the vault (`01_De
 
 ```text
 studies/
-  r00_analytical_references/      r cases sit directly below the level folder
-    r01_beams/  r02_hertz_contact/  r03_load_zone/  r04_involute/  r05_ehl_film_and_rheology/
-  v000_axisforge/  v100_dry_contact/  ...   v cases, by level (0 AxisForge, 1 dry contact, 2 rough, 3 EHL, ...)
+  references/
+    r_analytical/                 r cases, in series folders (D-0036 amendment 2026-11-29)
+      r000_axisforge/    r001_beams/  r002_load_zone/  r003_involute/
+      r100_dry_contact/  r101_hertz_contact/
+      r300_lubrication/  r301_ehl_film_and_rheology/
+    v_numerical/                  v cases, by level (0 AxisForge, 1 dry contact, 2 rough, 3 EHL, ...)
+      v000_axisforge/  v100_dry_contact/  ...
   s000_axisforge/  s100_dry_contact/  ...   s cases, by level
   outputs/                        plot and report models (to come at run O1)
 ```

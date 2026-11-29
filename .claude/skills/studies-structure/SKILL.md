@@ -29,9 +29,9 @@ skill and `studies/README.md`, except two lines of that README not amended yet: 
 - Letters: **r** analytical reference (independent judge), **v** validation (AxisForge or SlipPY against a known
   answer), **s** study (open engineering question). Other letters only by a new decision.
 - Level = the highest physics the case uses: 0 AxisForge, 1 dry contact, 2 rough contact and wear, 3 lubrication,
-  4 system, 5 optimisation. Folders `v000_axisforge/`, `v100_dry_contact/`, `s000_axisforge/`, `s100_dry_contact/`, ...;
+  4 system, 5 optimisation. Folders `references/v_numerical/v000_axisforge/`, `references/v_numerical/v100_dry_contact/`, `s000_axisforge/`, `s100_dry_contact/`, ...;
   a level folder exists only when it holds a case.
-- Number inside its hundred (`s101_` to `s199_`); r cases sit directly below `r00_analytical_references/`
+- Number inside its hundred (`s101_` to `s199_`); r cases sit directly below `references/r_analytical/`
   (`r01_beams` ... `r05_ehl_film_and_rheology`).
 - Name: `<letter><NNN>_<what>` in English, snake case; a case is imported as `studies.<level>.<case>` and run as
   `python -m studies.<level>.<case>.study` (`studies/README.md`).
@@ -45,7 +45,7 @@ Every case is a small repository (amendment item 2): `README.md`, `__init__.py` 
 | letter | files beyond the common ones | source |
 |---|---|---|
 | r | one module of formulas with sources (a second past about 400 lines), `published/` tables, tests against the printed tables; no `study.py`, no `results/`, no notebook | `studies/README.md`; amendment item 8 |
-| v | `construction.py` (system unsolved), `check.py` (`check(system, ...)` -> comparison records, takes any system), `literature/` (published systems + `published/`), `study.py`, `notebook.py` + `notebook.ipynb` (jupytext pair, committed with outputs from a clean run) | amendment items 4, 7, 9; D-0022; e.g. `studies/v000_axisforge/v003_iso16281_load_zone/` |
+| v | `construction.py` (system unsolved), `check.py` (`check(system, ...)` -> comparison records, takes any system), `literature/` (published systems + `published/`), `study.py`, `notebook.py` + `notebook.ipynb` (jupytext pair, committed with outputs from a clean run) | amendment items 4, 7, 9; D-0022; e.g. `studies/references/v_numerical/v000_axisforge/v003_iso16281_load_zone/` |
 | s with a system (old template) | `construction.py`, `model.py`, `study.py` (or `study/` with `__main__.py` for several steps) | amendment item 7; `studies/README.md`; s002-s006 follow it and are to be redone; s101, s102 too, s103, s104 TO CONFIRM (studies status note) |
 | s without a system (new, s001) | `study.py` (whole-study CLI), `_base.py`, `study_levels.py`, `evaluation.py`, `outputs.py`, one sub-package per family with `inputs.py` (frozen dataclass) + `study.py` (family class + entry point); no `construction.py`, no `model.py` | D-0043 update item 2; s001 README section 4 |
 Open: whether the s001 shape becomes the template for every new s (also with a system) is not decided; D-0036 item 2

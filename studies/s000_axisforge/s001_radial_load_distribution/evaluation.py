@@ -23,7 +23,7 @@ from axisforge.core.machine_elements.bearings.families.capacity import (LineCont
 from scipy.optimize import brentq
 from scipy.special import ellipe
 
-from studies.r00_analytical_references.r03_load_zone import (ring_load_distribution, sjovall_integrals,
+from studies.references.r_analytical.r000_axisforge.r002_load_zone import (ring_load_distribution, sjovall_integrals,
                                                               stribeck_constant)
 
 RATING_SOURCES = ("input", "axisforge", "study")   # declared source of C and C0
