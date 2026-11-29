@@ -31,7 +31,10 @@ V_LEVEL = STUDIES / "references" / "v_numerical"
 ALLOWED_IN_R = {"numpy", "scipy", "__future__"} | set(sys.stdlib_module_names)
 LIBRARIES = {"axisforge", "slippy", "slippy_bridge"}
 R_VERIFIED = {   # r case -> {library function it may import: date José verified it} (rule 13)
-    "r101_hertz_contact": {"slippy.contact.hertz.hertz_full": "2026-10-27"},   # against Johnson / Hamrock-Brewe
+    # against Johnson / Hamrock-Brewe; stress closures from the SlipPY review-fixes-sr1 checks (José 2026-11-29)
+    "r101_hertz_contact": {"slippy.contact.hertz.hertz_full":
+                           "2026-10-27 (size, pressure); 2026-11-29 (stress closures: SlipPY review-fixes-sr1 checks "
+                           "SR1a-12, SR1a-21)"},
 }
 
 # cases: s<level>/<case>/, references/r_analytical/r<series>/<case>/, references/v_numerical/v<level>/<case>/;

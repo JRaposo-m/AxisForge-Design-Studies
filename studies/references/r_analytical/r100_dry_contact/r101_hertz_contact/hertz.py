@@ -18,10 +18,12 @@ import math
 import numbers
 from dataclasses import dataclass
 
+import numpy as np
+
 from slippy.contact.hertz import hertz_full
 
 __all__ = ["Validity", "HertzResult", "hertz", "hertz_point", "hamrock_brewe_fit", "SIZE_RATIO_MAX",
-           "ALPHA_FIT_MAX"]
+           "ALPHA_FIT_MAX", "line_stresses", "sphere_axis_stresses", "sphere_surface_stresses"]
 
 SIZE_RATIO_MAX = 0.1    # soft range: semi-axis / radius (P-02 policy; Johnson 1985 Sec. 4.2 only says 'much
                         # smaller than')
@@ -297,3 +299,99 @@ def hamrock_brewe_fit(alpha: float) -> dict:   # OPEN MG-04: dict as classes_and
             "E": 1.0 + q / alpha,                                       # Eq. (30)
             "F": math.pi / 2.0 + q * math.log(alpha),                   # Eq. (32)
             "validity": Validity(alpha <= ALPHA_FIT_MAX, "alpha", alpha)}
+
+
+# ---- subsurface stresses: hertz_full's closures (R_VERIFIED: stress closures verified by José 2026-11-29) ----
+
+def _principal_plane(s_xx, s_zz, t_xz, s_yy):
+    """Principal stresses of a plane field with ``s_yy`` principal: (s1, s2, s3), s1 >= s2 >= s3 [Pa]."""
+    c, r = (s_xx + s_zz) / 2.0, np.sqrt(((s_xx - s_zz) / 2.0) ** 2 + t_xz ** 2)
+    s = np.sort(np.stack(np.broadcast_arrays(c + r, c - r, s_yy)), axis=0)
+    return s[2], s[1], s[0]
+
+
+def _derived(s1, s2, s3):
+    """tau_max = (s1 - s3)/2 (the 3-D maximum shear) and von Mises from the principal stresses [Pa]."""
+    vm = np.sqrt(((s1 - s2) ** 2 + (s2 - s3) ** 2 + (s3 - s1) ** 2) / 2.0)
+    return {"s1": s1, "s2": s2, "s3": s3, "tau_max": (s1 - s3) / 2.0, "vm": vm}
+
+
+def line_stresses(result: HertzResult, x_m, z_m, nu: float) -> dict:
+    """Plane-strain stress field under a Hertz line contact (``hertz_full``'s ``stress_f`` closure).
+
+    McEwen's closed form of the field under ``p = p0 sqrt(1 - (x/b)^2)`` (Johnson 1985 Eqs (4.48a, b), (4.49a-c),
+    PDF p. 112-114; ``m`` has the sign of ``z``, ``n`` the sign of ``x``, Johnson p. 103: the SR1a-12 fix of SlipPY
+    70790ac), with ``s_yy = nu (s_xx + s_zz)`` along the line (plane strain).
+
+    Parameters
+    ----------
+    result : HertzResult
+        A line contact (``shape == "line"``); ``b_m`` is the half-width, ``p0_Pa`` the peak.
+    x_m, z_m : array_like
+        Position across the line (rolling direction) and depth below the surface (``z > 0``) [m].
+    nu : float
+        Poisson's ratio of the body whose field is wanted [-] (it enters ``s_yy`` only).
+
+    Returns
+    -------
+    dict
+        ``s_xx``, ``s_yy``, ``s_zz``, ``tau_xz`` (tension positive), the principal stresses ``s1 >= s2 >= s3``,
+        ``tau_max = (s1 - s3)/2`` and von Mises ``vm`` [Pa], arrays of the broadcast shape.
+    """
+    if result.shape != "line":
+        raise ValueError(f"line_stresses takes a line contact, got {result.shape!r}")
+    st = result.raw["stress_f"](np.asarray(x_m, dtype=float), np.asarray(z_m, dtype=float))
+    s_xx, s_zz, t_xz = st["sigma_x"], st["sigma_z"], st["tau_xz"]
+    s_yy = nu * (s_xx + s_zz)
+    return {"s_xx": s_xx, "s_yy": s_yy, "s_zz": s_zz, "tau_xz": t_xz,
+            **_derived(*_principal_plane(s_xx, s_zz, t_xz, s_yy))}
+
+
+def _body(result: HertzResult, body: int, shape: str) -> int:
+    if result.shape != shape:
+        raise ValueError(f"takes a {shape} contact, got {result.shape!r}")
+    if body not in (1, 2):
+        raise ValueError(f"body must be 1 or 2, got {body!r}")
+    return body - 1
+
+
+def sphere_axis_stresses(result: HertzResult, z_m, body: int = 1) -> dict:
+    """Stresses on the axis of a Hertz circular contact (``hertz_full``'s ``stress_z_axis_b_f`` closure).
+
+    Johnson 1985 Eq. (3.45a, b) (via ``hertz_full``): ``s_r = s_theta`` and ``s_z`` are principal on the
+    axis; ``tau_max = |s_z - s_r| / 2`` and ``vm = |s_z - s_r|``.
+
+    Parameters
+    ----------
+    result : HertzResult
+        A circular contact (``shape == "sphere"``).
+    z_m : array_like
+        Depth below the surface on the axis [m], > 0.
+    body : {1, 2}
+        The body whose Poisson's ratio is used (as given to :func:`hertz`).
+
+    Returns
+    -------
+    dict
+        ``s_r``, ``s_theta``, ``s_z``, ``tau_max``, ``vm`` [Pa] (tension positive).
+    """
+    k = _body(result, body, "sphere")
+    st = result.raw["stress_z_axis_b_f"][k](np.asarray(z_m, dtype=float))
+    s_r, s_t, s_z = st["sigma_r"], st["sigma_theta"], st["sigma_z"]
+    return {"s_r": s_r, "s_theta": s_t, "s_z": s_z, "tau_max": np.abs(s_z - s_r) / 2.0, "vm": np.abs(s_z - s_r)}
+
+
+def sphere_surface_stresses(result: HertzResult, r_m, body: int = 1) -> dict:
+    """Stresses on the surface of a Hertz circular contact (``hertz_full``'s ``stress_surface_axis_b_f``).
+
+    Johnson 1985 Eq. (3.43a-c), PDF p. 62 (via ``hertz_full``; the centre limit ``s_r = s_theta = -(1 + 2 nu) p0/2``,
+    Johnson p. 94, SR1a-21). Inside ``r <= a`` only; outside the closure returns 0 (Johnson's (3.44) is not coded).
+
+    Returns
+    -------
+    dict
+        ``s_r``, ``s_theta``, ``s_z`` [Pa] (tension positive) at the radii ``r_m`` [m].
+    """
+    k = _body(result, body, "sphere")
+    st = result.raw["stress_surface_axis_b_f"][k](np.asarray(r_m, dtype=float))
+    return {"s_r": st["sigma_r"], "s_theta": st["sigma_theta"], "s_z": st["sigma_z"]}

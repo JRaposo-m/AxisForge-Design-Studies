@@ -13,6 +13,12 @@ and r02 both run `hertz_full`. Not the same call: r02 passes `root_error = 1e-12
 SlipPY's 1e-6, so the two differ by up to 6.5e-8 relative (OPEN RC-01); a v101 tolerance below about
 1e-7 between them would test that setting, not Hertz.
 
+Since 2026-11-29 (code run `references_restructure_code`) r101 also gives the **subsurface stress fields** of
+the Hertz line and circular contacts, through the same `hertz_full` closures (`stress_f`, `stress_z_axis_b_f`,
+`stress_surface_axis_b_f`; José verified them on 2026-11-29 from the SlipPY `review-fixes-sr1` checks SR1a-12
+(line field vs Johnson App. 4, after the K1 fix 70790ac) and SR1a-21 (sphere surface), the date is in
+`R_VERIFIED`). They are the analytical judge of v108 (numerical superposition), with r102 (Love patch).
+
 ## 2. Sources
 | Key | What | Equation / table | PDF page |
 |---|---|---|---|
@@ -33,6 +39,15 @@ SlipPY's 1e-6, so the two differ by up to 6.5e-8 relative (OPEN RC-01); a v101 t
 Every equation number and page checked on the scans (R1b librarian, `_evidence/R1b_librarian.md`); DLMF
 19.25.1 unverified (the identities hold numerically to about 1e-13).
 Book page = PDF page - 10; HamrockBrewe1983 journal page = PDF page + 170.
+
+Stress fields (2026-11-29):
+| Key | What | Equation / table | PDF page |
+|---|---|---|---|
+| Johnson1985 | line contact field (McEwen): m, n with the signs of z and x | (4.48a, b), (4.49a-c); p. 103 for the signs | 112-114 |
+| Johnson1985 | (tau1)max = 0.30 p0 at z = 0.78 a; Table 4.1 line limit 0.300 at 0.785 | (4.47); Table 4.1 | 112; 109 |
+| Johnson1985 | max tau_zx = 0.25 p0 at (+-0.87 a, 0.50 a) | Sec. 9.2(b) | 299 |
+| Johnson1985 | subsurface stresses under p (tables 1-3) | Appendix 4 | 439 |
+| Johnson1985 | circle: surface (3.43), axis (3.45); tau_max 0.31 p0 at 0.48 a (nu 0.3) | Sec. 3.4 | 62 (3.43); (3.45) page to confirm |
 
 ## 3. Scope and validity
 - Elastic isotropic half-spaces, smooth and frictionless surfaces, normal load only, no adhesion. Each
@@ -108,6 +123,14 @@ here; an r imports no other r (each defines the same four fields).
   only, OPEN RD-09) and `root_error = ROOT_ERROR = 1e-12` (SlipPY's default 1e-6 leaves up to 6.5e-8
   relative on a, b, p0, delta; 1e-12 leaves 6e-12: OPEN RC-01).
 
+Stress fields (tension positive, Pa; x across the line / radial, z depth > 0):
+```python
+line_stresses(result, x_m, z_m, nu) -> dict             # s_xx, s_yy = nu (s_xx + s_zz), s_zz, tau_xz, s1, s2, s3,
+                                                        # tau_max = (s1 - s3)/2, vm   (result.shape == "line")
+sphere_axis_stresses(result, z_m, body=1) -> dict       # s_r = s_theta, s_z, tau_max, vm   ("sphere")
+sphere_surface_stresses(result, r_m, body=1) -> dict    # s_r, s_theta, s_z for r <= a      ("sphere")
+```
+
 ### Inputs by hand and from AxisForge
 Every row: SI, radii signed as above. AxisForge gives mm and MPa: the caller multiplies radii by 1e-3
 and moduli (`e1`, `e2` on a bearing assembled with ISO/TS 16281 contact) by 1e6.
@@ -147,6 +170,10 @@ Rounding: Table 2 `sigma_max_bar` at alpha 1.25 is printed 0.440e+05 N/cm^2, Eqs
 fits give 0.439499e+05 (0.0003 % below the rounding boundary 0.4395e+05): checked to one unit of the last digit.
 Not held: Table 5 and the 0.01 <= alpha < 1 branch.
 
+`published/johnson1985_line_subsurface.csv`: Johnson 1985 Appendix 4 tables 1-3 (normal pressure, 3 x 64
+values) and the maxima of (4.47), Table 4.1 and Sec. 9.2(b), copied unchanged from the tag `studies-pre-sweep`
+(`v100_dry_contact/v101_hertz_line_subsurface/reference_values.csv`, rows V-SUB-02, read from the page images).
+
 ## 6. Criteria (`tests/test_r02.py`)
 | ID | Quantity | Role | Tolerance |
 |---|---|---|---|
@@ -165,6 +192,16 @@ Not held: Table 5 and the 0.01 <= alpha < 1 branch.
 | C13 | domain and type errors raise (hertz_full's pass through; its 'bug' message at three angles and the swapped-axes workaround, RD-03); a line has `a_m = inf` (line along x, ratio above 1e5); the per-body size ratio is a record | validity | exact / rel 1e-10 |
 | C14 | `hertz` (`hertz_full`) against the exact solution of the tests (own curvature-tensor sum, Carlson `R_D`), a, b, p0, delta, 19 contacts (12 of R1c at angle 0, 5 at an angle, 2 in a groove); `Rx_rel`, `Ry_rel`, `R_e` against the eigenvalues | check of `hertz_full` | rel 1e-10 (reached 6.0e-12) / 1e-12 |
 | C15 | orientation: `alpha_rad`, `-beta_rad` on the eigenvector of the smaller relative curvature (8 contacts); `raw["pressure_f"]` axes for transform 0, 1, 2 (OPEN RD-04) | check of `hertz_full` | 1e-12 / 1e-4 (angle grid) |
+
+Stress fields (`tests/test_r101_stresses.py`, 2026-11-29), `LINE` = the C7 rollers, `BALL` = 12.7 mm on a flat, 500 N:
+| ID | Quantity | Tolerance |
+|---|---|---|
+| S1 | App. 4 tables 1-3 at +x and -x (192 x 2 points); tau_xz odd in x | half a unit of the last printed digit; **3 printed values XFAIL** (table 1 z/a 0.2, x/a 0.4: 0.591 vs 0.59164; table 1 z/a 2.0, x/a 0.4: 0.034 vs 0.03452; table 2 z/a 0.6, x/a 0.2: 0.834 vs 0.83476; finding RR-11) |
+| S2 | (tau1)max on the axis = 0.300 p0, at hertz_full's own Deeg depth; the printed depths 0.78 a / 0.785 b are **XFAIL** (closed form 0.786 b) | half a unit / 2e-5 |
+| S3 | max tau_zx = 0.25 p0 at (0.87 a, 0.50 a); the mirror point has the opposite sign (SR1a-12) | half a unit (+ grid step) |
+| S4 | surface: s_zz = s_xx = -p(x) | 1e-6 p0 |
+| S5 | circle axis: tau_max 0.31 p0 at 0.48 a (nu 0.3); s_z -> -p0, s_r -> -(1 + 2 nu) p0 / 2 at z -> 0 | half a unit; rel 1e-6 |
+| S6 | circle surface: centre -(1 + 2 nu) p0 / 2 (SR1a-21); r = a: s_r = -s_theta = (1 - 2 nu) p0 / 3 | rel 1e-12 |
 
 ## 7. Depends on
 SlipPY `slippy.contact.hertz.hertz_full` (branch `local-fixes`, commit `df5916c`, `pip install -e ..\slippy`)
