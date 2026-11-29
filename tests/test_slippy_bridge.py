@@ -2213,3 +2213,62 @@ def test_fzg_c40_radial_force(stage, F_r_printed_N):
     T1_Nm = cc.WHEEL_TORQUE_NM[stage] * pair.gear1.z / pair.gear2.z            # CSV L168/178/188, on the wheel
     F_r_N = cc.FAMILY.mesh_forces(pair, T1_Nm, rot1=+1).F_r_N
     assert F_r_N == pytest.approx(F_r_printed_N, abs=0.5)
+
+
+# ---- subsurface_stress (v108; José 2026-11-29) ------------------------------------------------------------------
+
+def test_subsurface_stress_one_cell_is_love_through_slippy_kernels():
+    """One loaded cell: the field at the cell centre lags equals SlipPY's kernel there, on the bridge axes (xx along
+    array axis 0, xz the rolling-plane shear); dx != dy keeps the axes apart (v108 K1, K2 against r102)."""
+    from slippy.core._elastic_sub_surface_stresses import normal_conv_kernels
+
+    from slippy_bridge.contact import subsurface_stress
+    d0, d1, nu = 2e-6, 1e-6, 0.3
+    p = np.zeros((5, 4))
+    p[2, 1] = 1.0
+    f = subsurface_stress(p, d0, d1, [1.5e-6], nu, components=("xx", "yy", "xz", "yz"))
+    k = normal_conv_kernels((10, 8), [1.5e-6], (d0, d1), 1.0, nu)        # lag 0 at index (4, 3)
+    # node (3, 1): lag (+1, 0) along axis 0 (bridge x)
+    assert f["xx"][0, 3, 1] == pytest.approx(k["yy"][0, 5, 3], abs=1e-15)
+    assert f["yy"][0, 3, 1] == pytest.approx(k["xx"][0, 5, 3], abs=1e-15)
+    assert f["xz"][0, 3, 1] == pytest.approx(k["yz"][0, 5, 3], abs=1e-15)
+    assert f["yz"][0, 3, 1] == pytest.approx(k["xz"][0, 5, 3], abs=1e-15)
+    assert f["xz"][0, 3, 1] == pytest.approx(-f["xz"][0, 1, 1], abs=1e-15)     # odd in x: a convolution
+
+
+def test_subsurface_stress_is_linear_in_p_and_sections_agree():
+    from slippy_bridge.contact import subsurface_stress
+    rng = np.random.default_rng(1)
+    p1, p2 = rng.random((6, 5)), rng.random((6, 5))
+    z = [0.0, 1e-6, 3e-6]
+    f1, f2 = subsurface_stress(p1, 1e-6, 1e-6, z, 0.3), subsurface_stress(p2, 1e-6, 1e-6, z, 0.3)
+    f12 = subsurface_stress(2 * p1 + p2, 1e-6, 1e-6, z, 0.3, components=("xx", "zz", "xy"))
+    for k in ("xx", "zz", "xy"):
+        np.testing.assert_allclose(f12[k], 2 * f1[k] + f2[k], rtol=0, atol=1e-13)
+    sec = subsurface_stress(p1, 1e-6, 1e-6, z, 0.3, components=("vm", "xz"), section=(1, 2))
+    np.testing.assert_allclose(sec["vm"], f1["vm"][:, :, 2], rtol=0, atol=1e-13)
+    assert sec["z"][0] == pytest.approx(1e-12) and sec["vm"].shape == (3, 6)
+
+
+def test_subsurface_stress_symmetry_of_an_even_pressure():
+    """p even in x and y (v108 S1): normal stresses even, xz odd in x, yz odd in y, xy odd in both, to 1e-12."""
+    from slippy_bridge.contact import subsurface_stress
+    x = np.arange(-6, 7) * 1e-6
+    X, Y = np.meshgrid(x, np.arange(-4, 5) * 1e-6, indexing="ij")
+    p = np.clip(1 - (X / 5e-6) ** 2 - (Y / 3e-6) ** 2, 0, None) ** 0.5
+    f = subsurface_stress(p, 1e-6, 1e-6, [1e-6, 4e-6], 0.3)
+    flip = {"xx": (1, 1), "yy": (1, 1), "zz": (1, 1), "xz": (-1, 1), "yz": (1, -1), "xy": (-1, -1),
+            "vm": (1, 1), "tau_max": (1, 1)}
+    for k, (sx, sy) in flip.items():
+        g, scale = f[k], np.abs(f[k]).max()
+        np.testing.assert_allclose(g[:, ::-1, :], sx * g, rtol=0, atol=1e-12 * scale)
+        np.testing.assert_allclose(g[:, :, ::-1], sy * g, rtol=0, atol=1e-12 * scale)
+
+
+def test_subsurface_stress_refuses_bad_input():
+    from slippy_bridge.contact import subsurface_stress
+    for kwargs in (dict(p=np.ones(3)), dict(d0=0.0), dict(z=[-1e-6]), dict(components=("tresca",)),
+                   dict(section=(2, 0))):
+        args = dict(p=np.ones((3, 3)), d0=1e-6, d1=1e-6, z=[1e-6], nu=0.3) | kwargs
+        with pytest.raises(ValueError):
+            subsurface_stress(**args)

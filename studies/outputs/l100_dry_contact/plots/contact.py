@@ -1,4 +1,4 @@
-"""Figures of one dry contact against its Hertz reference: error sweeps and pressure cuts.
+"""Figures of one dry contact against its Hertz reference: error sweeps, pressure cuts and stress sections.
 
 Every function takes records (``list[dict]``, units in the keys), draws with the paper style
 (``common.style.PAPER``) and writes one PNG to ``results_dir`` named
@@ -17,7 +17,7 @@ from matplotlib.lines import Line2D
 from ...common.figures import MARKERS, figure_path, save
 from ...common.style import PAPER
 
-__all__ = ["relative_errors", "pressure_cut", "load_approach"]
+__all__ = ["relative_errors", "pressure_cut", "load_approach", "stress_section"]
 
 def relative_errors(records: list[dict], results_dir, case: str, *, x: str, x_label: str, variant: str = "",
                     log_x: bool = True, caption: str = "", slope: float | None = None) -> Path:
@@ -196,3 +196,53 @@ def load_approach(records: list[dict], results_dir, case: str, *, slope: float =
         ax.set_ylabel(r"normal load $Q$ [N]")
         ax.legend(fontsize=6, loc="upper left")
         return save(fig, figure_path(results_dir, case, "contact", "load_approach", variant), caption)
+
+
+def stress_section(records: list[dict], results_dir, case: str, *, component: str, label: str, variant: str = "",
+                   caption: str = "") -> Path:
+    """Subsurface stress on a section: the closed form, the numerical field and their difference.
+
+    Shows: three panels of filled contours over ``x/a`` (abscissa) and ``z/a`` (depth, downwards) of one stress
+    component divided by ``p0``: (a) the closed form (a formula), (b) the numerical field, (c) numerical minus
+    closed form on its own colour scale. Panels (a) and (b) share one colour scale.
+
+    Parameters
+    ----------
+    records : list of dict
+        One per section node: ``x_over_a``, ``z_over_a`` [-], ``closed`` and ``numerical`` (the component / p0)
+        [-]. The nodes form a full grid (every ``x_over_a`` at every ``z_over_a``).
+    results_dir, case, variant, caption
+        As :func:`relative_errors`.
+    component : str
+        Short name in the file name (``tau_max``, ``vm``, ...).
+    label : str
+        Colour-bar label of the component, e.g. ``r"$\tau_{max}/p_0$"``.
+
+    Returns
+    -------
+    Path
+        ``<case>_contact_stress_section_<component>[_<variant>].png``. Called by v108.
+    """
+    xs = sorted({r["x_over_a"] for r in records})
+    zs = sorted({r["z_over_a"] for r in records})
+    index = {(r["x_over_a"], r["z_over_a"]): r for r in records}
+    grid = {k: np.array([[index[(x, z)][k] for x in xs] for z in zs]) for k in ("closed", "numerical")}
+    X, Z = np.meshgrid(xs, zs)
+    with plt.style.context(PAPER):
+        fig, axes = plt.subplots(1, 3, sharey=True, figsize=(7.0, 2.6), layout="constrained")
+        lo = min(grid["closed"].min(), grid["numerical"].min())
+        hi = max(grid["closed"].max(), grid["numerical"].max())
+        levels = np.linspace(lo, hi, 13)
+        for ax, key, title in zip(axes[:2], ("closed", "numerical"), ("(a) closed form", "(b) numerical")):
+            cs = ax.contourf(X, Z, grid[key], levels=levels, cmap="viridis")
+            ax.set_xlabel(f"$x/a$\n{title}")
+        fig.colorbar(cs, ax=axes[:2], label=label, shrink=0.9)
+        diff = grid["numerical"] - grid["closed"]
+        m = max(abs(diff.min()), abs(diff.max()), 1e-300)
+        cd = axes[2].contourf(X, Z, diff, levels=np.linspace(-m, m, 13), cmap="RdBu_r")
+        axes[2].set_xlabel("$x/a$\n(c) numerical - closed form")
+        fig.colorbar(cd, ax=axes[2], label="difference / $p_0$", shrink=0.9, format="%.1e")
+        axes[0].set_ylabel("$z/a$")
+        axes[0].invert_yaxis()
+        return save(fig, figure_path(results_dir, case, "contact", "stress_section", component
+                                     + ("_" + variant if variant else "")), caption)

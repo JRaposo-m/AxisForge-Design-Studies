@@ -1,0 +1,14 @@
+case,quantity,unit,value,printed_page,kind,resolution,note
+RC-Love1929-01 strip x=0 z=a,sigma_xx/p,-,-0.18169,389,computed,derived from printed eq 2.6(3),theta1=3pi/4 theta2=pi/4; -(pi-2)/(2pi)
+RC-Love1929-01 strip x=0 z=a,sigma_zz/p,-,-0.81831,389,computed,derived from printed eq 2.6(3),-(pi+2)/(2pi)
+RC-Love1929-01 strip x=0 z=a,sigma_zx/p,-,0,389,computed,derived from printed eq 2.6(3),
+RC-Love1929-01 strip,max principal stress difference/p,-,0.637,419,printed,as printed,(2/pi) on the semicircle through the strip edges
+RC-Love1929-02 circle axis sigma=1/4,max S/p,-,0.689,418,printed,as printed,at z/a=0.620 (13z^2=5a^2)
+RC-Love1929-02 circle axis sigma=1/4,max sigma_rr/p (tension),-,0.0109,415,printed,as printed,at z/a=sqrt(5)=2.236; printed formula (2) gives 0.01073
+RC-Love1929-02 circle axis sigma=1/4,z/a where sigma_rr changes sign,-,1.448,415,printed,as printed,
+RC-Love1929-03 Table VI k->0,max S/p,-,0.723,418,printed,as printed,phi 71 deg; rho/a 1; z/a 0
+RC-Love1929-03 Table VI k=sin5,max S/p,-,0.714,418,printed,as printed,phi 67 deg; rho/a 0.934; z/a 0.156
+RC-Love1929-03 Table VI k=sin15,max S/p,-,0.704,418,printed,as printed,phi 56 deg; rho/a 0.742; z/a 0.383
+RC-Love1929-03 Table VI k=sin30,max S/p,-,0.695,418,printed,as printed,phi 44 deg; rho/a 0.446; z/a 0.536
+RC-Love1929-03 Table VI k=sin50,max S/p,-,0.690,418,printed,as printed,phi 37 deg; rho/a 0.184; z/a 0.615
+RC-Love1929-03 Table VI k->1,max S/p,-,0.689,418,printed,as printed,phi 32 deg; rho/a 0; z/a 0.620

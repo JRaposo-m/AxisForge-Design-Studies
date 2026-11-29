@@ -46,7 +46,8 @@ contact area from `contact_nodes`, not from `loads_z > 0`.
 - Reynolds steps: `time_step = 0` until K2 / SRF-01 is fixed.
 - A step with a sub-model: SRF-06 makes the data check raise; use `model.solve(skip_data_check=True)` and say so.
 - Set `NUMBA_CACHE_DIR` before importing slippy if the SlipPY tree must stay clean (SR1b-O5).
-- Do not use the `SubsurfaceStress` sub-model (R-727, Q-03).
+- Do not use the `SubsurfaceStress` sub-model (R-727, Q-03); subsurface fields come from
+  `slippy_bridge.contact.solvers.static.subsurface_stress` (verified by v108).
 - Record the SlipPY commit of every run (`review-fixes-sr1` is not merged into `local-fixes` yet).
 
 ## SlipPY pitfalls on `review-fixes-sr1` (e68f95d)
