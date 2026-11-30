@@ -1,0 +1,9 @@
+case,quantity,unit,value,printed_page,kind,resolution,note
+"p. 303 worked example: 20 mm diameter steel ball on glass, pH 0.45 GPa, u_mean 0.25 m/s, gear oil at 65 C",alpha*,1/GPa,11.0,303,input,as printed,Table 5.9
+"p. 303 worked example: 20 mm diameter steel ball on glass, pH 0.45 GPa, u_mean 0.25 m/s, gear oil at 65 C",mu0,Pa s,0.178,303,input,as printed,Table 5.9
+"p. 303 worked example: 20 mm diameter steel ball on glass, pH 0.45 GPa, u_mean 0.25 m/s, gear oil at 65 C",h_N (Eq. 1.18),nm,222,303,printed,as printed,glass modulus not printed here: this step NEEDS-INPUTS
+"p. 303 worked example: 20 mm diameter steel ball on glass, pH 0.45 GPa, u_mean 0.25 m/s, gear oil at 65 C",G (Carreau),kPa,270,303,input,as printed,Table 8.1
+"p. 303 worked example: 20 mm diameter steel ball on glass, pH 0.45 GPa, u_mean 0.25 m/s, gear oil at 65 C",n,-,0.63,303,input,as printed,Table 8.1
+"p. 303 worked example: 20 mm diameter steel ball on glass, pH 0.45 GPa, u_mean 0.25 m/s, gear oil at 65 C",Gamma = mu0 u/(h_N G),-,0.744,303,printed,as printed,recomputed 0.7424
+"p. 303 worked example: 20 mm diameter steel ball on glass, pH 0.45 GPa, u_mean 0.25 m/s, gear oil at 65 C",kappa Eq. (12.1),-,1.32,303,printed,as printed,recomputed 1.3230 (1.3238 from 0.744)
+"p. 303 worked example: 20 mm diameter steel ball on glass, pH 0.45 GPa, u_mean 0.25 m/s, gear oil at 65 C",h_NN = h_N/kappa,nm,167,303,printed,as printed,"recomputed 167.8 (rounding, RH-LU-07)"

@@ -1,0 +1,12 @@
+case,quantity,unit,value,printed_page,kind,resolution,note
+"App. 1 Mobil Jet II (eta0 = 10^(2.8844-2.2388 log10(theta*1.8-459.4)), theta in K)",eta0 at 340.4 K,Pa s,9.80e-3,245,printed,as printed,recomputed 9.801e-3
+"App. 1 Mobil Jet II (eta0 = 10^(2.8844-2.2388 log10(theta*1.8-459.4)), theta in K)",eta0 at 342.4 K,Pa s,9.30e-3,245,printed,as printed,recomputed 9.305e-3
+"App. 1 Mobil Jet II (eta0 = 10^(2.8844-2.2388 log10(theta*1.8-459.4)), theta in K)",delta = -ln(eta1/eta2)/2,1/K,2.6e-2,245,printed,as printed,recomputed 2.618e-2
+"App. 1 Mobil Jet II (eta0 = 10^(2.8844-2.2388 log10(theta*1.8-459.4)), theta in K)",S0 (Eq. 12),-,1.04,245,printed,as printed,"recomputed 1.043 with T0 340.4 K, eta0 9.80e-3"
+"App. 1 Mobil Jet II (eta0 = 10^(2.8844-2.2388 log10(theta*1.8-459.4)), theta in K)",alpha,1/Pa,1.32e-8,245,printed,as printed,input
+"App. 1 Mobil Jet II (eta0 = 10^(2.8844-2.2388 log10(theta*1.8-459.4)), theta in K)",Z (Eq. 11) range 323-373 K,-,0.47 to 0.60,245,printed,as printed,recomputed 0.466 / 0.599
+"App. 1 Mobil Jet II (eta0 = 10^(2.8844-2.2388 log10(theta*1.8-459.4)), theta in K)",Z selected,-,0.55,245,printed,as printed,author choice
+App. 1 Turbo 33 (eta0 0.08 Pa s from p. 242 text),delta,1/K,4.76e-2,245,printed,as printed,input
+App. 1 Turbo 33 (eta0 0.08 Pa s from p. 242 text),alpha,1/Pa,2.19e-8,245,printed,as printed,input
+App. 1 Turbo 33 (eta0 0.08 Pa s from p. 242 text),Z (Eq. 11),-,0.567,245,printed,as printed,NOT reproduced: 0.601 with eta0 0.08 Pa s; p. 242 prints Z = 0.6 (finding RH-LU-03)
+App. 1 Turbo 33 (eta0 0.08 Pa s from p. 242 text),S0 (Eq. 12),-,1.1,245,printed,as printed,recomputed 1.099 at 303 K
