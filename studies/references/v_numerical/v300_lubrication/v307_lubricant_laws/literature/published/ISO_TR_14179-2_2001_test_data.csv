@@ -1,0 +1,87 @@
+case,quantity,unit,value,printed_page,kind,resolution,note
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit inputs,housing height; length; width,mm,662; 925; 370,28,input,as printed,8.2.2 a)
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit inputs,oil level below axis,mm,75,28,input,as printed,8.2.2 b); used as h_c - h_e
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit inputs,air velocity v_air,m/s,1,28,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit inputs,ambient temperature,degC,25,28,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit inputs,input speed n_A; input torque T_A,rpm; N m,1000; 200,28,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit inputs,input power P_A,W,20944,28,printed,half unit of last printed digit,T_A n_A pi/30 = 20943.95
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit inputs,oil ISO VG 320 mineral; X_L; nu40; nu100,-; -; mm2/s; mm2/s,VG 320; 1.0; 320; 22,28,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit inputs,wall thickness,mm,10,28,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit inputs,estimated oil temperature; operating viscosity (Ubbelohde-Walter),degC; mm2/s,60; 103.6,28,printed,half unit of last printed digit,recomputed Walther lg lg(nu+0.8): 103.55; (nu+0.7): 103.39
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,b,mm,34,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,F_t,N,12133,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,h_e pinion; gear,mm,0; 25,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,Ra pinion; gear,um,0.4; 0.4,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,u,-,4.45,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,v_t,m/s,2.23,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,v_Sigma,m/s,1.79,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,z pinion; gear,-,11; 49,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,alpha_n; beta,deg,20; 34.1,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,"eps pinion; gear (tip contact ratios eps_1, eps_2)",-,0.810 (eps_v1); 0.326 (eps_v2),29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,rho_C,mm,9.83,29,input,as printed,reduced radius at C; normal or transverse not stated
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,b,mm,80,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,F_t,N,27178,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,h_e pinion; gear,mm,0; 81,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,Ra pinion; gear,um,0.4; 0.4,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,u,-,4.05,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,v_t,m/s,0.844,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,v_Sigma,m/s,0.684,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,z pinion; gear,-,20; 81,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,alpha_n; beta,deg,20; 13,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,"eps pinion; gear (tip contact ratios eps_1, eps_2)",-,0.831; 0.570,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,rho_C,mm,11.9,29,input,as printed,reduced radius at C; normal or transverse not stated
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,b,mm,120,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,F_t,N,77051,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,h_e pinion; gear,mm,0; 145,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,Ra pinion; gear,um,0.4; 0.4,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,u,-,4.05,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,v_t,m/s,0.298,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,v_Sigma,m/s,0.244,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,z pinion; gear,-,20; 81,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,alpha_n; beta,deg,20; 13,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,"eps pinion; gear (tip contact ratios eps_1, eps_2)",-,0.914; 0.430,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,rho_C,mm,17.3,29,input,as printed,reduced radius at C; normal or transverse not stated
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 11 bearing 1 (taper roller),n; d_m; F_r; F_a; Y,rpm; mm; N; N; -,1000; 87.5; 3470; 1577; 1.1,29,input,as printed,shaft I
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 11 bearing 2 (taper roller),n; d_m; F_r; F_a; Y,rpm; mm; N; N; -,1000; 87.5; 13110; 8710; 1.1,29,input,as printed,shaft I
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 11 bearing 3 (taper roller),n; d_m; F_r; F_a; Y,rpm; mm; N; N; -,224.5; 95; 12530; 18310; 1.1,29,input,as printed,shaft II
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 11 bearing 4 (taper roller),n; d_m; F_r; F_a; Y,rpm; mm; N; N; -,224.5; 95; 21870; 9940; 1.1,29,input,as printed,shaft II
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 11 bearing 5 (taper roller),n; d_m; F_r; F_a; Y,rpm; mm; N; N; -,55.43; 132.5; 55870; 22960; 1.4,29,input,as printed,shaft III
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 11 bearing 6 (taper roller),n; d_m; F_r; F_a; Y,rpm; mm; N; N; -,55.43; 132.5; 42350; 12560; 1.4,29,input,as printed,shaft III
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 11 bearing 7 (taper roller),n; d_m; F_r; F_a; Y,rpm; mm; N; N; -,13.69; 180; 46070; 16450; 1.7,29,input,as printed,shaft IV
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 11 bearing 8 (taper roller),n; d_m; F_r; F_a; Y,rpm; mm; N; N; -,13.69; 180; 32920; 32690; 1.7,29,input,as printed,shaft IV
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.1,l_h = 4 A_G / U_M,mm,772,30,printed,half unit of last printed digit,Eq. (Figure 3); recomputed 771.7
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.1 stage A,"C_Sp,1; C_1,1; C_2,1",-,0.0499; 0.661; 0.231,30,printed,half unit of last printed digit,"Eq. (6), (7); recomputed 0.0499, 0.6606, 0.2313"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.1 stage A,"T_H,1",N m,0.0347,30,printed,half unit of last printed digit,"Eq. (5); printed line shows 0,946 for C_1 (misprint; 0.661 gives 0.0347)"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.1 stage A,"P_H,1",W,0.815,30,printed,half unit of last printed digit,Eq. (8) with n of shaft II 224.5 rpm; recomputed 0.816
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.1 stage B,"C_Sp,2; C_1,2; C_2,2; T_H,2; P_H,2",-; -; -; N m; W,0.23; 7.06; 0.301; 1.69; 9.79,30,printed,half unit of last printed digit,"n shaft III 55.43; recomputed 0.2329, 7.064, 0.3013, 1.6875, 9.795"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.1 stage C,"C_Sp,3; C_1,3; C_2,3; T_H,3; P_H,3",-; -; -; N m; W,0.470; 23.0; 0.381; 10.9; 15.7,30,printed,half unit of last printed digit,"n shaft IV 13.69; recomputed 0.4697, 23.03, 0.3812, 10.94, 15.69"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.1,P_H total no-load gear loss,W,26.3,30,printed,half unit of last printed digit,recomputed 26.30
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage A,beta_vb; u_v; z_v1,deg; -; -,31.79; 19.80; 11.27,30,printed,half unit of last printed digit,equivalent spur gear [2]; z_v1 printed as z1 cos(arctan 1/u) = 10.73 but value is z1/cos = 11.27
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage A,mu_mz,-,0.0552,30,printed,half unit of last printed digit,"evaluated with F_t/34,1 and eta_oil = 103,6 (the kinematic viscosity); recomputed 0.05523"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage A,H_V,-,0.216,30,printed,half unit of last printed digit,"Eq. (14) equivalent spur gear; recomputed 0.2158; P_VZP,1 line uses 0,215"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage A,"P_VZP,1",W,250,31,printed,half unit of last printed digit,20944 x 0.0552 x 0.215 = 248.6; with 0.216: 249.7
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage B,"mu_mz; H_V; P_VZP,2",-; -; W,0.0638; 0.124; 165,31,printed,half unit of last printed digit,recomputed mu with F_t/b 0.06384 (F_bt/b: 0.06468); H_V 0.1231
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage C,"mu_mz; H_V; P_VZP,3",-; -; W,0.0827; 0.136; 235,31,printed,half unit of last printed digit,recomputed mu with F_t/b 0.08268 (F_bt/b: 0.08377); H_V 0.1355
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2,P_VZP total,W,650,31,printed,half unit of last printed digit,"Eq. (21) sum, P_A used for every stage"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.2.2 bearing 1,nu_oil n; f_0; f_1; P_1,mm2/s min-1; -; -; N,103600; 6; 0.0004; 3470,31,printed,as printed,Table 4 oil bath single-row taper; P_1 = 2 Y F_a = 3469.4 < F_r so P_1 = F_r
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.2.2 bearing 1,"T_VL0,1; T_VLP1,1; T_VL,1; P_VL,1",N m; N m; N m; W,0.886; 0.121; 1.007; 105,31,printed,half unit of last printed digit,"Eq. (27), (28), (25), (30); recomputed 0.887, 0.121, 1.008, 105.6"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.2.3 bearing 2,"P_1; T_VL0,2; T_VLP1,2; T_VL,2; P_VLP,2",N; N m; N m; N m; W,19160; 0.886; 0.668; 1.554; 163,31-32,printed,half unit of last printed digit,"recomputed 19162, 0.887, 0.671, 1.557, 163.1"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.2.5 bearing 7,"nu_oil n; T_VL0,7",mm2/s min-1; N m,1420; 0.560,32,printed,half unit of last printed digit,Eq. (26) branch nu n < 2000
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 12 bearing 1,nu_oil n; T_VL0; T_VLP1; T_VL; P_VL,mm2/s min-1; N m; N m; N m; W,103600; 0.89; 0.12; 1.01; 105.6,32,printed,half unit of last printed digit,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 12 bearing 2,nu_oil n; T_VL0; T_VLP1; T_VL; P_VL,mm2/s min-1; N m; N m; N m; W,103600; 0.89; 0.67; 1.56; 163.1,32,printed,half unit of last printed digit,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 12 bearing 3,nu_oil n; T_VL0; T_VLP1; T_VL; P_VL,mm2/s min-1; N m; N m; N m; W,23260; 0.42; 1.53; 1.95; 45.84,32,printed,half unit of last printed digit,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 12 bearing 4,nu_oil n; T_VL0; T_VLP1; T_VL; P_VL,mm2/s min-1; N m; N m; N m; W,23260; 0.42; 0.83; 1.25; 29.39,32,printed,half unit of last printed digit,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 12 bearing 5,nu_oil n; T_VL0; T_VLP1; T_VL; P_VL,mm2/s min-1; N m; N m; N m; W,5740; 0.45; 3.41; 3.85; 22.38,32,printed,half unit of last printed digit,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 12 bearing 6,nu_oil n; T_VL0; T_VLP1; T_VL; P_VL,mm2/s min-1; N m; N m; N m; W,5740; 0.45; 1.86; 2.31; 13.42,32,printed,half unit of last printed digit,"bearing 6: printed T_VLP1 uses P_1 = 2 Y F_a = 35168 although < F_r = 42350 (Table 5 note a gives 2.245, P 15.63)"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 12 bearing 7,nu_oil n; T_VL0; T_VLP1; T_VL; P_VL,mm2/s min-1; N m; N m; N m; W,1420; 0.56; 4.03; 4.59; 6.58,32,printed,half unit of last printed digit,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 12 bearing 8,nu_oil n; T_VL0; T_VLP1; T_VL; P_VL,mm2/s min-1; N m; N m; N m; W,1420; 0.56; 8; 8.56; 12.28,32,printed,half unit of last printed digit,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.2,P_VL total bearing loss,W,398.6,32,printed,half unit of last printed digit,sum of Table 12
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.3,P_VD seal loss,W,0,32,printed,as printed,non-contacting seals
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.4,P_V total loss (calculated); measured,W,1075; 1165,32,printed,half unit of last printed digit,calculated 7.7 % below measured
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.4,epsilon; alpha_rad,-; W/m2K,0.9; 6.5,32,printed,half unit of last printed digit,"Table 8, Eq. (36); recomputed 6.50"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.4,"alpha_k,free; alpha_k,force",W/m2K,9.9; 0,32,printed,half unit of last printed digit,"Eq. (39), (40); recomputed 9.87"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.4,alpha_ca,W/m2K,16.4,33,printed,half unit of last printed digit,"Eq. (35), (37)"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.4,lambda_wall; alpha_wall; k,W/mK; W/m2K; W/m2K,50; 200; 15.1,33,printed,half unit of last printed digit,"Table 9, clause 6, Eq. (34); recomputed k 15.08"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.4,A_ca (without bottom),m2,2.06,33,printed,half unit of last printed digit,recomputed 2.0568
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.4,Q_ca,W,1085,33,printed,half unit of last printed digit,Eq. (33); 15.1 x 2.06 x 35 = 1088.7; unrounded 1085.8
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.5,"theta_oil,new; equilibrium; measured",degC,59.8; 59.7; 70,33,printed,half unit of last printed digit,"Eq. (72) evaluated with k (15.1), not alpha_ca as Eq. (72) prints (58.4 with alpha_ca)"

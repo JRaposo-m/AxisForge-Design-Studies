@@ -1,0 +1,6 @@
+case,quantity,unit,value,printed_page,kind,resolution,note
+"Tabela 2.3 q = (1-exp(-alpha p))/alpha, alpha 20.0e-9 1/Pa",alpha*q at p=0.05 GPa,-,0.632121,76/200,printed,as printed,exact: 1-exp(-alpha p)
+"Tabela 2.3 q = (1-exp(-alpha p))/alpha, alpha 20.0e-9 1/Pa",alpha*q at p=0.10 GPa,-,0.864665,76/200,printed,as printed,exact: 1-exp(-alpha p)
+"Tabela 2.3 q = (1-exp(-alpha p))/alpha, alpha 20.0e-9 1/Pa",alpha*q at p=0.25 GPa,-,0.993262,76/200,printed,as printed,exact: 1-exp(-alpha p)
+"Tabela 2.3 q = (1-exp(-alpha p))/alpha, alpha 20.0e-9 1/Pa",alpha*q at p=0.50 GPa,-,0.999955,76/200,printed,as printed,exact: 1-exp(-alpha p)
+"Tabela 2.3 q = (1-exp(-alpha p))/alpha, alpha 20.0e-9 1/Pa",alpha*q at p=1.00 GPa,-,1.000000 (approx),76/200,printed,as printed,exact: 1-exp(-alpha p)

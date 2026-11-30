@@ -1,0 +1,14 @@
+case,quantity,unit,value,printed_page,kind,resolution,note
+LarssonAndersson2000 Table 2 paraffinic,lambda0 (k0); c1; c2,W/(m K); 1/GPa; 1/GPa,0.137; 1.72; 0.54,340,printed,READY-INHERITED,as transcribed in AxisForge core/lubricants/tests/test_thermal.py (LA_K_PARAFFINIC); not re-checked in this run
+LarssonAndersson2000 Table 2 row 2,lambda0 (k0); c1; c2,W/(m K); 1/GPa; 1/GPa,0.118; 1.54; 0.33,340,printed,READY-INHERITED,test_thermal.py test_la_conductivity_doubles_near_1_gpa_for_every_table2_fluid; fluid name not transcribed there
+LarssonAndersson2000 Table 2 row 3,lambda0 (k0); c1; c2,W/(m K); 1/GPa; 1/GPa,0.154; 1.40; 0.34,340,printed,READY-INHERITED,as row 2
+LarssonAndersson2000 Table 2 row 4,lambda0 (k0); c1; c2,W/(m K); 1/GPa; 1/GPa,0.148; 1.56; 0.61,340,printed,READY-INHERITED,as row 2
+LarssonAndersson2000 Table 2 row 5,lambda0 (k0); c1; c2,W/(m K); 1/GPa; 1/GPa,0.104; 1.85; 0.50,340,printed,READY-INHERITED,as row 2
+LarssonAndersson2000 Table 2 row 6,lambda0 (k0); c1; c2,W/(m K); 1/GPa; 1/GPa,0.162; 1.44; 0.56,340,printed,READY-INHERITED,as row 2
+LarssonAndersson2000 Table 2 row 7,lambda0 (k0); c1; c2,W/(m K); 1/GPa; 1/GPa,0.164; 1.41; 0.58,340,printed,READY-INHERITED,as row 2
+LarssonAndersson2000 Table 2 text,k(1 GPa)/k0,-,about 2,339-341,text,READY-INHERITED,"text: conductivity about doubles up to 1 GPa (AxisForge test bound 1.8-2.3)"
+LarssonAndersson2000 Table 3 paraffinic,(rho cp)0; k1; k2; beta0; b1; b2,J/(m3 K); 1/GPa; 1/GPa; 1/K; 1/GPa; 1/GPa2,1.71e6; 0.47; 0.81; 9.3e-4; 1.4; -0.51,340,printed,READY-INHERITED,test_thermal.py LA_RHOCP_PARAFFINIC; T0 = 295 K
+LarssonAndersson2000 Table 3 PAO,(rho cp)0; k1; k2; beta0; b1; b2,J/(m3 K); 1/GPa; 1/GPa; 1/K; 1/GPa; 1/GPa2,1.77e6; 0.41; 1.05; 6.5e-4; 2.7; -1.5,340,printed,READY-INHERITED,test_thermal.py LA_RHOCP_PAO; T0 = 295 K
+Seeton2006 Table 2 K3A,A; B,-; -,23.509; 4.047,77,printed,READY-INHERITED,test_mixtures.py test_seeton_single_component_reproduces_k3a_values (ln form; cSt; K); no viscosity printed with the coefficients
+Seeton2006 Table 4 HFC407C components,w; A; B,-; -; -,0.52 0.25 0.23; 19.146 19.526 13.333; 3.840 3.978 2.888,77,printed,READY-INHERITED,test_mixtures.py HFC407C
+Seeton2006 Table 4 HFC407C (mixed),A; B,-; -,17.805; 3.641,77,printed,READY-INHERITED,test_mixtures.py: a fit of mixture data (approximate agreement only)
