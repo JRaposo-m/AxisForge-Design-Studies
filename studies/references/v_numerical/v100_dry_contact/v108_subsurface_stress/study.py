@@ -59,6 +59,7 @@ def run(results=RESULTS) -> dict:
                      "a_over_d_fine": lv[2], "status": m.status, "observed_order": m.p,
                      "extrapolated": m.f_extrapolated, "gci_fine": m.gci_fine_medium, "verdict": "RECORD"})
     results = Path(results)
+    results.mkdir(parents=True, exist_ok=True)
     write_records_csv(results / "v108_check.csv", rows)
     write_records_csv(results / "v108_convergence.csv", conv)
     sweep = [{**r, "series": {"H1": "circle axis (H1)", "H2": "line section (H2)", "U1": "uniform circle (U1)"}[r["id"]],
