@@ -32,7 +32,9 @@ def _row(system, cid, quantity, measured, reference, tol, judged, source, unit="
     err = abs(measured - reference)
     verdict = "RECORD" if (tol is None or not judged) else ("PASS" if err <= tol else "MISS")
     return {"case": "v108", "kind": system.kind, "id": cid, "quantity": quantity, "unit": unit,
-            "a_over_d": system.a / max(system.d0, system.d1), "d0_over_d1": system.d0 / system.d1, "nu": system.nu,
+            # the resolution judged: a / max(d0, d1); for the line strip b / d0 (d1 is the coarse length cell, RR-15)
+            "a_over_d": system.a / (system.d0 if system.kind == "hertz_line" else max(system.d0, system.d1)),
+            "d0_over_d1": system.d0 / system.d1, "nu": system.nu,
             "n0": system.p.shape[0], "n1": system.p.shape[1], "measured": measured, "reference": reference,
             "rel_err": err, "tol": math.nan if tol is None else tol, "verdict": verdict, "source": source}
 

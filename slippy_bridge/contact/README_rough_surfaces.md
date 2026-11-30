@@ -1,8 +1,8 @@
 # Rough surfaces: use SlipPY directly
 
 **Decision (José, 2026-11-29 12:00):** the bridge carries no rough-surface code. SlipPY's surface classes are used
-as they are; code that only re-wraps them changes nothing and was removed (the commit that added this file; the
-earlier package `contact/roughness/` (`macro`, `micro`), superseded since 2026-11-01, is in the git history). The
+as they are; code that only re-wraps them changes nothing and was removed (commit `beb0cf5`, which added this
+file; the earlier package `contact/roughness/` (`macro`, `micro`), superseded since 2026-11-01, is in the git history). The
 bridge still gives the smooth geometry of a contact (`Contact.profiles(grid)`, `surface_pair`, `solve`); a study
 adds the rough heights itself.
 

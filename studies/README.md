@@ -39,7 +39,8 @@ xNNN_<name>/
 - **What an r imports (rule 13 of the D-0036 amendment):** nothing from `studies/` (no other case, no `outputs/`); NumPy, SciPy and the
   standard library; from the libraries (AxisForge, SlipPY, `slippy_bridge`) only a function that is itself
   analytical formulas José has verified, listed with the date in `R_VERIFIED` of `tests/test_imports.py`
-  (today r02 -> SlipPY `hertz_full`). Otherwise the r writes the formulas itself.
+  (today r101 -> SlipPY `hertz_full`; an r is a leaf: any v or s level may use it, D-0036 amendment
+  2026-11-29 (c)). Otherwise the r writes the formulas itself.
 - **v:** `check(system)` plus `literature/`; one Jupyter notebook (jupytext pair) that compares with the
   literature; its `check` calls the matching r.
 - **s:** validates its own system through `v.check(its_system)` at its own conditions; never calls an r directly.
@@ -47,6 +48,7 @@ xNNN_<name>/
   library when three cases use it.
 - **One case = one validation or one study:** no case holds several questions or several validations.
 - **No plot or report-formatting code in a case:** styles, plot and report models live in `outputs/`.
-- Relative imports inside a case; a case is imported as `studies.<level>.<case>` and run as
-  `python -m studies.<level>.<case>.study`; records are `list[dict]` with units in the keys, written with
+- Relative imports inside a case; a case is imported as `studies.references.r_analytical.<series>.<case>`,
+  `studies.references.v_numerical.<level>.<case>` (r, v) or `studies.<level>.<case>` (s) and run as
+  `python -m <that>.study`; records are `list[dict]` with units in the keys, written with
   `axisforge.outputs._format`.

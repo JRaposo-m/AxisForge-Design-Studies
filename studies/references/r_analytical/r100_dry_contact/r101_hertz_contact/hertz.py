@@ -93,7 +93,7 @@ class HertzResult:
         (``alpha_rad + beta_rad = angle_rad`` modulo ``pi``; Johnson 1985 Sec. 4.1). Established in
         ``tests/test_r02.py`` against the eigenvectors of the curvature sum. Sphere: no orientation
         (``hertz_full``'s value kept). Line: ``a`` lies along the line. A body given with its axes swapped
-        (RD-03) moves the reference axis of its angle with it.
+        (the RD-03 workaround, no longer needed) moves the reference axis of its angle with it.
     k_n_N_per_m : float or None
         Tangent normal stiffness ``dF / d delta = 3 F / (2 delta)`` [N/m]; None for a line.
     validity : Validity
@@ -194,10 +194,10 @@ def hertz(r1_m, r2_m, E_Pa, nu, load, *, angle_rad: float = 0.0, line: bool = Fa
         (``hertz_full`` checks none of them; its zero-modulus check never runs, OPEN RD-08).
         From ``hertz_full``, passed through: a zero radius, ``load <= 0``, a negative relative radius
         (a concave body tighter than the convex one), a conformal pair, a line contact without
-        ``line=True`` and ``line=True`` on a point contact, a curvature ratio above about 7.9e4 (its
-        root search for ``b/a`` in [1e-5, 1] fails, OPEN RC-02), and "There is a bug in this program"
-        when both bodies are more curved along ``y`` than along ``x`` (``1/R_x < 1/R_y``), at any angle
-        (OPEN RD-03: give one of them with its axes swapped and add ``pi/2`` to ``angle_rad``). A negative
+        ``line=True`` and ``line=True`` on a point contact, and a curvature ratio above about 7.9e4 (its
+        root search for ``b/a`` in [1e-5, 1] fails, OPEN RC-02). The "There is a bug in this program"
+        error of two bodies both more curved along ``y`` (RD-03) is gone with SlipPY ``review-fixes-sr1``
+        70790ac. A negative
         relative radius also warns (RuntimeWarning, ``r_e`` is computed before the check).
 
     Notes

@@ -409,15 +409,15 @@ def test_hertz_point_is_hertz_at_angle_0():
 
 @pytest.mark.parametrize("angle", [0.0, 0.5, 1.2])
 def test_both_bodies_more_curved_along_y(angle):
-    """OPEN RD-03 (SlipPY): hertz_full raises its 'bug' message at any angle; one body given with its axes
-    swapped and angle + pi/2 is the same pair, and matches the exact helper."""
+    """RD-03 closed by SlipPY 70790ac (review-fixes-sr1): hertz_full no longer raises its 'bug' message when both
+    bodies are more curved along y; the pair as given and the same pair with one body's axes swapped and
+    angle + pi/2 both match the exact helper (RR-01, José 2026-11-29 decision 3)."""
     r1, r2 = (20e-3, 5e-3), (30e-3, 8e-3)
-    with pytest.raises(ValueError, match="bug in this program"):
-        hertz(r1, r2, *STEEL, 100.0, angle_rad=angle)
-    r = hertz(r1, r2[::-1], *STEEL, 100.0, angle_rad=angle + math.pi / 2)
     (k_min, k_max), _ = _relative_curvatures(r1, r2, angle)
-    assert (r.a_m, r.b_m, r.p0_Pa, r.delta_m) == pytest.approx(_exact_point(k_min, k_max, _e_star(STEEL), 100.0),
-                                                                rel=HF_VS_EXACT_REL)
+    exact = _exact_point(k_min, k_max, _e_star(STEEL), 100.0)
+    for r in (hertz(r1, r2, *STEEL, 100.0, angle_rad=angle),
+              hertz(r1, r2[::-1], *STEEL, 100.0, angle_rad=angle + math.pi / 2)):
+        assert (r.a_m, r.b_m, r.p0_Pa, r.delta_m) == pytest.approx(exact, rel=HF_VS_EXACT_REL)
 
 
 @pytest.mark.parametrize("r2, material", [(INNER, STEEL), (OUTER, MIXED), ((INF, INF), MIXED)])

@@ -78,10 +78,10 @@ Stress fields (2026-11-29):
   b/a is bracketed in [1e-5, 1] and loses the sign change, though the true b/a is about 1.4e-3; OPEN
   RC-02, SlipPY), above 1e5 it is a line contact. The R1b solution reached A/B 1e6; nothing within the
   Hamrock-Brewe range (alpha <= 100) is affected. Two bodies that are both more curved along `y` than
-  along `x` raise "There is a bug in this program please report" at any angle (its two `arctan2` land on
-  the same branch, `alpha + beta = angle +/- pi`, and the check is not taken modulo `pi`; OPEN RD-03,
-  SlipPY): give one of them with its axes swapped and add `pi/2` to `angle_rad` (tested); `alpha_rad` or
-  `beta_rad` then counts from that body's swapped axes. A line contact (`line=True`) always returns
+  along `x` raised "There is a bug in this program please report" at any angle on SlipPY `local-fixes`
+  (RD-03); closed by SlipPY `review-fixes-sr1` 70790ac (the check is now taken modulo `pi`): the pair as given
+  and the same pair with one body's axes swapped and `angle_rad + pi/2` both match the exact solution
+  (tested, RR-01, 2026-11-30); `alpha_rad` or `beta_rad` of a swapped body counts from its swapped axes. A line contact (`line=True`) always returns
   `a_m = inf`, also where `hertz_full` leaves a finite relative radius above its 1e5 ratio.
 
 ## 4. Public API
@@ -189,7 +189,7 @@ values) and the maxima of (4.47), Table 4.1 and Sec. 9.2(b), copied unchanged fr
 | C10 | load tie F = (2/3) pi a b p0, pm, k_n against a finite difference | identity | rel 1e-12 / 1e-7 |
 | C11 | Boussinesq: the pressure closes the gap at four points | self-check | rel 1e-8 |
 | C12 | line: Johnson (4.43)-(4.45), both forms of p0, pm | closed form | rel 1e-12 |
-| C13 | domain and type errors raise (hertz_full's pass through; its 'bug' message at three angles and the swapped-axes workaround, RD-03); a line has `a_m = inf` (line along x, ratio above 1e5); the per-body size ratio is a record | validity | exact / rel 1e-10 |
+| C13 | domain and type errors raise (hertz_full's pass through); both bodies more curved along y at three angles, as given and with the swapped axes, match the exact helper (RD-03 closed by SlipPY 70790ac); a line has `a_m = inf` (line along x, ratio above 1e5); the per-body size ratio is a record | validity | exact / rel 1e-10 |
 | C14 | `hertz` (`hertz_full`) against the exact solution of the tests (own curvature-tensor sum, Carlson `R_D`), a, b, p0, delta, 19 contacts (12 of R1c at angle 0, 5 at an angle, 2 in a groove); `Rx_rel`, `Ry_rel`, `R_e` against the eigenvalues | check of `hertz_full` | rel 1e-10 (reached 6.0e-12) / 1e-12 |
 | C15 | orientation: `alpha_rad`, `-beta_rad` on the eigenvector of the smaller relative curvature (8 contacts); `raw["pressure_f"]` axes for transform 0, 1, 2 (OPEN RD-04) | check of `hertz_full` | 1e-12 / 1e-4 (angle grid) |
 
@@ -204,7 +204,8 @@ Stress fields (`tests/test_r101_stresses.py`, 2026-11-29), `LINE` = the C7 rolle
 | S6 | circle surface: centre -(1 + 2 nu) p0 / 2 (SR1a-21); r = a: s_r = -s_theta = (1 - 2 nu) p0 / 3 | rel 1e-12 |
 
 ## 7. Depends on
-SlipPY `slippy.contact.hertz.hertz_full` (branch `local-fixes`, commit `df5916c`, `pip install -e ..\slippy`)
+SlipPY `slippy.contact.hertz.hertz_full` (branch `review-fixes-sr1`, commit `e68f95d` since 2026-11-29: the RD-03 test
+and the stress closures need it; before: `local-fixes` `df5916c`; `pip install -e ..\slippy`)
 and the standard library; the tests also use NumPy and SciPy. Nothing in `studies/`, AxisForge or the bridge
 (rule 13, checked by `tests/test_imports.py` with its allow-list); the AxisForge names of section 4 are
 documentation only. Blockers: none.

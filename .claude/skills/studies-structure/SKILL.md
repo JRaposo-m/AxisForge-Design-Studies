@@ -30,11 +30,15 @@ skill and `studies/README.md`, except two lines of that README not amended yet: 
   answer), **s** study (open engineering question). Other letters only by a new decision.
 - Level = the highest physics the case uses: 0 AxisForge, 1 dry contact, 2 rough contact and wear, 3 lubrication,
   4 system, 5 optimisation. Folders `references/v_numerical/v000_axisforge/`, `references/v_numerical/v100_dry_contact/`, `s000_axisforge/`, `s100_dry_contact/`, ...;
-  a level folder exists only when it holds a case.
-- Number inside its hundred (`s101_` to `s199_`); r cases sit directly below `references/r_analytical/`
-  (`r01_beams` ... `r05_ehl_film_and_rheology`).
-- Name: `<letter><NNN>_<what>` in English, snake case; a case is imported as `studies.<level>.<case>` and run as
-  `python -m studies.<level>.<case>.study` (`studies/README.md`).
+  a series or level folder exists only when it holds a case.
+- Number inside its hundred (`s101_` to `s199_`); r cases sit in series folders below
+  `studies/references/r_analytical/` (`r000_axisforge/r001_beams`, `r002_load_zone`, `r003_involute`;
+  `r100_dry_contact/r101_hertz_contact`, `r102_love_patch`; `r300_lubrication/r301_ehl_film_and_rheology`), numbered
+  in the series of the highest physics they give; v cases below `studies/references/v_numerical/` (numbers
+  unchanged) (D-0036 amendment 2026-11-29).
+- Name: `<letter><NNN>_<what>` in English, snake case; a case is imported as
+  `studies.references.r_analytical.<series>.<case>`, `studies.references.v_numerical.<level>.<case>` (r, v) or
+  `studies.<level>.<case>` (s), and run as `python -m <that>.study` (`studies/README.md`).
 - **One case = one validation or one study** (amendment item 11). Resolved 2026-11-27: family sub-studies that answer
   the same question are one case (s001 deep groove and cylindrical roller; D-0043 update item 2). The text of item 11
   is not amended yet (open, D-0043 update item 7 does not list it).
@@ -58,11 +62,11 @@ README sections (vault rule, `studies/README.md`): 1 question or reference, 2 so
 dirty tree never fills it).
 
 ## 3. Imports: the layer law (D-0036 item 4; amendment items 6, 13; José's ruling 2026-11-27)
-| from \ to | r00 | v | s (lower number or lower level) | `studies/outputs` | libraries |
+| from \ to | r | v | s (lower number or lower level) | `studies/outputs` | libraries |
 |---|---|---|---|---|---|
-| r | never another case | never | never | never | only functions in `R_VERIFIED` (today r02 -> `slippy.contact.hertz.hertz_full`, verified 2026-10-27); NumPy, SciPy, stdlib |
+| r | never another case | never | never | never | only functions in `R_VERIFIED` (today r101 -> `slippy.contact.hertz.hertz_full`, verified 2026-10-27 (size, pressure) and 2026-11-29 (stress closures)); NumPy, SciPy, stdlib; an r is a leaf: any v or s level may use it (amendment 2026-11-29 (c)) |
 | v | yes (its `check` calls the matching r) | no other v | no | `common` + `l<M>` for M <= its level | AxisForge, SlipPY, `slippy_bridge` |
-| s | **no**, except an r that is the model studied, listed in `S_USES_R` with reason and date (today s001 -> r02, r03, 2026-11-27) | public API (`__init__`) of any v | public API of a lower-numbered s, own or lower level | same as v | same as v |
+| s | **no**, except an r that is the model studied, listed in `S_USES_R` with reason and date (today s001 -> r101, r002, 2026-11-27) | public API (`__init__`) of any v | public API of a lower-numbered s, own or lower level | same as v | same as v |
 - Never the `study.py`, tests or results of another case; no cycles (D-0036 item 4).
 - `slippy_bridge` and `numerical_solvers` import nothing from `studies` (`tests/test_imports.py`).
 - The exception (option C of `80_Inbox/2026-11-27/s001_restructure_plan/layer_law.md`) needs: an `S_USES_R` entry, the
@@ -92,7 +96,7 @@ exception to item 3.
 ## 6. Tests and checks
 | check | command (inside `conda activate axisforge-py312`) |
 |---|---|
-| every case imports, `__all__` declared, layer law (r rule 13, `S_USES_R`, bridge, `numerical_solvers`, roughness levels) | `python -m pytest tests/test_imports.py` (105 passed at 2977132) |
+| every case imports, `__all__` declared, layer law (r rule 13, `S_USES_R`, bridge, `numerical_solvers`) | `python -m pytest tests/test_imports.py` (105 passed at 2977132) |
 | a case's own tests | `python -m pytest studies/<level>/<case>/tests` (s001: 62 at 2977132) |
 | `studies/outputs` index | `python -m pytest studies/outputs/tests` |
 | full suite | `python -m pytest tests studies slippy_bridge` (1086 passed, 3 skipped, 20 xfailed, 1 xpassed at 2977132) |

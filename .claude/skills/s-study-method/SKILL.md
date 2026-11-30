@@ -69,7 +69,7 @@ the inputs with `DeepGrooveInputs.from_json(<results>/deep_groove/N1/s001_proven
 ## 4. Three kinds of checks, never mixed
 | kind | question | verdicts | s001 |
 |---|---|---|---|
-| criteria C / S / B / R (validation) | does the toolchain compute right, against an independent reference | PASS / FAIL / RECORD, tolerances fixed before the run | judge against r02, r03, Harris tables |
+| criteria C / S / B / R (validation) | does the toolchain compute right, against an independent reference | PASS / FAIL / RECORD, tolerances fixed before the run | judge against r101, r002, Harris tables |
 | rules A (application limits) | does the standard or rating apply to this case | fire = finding (invalidates the application, not the computation) | A1 St/5 > 1, A2 minimum load, A4 static overload |
 | indicators | describe the case | never fire | `phi_zone`, `N_zone`, `N_zone_lo/hi`, `n_load`, `Q1/Q_max`, `Q2/Q_max`, band half-width |
 A "rule" that fires on every case is a mis-built indicator (old A3, removed 2026-11-27 10:27). Before making a quantity
@@ -106,7 +106,7 @@ physics needs) -> `coder` applies -> José (`03_Knowledge/tools/claude_code_setu
 
 ## 8. Pitfalls met in s001 (study method §7, code summary)
 Typed README numbers drifted (4 wrong); N2 read N1 from disk without checking which run wrote it (SRP-01); SlipPY
-commit missing from provenance although r02 uses it (SRP-04); diagrams ahead of the run (N2c "real 62xx" while the
+commit missing from provenance although r101 uses it (SRP-04); diagrams ahead of the run (N2c "real 62xx" while the
 geometry is ASSUMED); the wrong environment; a repeated count ("577/577") that was wrong.
 
 ## 9. Open for s001 (variables review, D-0043 update item 6)
