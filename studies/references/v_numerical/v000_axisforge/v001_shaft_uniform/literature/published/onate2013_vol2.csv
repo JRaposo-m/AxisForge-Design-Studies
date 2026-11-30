@@ -37,3 +37,11 @@ Table 2.3,published,udl,slender solution,,0.20,central deflection,w_c,-2.05E-03,
 Table 2.3,published,udl,thick solution,,0.20,central deflection,w_c,-2.22E-03,m,0.00001,Onate2013_vol2,Table 2.3,126,image,
 Text Eq. (2.33),parameter,,,,,Poisson's ratio of Onate's rectangular example,nu,0.25,-,,Onate2013_vol2,text after Eq. (2.33),80,text,"with k_z = 5/6; not stated for Table 2.3, used there as RECORD (OPEN R5-24)"
 Fig. 2.3,parameter,,,,,shear correction of a rectangle,k_z,0.8333333333,-,,Onate2013_vol2,Fig. 2.3,73,image,printed 5/6
+Eq. (2.43),published,udl,2-node Timoshenko one-point,1,,cantilever end deflection,w2,q (L/GA* + L^3/(8EI)),m,,Onate2013_vol2,Eq. (2.43),85,harvest,"as printed (SY-001); misprint RH-SY-F1: every term misses a factor L (q L/GA* is not a length); refused by L5"
+Eq. (2.43),published,udl,2-node Timoshenko one-point,1,,cantilever end rotation,theta2,q L^2/(4EI),rad,,Onate2013_vol2,Eq. (2.43),85,harvest,"as printed (SY-001); misprint RH-SY-F1 (misses a factor L); the next sentence also calls the exact slender value q L^3/(8EI), where Example 1.4 prints q L^4/(8EI)"
+Eq. (2.43),corrected,udl,2-node Timoshenko one-point,1,,cantilever end deflection,w2,q L^2/(2 GA*) + q L^4/(8 EI),m,,Onate2013_vol2,Eq. (2.43),85,harvest,"RH-SY-F1: derived from Eq. (2.40) with the one-point load vector f = [qL/2, 0]; judged by L5"
+Eq. (2.43),corrected,udl,2-node Timoshenko one-point,1,,cantilever end rotation,theta2,q L^3/(4 EI),rad,,Onate2013_vol2,Eq. (2.43),85,harvest,"RH-SY-F1: derived as w2; judged by L5"
+Example 1.4a,published,udl,2-node Euler-Bernoulli (Hermite),1,,cantilever end deflection,w2,q L^4/(8 EI_y),m,,Onate2013_vol2,Example 1.4a,49,harvest,"SY-003; nodally exact; judged by L6"
+Example 1.4a,published,udl,2-node Euler-Bernoulli (Hermite),1,,cantilever end rotation,(dw/dx)2,q L^3/(6 EI_y),rad,,Onate2013_vol2,Example 1.4a,49,harvest,"SY-003; judged by L6"
+Example 1.4a,published,udl,2-node Euler-Bernoulli (Hermite),1,,reaction force at the clamp,R1,-qL,N,,Onate2013_vol2,Example 1.4a,49,harvest,"SY-003 (harvest row R1; M1 split in two); judged by L6"
+Example 1.4a,published,udl,2-node Euler-Bernoulli (Hermite),1,,reaction moment at the clamp,M1,-qL^2/2,N m,,Onate2013_vol2,Example 1.4a,49,harvest,"SY-003 (harvest row R1; M1 split in two); judged by L6"

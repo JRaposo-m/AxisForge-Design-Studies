@@ -2,7 +2,8 @@
 
 ``python -m studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone.study`` writes into ``results/`` (git-ignored):
 ``v003_check.csv`` (check records of every bearing and load), ``v003_elements.csv`` (Q_j per element),
-``v003_literature.csv`` (Hamrock 1983, Hernot 2000), ``v003_sign_check.csv`` (R-003) and the figures of
+``v003_literature.csv`` (Hamrock 1983 sec. 14.2 and 14.1, Hernot 2000, the 7210 under pure thrust: L1-L8,
+L11), ``v003_sign_check.csv`` (R-003) and the figures of
 ``studies/outputs``.
 """
 from __future__ import annotations
@@ -26,8 +27,9 @@ from studies.references.r_analytical.r000_axisforge.r002_load_zone import (ring_
                                                              stribeck_constant)
 
 from . import literature
-from .check import MM, TOL_LOAD_ZONE, check, elements, r03_inputs
-from .construction import SIGN_CHECK, angular_contact_7210, cylindrical_nu210, deep_groove_6210, sign_check_shaft
+from .check import MM, TOL_LOAD_ZONE, check, check_hamrock_crb, check_thrust, elements, r03_inputs
+from .construction import (SIGN_CHECK, angular_contact_7210, cylindrical_nu210, deep_groove_6210, hamrock_crb,
+                           sign_check_shaft)
 
 # importing contact_solver registers the ball and roller solvers with the dispatcher (a side effect only)
 importlib.import_module("axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.contact_solver")
@@ -171,6 +173,28 @@ def literature_series() -> list[dict]:
     return out, (b, r)
 
 
+def thrust_sweep() -> list[dict]:
+    """L8 (RECORD): the 7210 (alpha_0 40 deg) under pure thrust ``F_a`` = ACBB_FA_N, ``F_r = 0``, against r002.
+
+    The thrust values are those of the angular contact sweep, so the two series share their loads.
+    """
+    b = angular_contact_7210()
+    out = []
+    for Fa in ACBB_FA_N:
+        r = solve_bearing(b, 0.0, Fa)                        # F_a > 0 seats the row (load ON the bearing)
+        out += [{**x, "source": "Harris2007_vol1 Eqs 7.30, 7.36 (r002)", "judge": "AxisForge vs r002", "Fa_N": Fa,
+                 "solver_ok": bool(r.ok)} for x in check_thrust(b, r, label=f"7210 Fa {Fa:g} N")]
+    return out
+
+
+def hamrock_crb_series() -> list[dict]:
+    """L11: Hamrock 1983 sec. 14.1 cylindrical roller bearing under its printed ``F_r``; bridge radii and E', Q_max."""
+    b = hamrock_crb()
+    r = solve_bearing(b, literature.published("hamrock1983_sec14_1")["F_r"]["value"])
+    return [{**x, "source": "hamrock1983_sec14_1_crb", "judge": "bridge / AxisForge vs printed",
+             "solver_ok": bool(r.ok)} for x in check_hamrock_crb(b, r)]
+
+
 def sign_check() -> list[dict]:
     """R-003: where Q_max lands in the global frame against the direction of the load on the shaft. RECORD.
 
@@ -298,16 +322,18 @@ def run() -> dict:
     acbb_rows, acbb_elems, acbb_solver = acbb_sweep()
     crb_rows, crb_elems, crb_solver = crb_case()
     lit, hamrock = literature_series()
+    lit_new = thrust_sweep() + hamrock_crb_series()          # L8, L11
     sign = sign_check()
     RESULTS.mkdir(exist_ok=True)
     write_records_csv(RESULTS / "v003_check.csv", rows + acbb_rows + crb_rows)
     write_records_csv(RESULTS / "v003_elements.csv", elems + acbb_elems + crb_elems)
-    write_records_csv(RESULTS / "v003_literature.csv", lit)
+    write_records_csv(RESULTS / "v003_literature.csv", lit + lit_new)
     write_records_csv(RESULTS / "v003_solver.csv", solver + acbb_solver + crb_solver)
     write_records_csv(RESULTS / "v003_sign_check.csv",
                       [{k: v for k, v in r.items() if k not in ("phi_global_deg", "Q_N")} for r in sign])
     figs = figures(rows, sweep, lit, hamrock, acbb_rows, sign)
-    return {"check": rows, "acbb": acbb_rows, "crb": crb_rows, "elements": elems, "literature": lit, "sign": sign,
+    return {"check": rows, "acbb": acbb_rows, "crb": crb_rows, "elements": elems, "literature": lit + lit_new,
+            "sign": sign,
             "solver": solver + acbb_solver + crb_solver, "figures": figs}
 
 

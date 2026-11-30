@@ -27,7 +27,8 @@
 #
 # **Criteria (README section 6, fixed before the run).** C1-C6 within 1e-5 (AxisForge's root tolerance 1e-6,
 # one order above; C5 restates C4, C6 is AxisForge's self-consistency); C7 `c_p` within 0.5 %; Hamrock `F_max` 1 %, `delta` 2 %; Hernot to half a unit of the printed
-# digits; sign check (R-003) RECORD.
+# digits; sign check (R-003) RECORD. L8 (7210 under pure thrust vs r002, Harris Eqs 7.30, 7.36) RECORD; L11 (Hamrock
+# 1983 sec. 14.1 roller bearing): `R_x,i`, `R_x,o`, `E'` of the bridge contacts to half a unit, `Q_max` RECORD.
 
 # %%
 from IPython.display import Image, display
@@ -73,7 +74,8 @@ display(Image(filename=str(fig["bearing_loads_load_zone_sweep_6210"])))
 # %%
 print(format_table((("source", "source", "s"), ("id", "id", "s"), ("quantity", "quantity", "s"),
                     ("measured", "computed", ".6g"), ("reference", "printed", ".6g"), ("rel_err", "rel err", ".2e"),
-                    ("tol", "tol", ".1e"), ("verdict", "verdict", "s"), ("judge", "judge", "s")), out["literature"]))
+                    ("tol", "tol", ".1e"), ("verdict", "verdict", "s"), ("judge", "judge", "s")),
+                   [r for r in out["literature"] if r["id"] in ("L1", "L2", "L3", "L4", "L5", "L6", "L7")]))
 display(Image(filename=str(fig["bearing_loads_element_loads_hamrock1983"])))
 
 # %% [markdown]
@@ -112,3 +114,21 @@ for t in (270, 300):
 s = out["solver"]
 print(f"{len(s)} solves, all ok: {all(r['ok'] for r in s)}, largest residual {max(r['residual_N'] for r in s):.2e} N, "
       f"function evaluations {min(r['n_iter'] for r in s)}-{max(r['n_iter'] for r in s)}")
+
+# %% [markdown]
+# ## 8. L8: the 7210 under pure thrust (RECORD) and L11: Hamrock 1983 sec. 14.1 roller bearing
+# L8: AxisForge's contact angle and axial approach of the 7210 (`alpha_0` 40 deg) under `F_a` alone, against r002
+# `thrust_contact_angle` (Harris Eqs 7.30, 7.36) fed AxisForge's own `c_p` (at `alpha_0`, R-019): both hold the
+# constant fixed, so the gap is the two solves. RECORD; the gap sets the tolerance of version 2.
+# L11: the bridge roller contacts of Hamrock's bearing give `R_x,i`, `R_x,o` (`1/kappa_max`) and `E' = 2 E*` (nu 0.3;
+# printed 0.03 is the misprint AF-F11, its value in the note); `Q_max` against Stribeck's approximate `4 F_r / n` is
+# RECORD (AxisForge has the ISO/TS 16281 profile in laminae).
+
+# %%
+print(format_table((("label", "case", "s"), ("id", "id", "s"), ("quantity", "quantity", "s"),
+                    ("measured", "computed", ".8g"), ("reference", "judge / printed", ".8g"),
+                    ("rel_err", "rel err", ".2e"), ("tol", "tol", ".1e"), ("verdict", "verdict", "s")),
+                   [r for r in out["literature"] if r["id"] in ("L8", "L11a", "L11b", "L11c")]))
+for r in out["literature"]:
+    if r["id"] in ("L11b", "L11c"):
+        print(f"{r['id']}: {r['note']}")

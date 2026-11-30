@@ -1,0 +1,20 @@
+source_key,location,pdf_page,quantity,symbol,value,unit,read_from,note
+Hamrock1983,sec. 14.1 inputs,42,inner-race diameter,d_i,0.064,m,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,outer-race diameter,d_o,0.096,m,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,roller diameter,d,0.016,m,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,roller length,l,0.016,m,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,number of rollers,n,9,-,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,radial load,F_r,10800,N,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,inner-race angular velocity,omega_i,524,rad/s,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,outer-race angular velocity,omega_o,0,rad/s,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,absolute viscosity,eta_0,0.01,N s/m2,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,pressure-viscosity coefficient,xi,2.2e-8,m2/N,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,modulus of elasticity (rollers and races),E,2.075e11,N/m^2,harvest AF-028,
+Hamrock1983,sec. 14.1 inputs,42,Poisson's ratio,nu,0.03,-,harvest AF-028,as printed; MISPRINT for 0.3 (E' = 2.28e11 needs 0.3; finding AF-F11): hamrock_crb uses 0.3
+Hamrock1983,sec. 14.1 Eq. (59),42,load on the most heavily loaded roller F_max = 4 F_r / n,F_max,4800,N,harvest AF-028,Stribeck's 4 (approximate)
+Hamrock1983,sec. 14.1 Eq. (59),42,load per unit length of that roller,Fp_max,0.3,MN/m,harvest AF-028,
+Hamrock1983,sec. 14.1 Eq. (21),42,effective radius along rolling of the inner contact,R_xi,0.0064,m,harvest AF-028,
+Hamrock1983,sec. 14.1 Eq. (21),42,effective radius along rolling of the outer contact,R_xo,0.0096,m,harvest AF-028,
+Hamrock1983,sec. 14.1 Eq. (43),43,effective modulus E',E_prime,2.28e11,N/m^2,harvest AF-028,E' = 2 / [(1 - nu_a^2)/E_a + (1 - nu_b^2)/E_b] = 2 E* of Johnson
+Hamrock1983,sec. 14.1 Eq. (1),43,pitch diameter,d_e,0.08,m,harvest AF-028,
+Hamrock1983,sec. 14.1 Eq. (33),43,rolling speed,u,10.061,m/s,harvest AF-028,no code computes it (no kinematics in AxisForge or the bridge): not judged; for the r300 film item

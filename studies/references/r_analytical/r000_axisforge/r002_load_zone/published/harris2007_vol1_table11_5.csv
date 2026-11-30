@@ -1,0 +1,15 @@
+contact,eps_printed,J_1,J_2,source_key,location,pdf_page,read_from,note
+line,0.1,0.5287,0.5633,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,0.2,0.5772,0.6073,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,0.3,0.6079,0.6359,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,0.4,0.6309,0.6571,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,0.5,0.6495,0.6744,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,0.6,0.6653,0.6888,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,0.7,0.6792,0.7015,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,0.8,0.6906,0.7127,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,0.9,0.7028,0.7229,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,1,0.7132,0.7323,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,1.25,0.7366,0.7532,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,1.67,0.7705,0.7832,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),printed 1.67: read as eps = 5/3 (OPEN R5-03)
+line,2.5,0.8216,0.8301,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),
+line,5,0.8989,0.9014,Harris2007_vol1,Table 11.5,250,harvest test_data (Fable-checked; catalogue AF-007),

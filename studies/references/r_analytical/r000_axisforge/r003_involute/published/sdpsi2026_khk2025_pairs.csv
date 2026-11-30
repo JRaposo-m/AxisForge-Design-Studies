@@ -1,0 +1,45 @@
+case,quantity,unit,value,printed_page,kind,resolution,note
+SDPSI2026a Table 4-4,m; alpha; z1; z2; x1; x2,mm; deg; -; -; -; -,3; 20; 12; 24; 0.6; 0.36,5/20,input,as printed,"GR-039; external spur; values from catalogue GR-039 (2026-10-15 note), page re-read 2026-11-30"
+SDPSI2026a Table 4-4,alpha_w,deg,26.0886,5/20,printed,half unit of last printed digit,GR-039
+SDPSI2026a Table 4-4,a_w,mm,56.4999,5/20,printed,half unit of last printed digit,GR-039
+SDPSI2026a Table 4-4,d_a,mm,44.840; 79.400,5/20,printed,half unit of last printed digit,"GR-039; h_a1 = (1 + y - x2) m: tip alteration k = y - (x1 + x2)"
+SDPSI2026a Table 4-4,d_f,mm,32.100; 66.660,5/20,printed,half unit of last printed digit,GR-039; d_f = d_a - 2h = d + 2 m (x - 1.25)
+SDPSI2026a Table 5-1,m; alpha; z1; z2; x1; x2,mm; deg; -; -; -; -,3; 20; 16; 24; 0; 0.5,8/20,input,as printed,"GR-040; internal; z2 and x2 with the KHK sign (ring z2 > 0, shift +0.5): ISO z2 = -24, x2 = -0.5"
+SDPSI2026a Table 5-1,inv alpha_w,-,0.060401,8/20,printed,half unit of last printed digit,GR-040
+SDPSI2026a Table 5-1,alpha_w,deg,31.0937,8/20,printed,half unit of last printed digit,GR-040
+SDPSI2026a Table 5-1,a_w,mm,13.1683,8/20,printed,half unit of last printed digit,GR-040 (a_x)
+SDPSI2026a Table 5-1,d_b,mm,45.105; 67.658,8/20,printed,half unit of last printed digit,GR-040
+SDPSI2026a Table 5-1,d_w,mm,52.673; 79.010,8/20,printed,half unit of last printed digit,GR-040
+SDPSI2026a Table 5-1,d_a,mm,54.000; 69.000,8/20,printed,half unit of last printed digit,GR-040; h_a1 = (1 + x1) m; h_a2 = (1 - x2) m (no tip alteration)
+SDPSI2026a Table 5-1,d_f,mm,40.500; 82.500,8/20,printed,half unit of last printed digit,GR-040; d_f1 = d_a1 - 2h; d_f2 = d_a2 + 2h; h = 2.25 m
+SDPSI2026a Table 5-4 z1=49,x2 (KHK sign); alpha_w; a_w; eps_alpha,-; deg; mm; -,1.00; 61.0605; 0.971; 1.105,10/20,printed,half unit of last printed digit,"GR-041; m 1, alpha 20 deg, x1 0, z2 50 (ISO -50, x2 = -x2_KHK); row from the 2026-10-15 note script, page re-read 2026-11-30"
+SDPSI2026a Table 5-4 z1=48,x2 (KHK sign); alpha_w; a_w; eps_alpha,-; deg; mm; -,0.60; 46.0324; 1.354; 1.512,10/20,printed,half unit of last printed digit,GR-041
+SDPSI2026a Table 5-4 z1=47,x2 (KHK sign); alpha_w; a_w; eps_alpha,-; deg; mm; -,0.40; 37.4155; 1.775; 1.726,10/20,printed,half unit of last printed digit,GR-041
+SDPSI2026a Table 5-4 z1=46,x2 (KHK sign); alpha_w; a_w; eps_alpha,-; deg; mm; -,0.30; 32.4521; 2.227; 1.835,10/20,printed,half unit of last printed digit,GR-041
+SDPSI2026a Table 5-4 z1=45,x2 (KHK sign); alpha_w; a_w; eps_alpha,-; deg; mm; -,0.20; 28.2019; 2.666; 1.933,10/20,printed,half unit of last printed digit,GR-041
+SDPSI2026a Table 5-4 z1=44,x2 (KHK sign); alpha_w; a_w; eps_alpha,-; deg; mm; -,0.11; 24.5356; 3.099; 2.014,10/20,printed,half unit of last printed digit,GR-041
+SDPSI2026a Table 5-4 z1=43,x2 (KHK sign); alpha_w; a_w; eps_alpha,-; deg; mm; -,0.06; 22.3755; 3.557; 2.053,10/20,printed,half unit of last printed digit,GR-041
+SDPSI2026a Table 5-4 z1=42,x2 (KHK sign); alpha_w; a_w; eps_alpha,-; deg; mm; -,0.01; 20.3854; 4.010; 2.088,10/20,printed,half unit of last printed digit,GR-041
+SDPSI2026b Table 6-1,m_n; alpha_n; beta; z1; z2; x_n1; x_n2,mm; deg; deg; -; -; -; -,3; 20; 30; 12; 60; 0.09809; 0,1/15,input,as printed,"GR-042; helical, normal system; values from catalogue GR-042 (2026-10-15 note)"
+SDPSI2026b Table 6-1,alpha_t,deg,22.79588,1/15,printed,half unit of last printed digit,GR-042
+SDPSI2026b Table 6-1,alpha_wt,deg,23.1126,1/15,printed,half unit of last printed digit,GR-042
+SDPSI2026b Table 6-1,a_w,mm,125.000,1/15,printed,half unit of last printed digit,GR-042
+SDPSI2026b Table 6-1,d_b,mm,38.322; 191.611,1/15,printed,half unit of last printed digit,GR-042
+SDPSI2026b Table 6-1,d_w,mm,41.667; 208.333,1/15,printed,half unit of last printed digit,GR-042
+SDPSI2026b Table 6-1,d_a,mm,48.153; 213.842,1/15,printed,half unit of last printed digit,GR-042; h_a1 = (1 + y - x_n2) m_n (tip alteration)
+SDPSI2026b Table 6-1,d_f,mm,34.657; 200.346,1/15,printed,half unit of last printed digit,GR-042; d_f = d_a - 2h; h = [2.25 + y - (x_n1 + x_n2)] m_n
+SDPSI2026b Table 6-3,m_t; alpha_t; beta; z1; z2; x_t1; x_t2,mm; deg; deg; -; -; -; -,3; 20; 30; 12; 60; 0.34462; 0,2/15,input,as printed,"GR-043; helical, radial system; to the normal system by Eq. (6-12): x_n = x_t / cos(beta), m_n = m_t cos(beta), alpha_n = atan(tan(alpha_t) cos(beta))"
+SDPSI2026b Table 6-3,alpha_wt,deg,21.3975,2/15,printed,half unit of last printed digit,GR-043
+SDPSI2026b Table 6-3,a_w,mm,109.0000,2/15,printed,half unit of last printed digit,GR-043
+SDPSI2026b Table 6-3,d_w,mm,36.3333; 181.6667,2/15,printed,half unit of last printed digit,GR-043
+SDPSI2026b Table 6-3,d_a,mm,44.000; 185.932,2/15,printed,half unit of last printed digit,GR-043; h_a1 = (1 + y - x_t2) m_t
+SDPSI2026b Table 6-3,d_f,mm,30.568; 172.500,2/15,printed,half unit of last printed digit,GR-043; h = [2.25 + y - (x_t1 + x_t2)] m_t
+SDPSI2026c 11.1 example (Table 6-1 pair),b,mm,50,12/22; 13/22,input,as printed,GR-044
+SDPSI2026c 11.1 example (Table 6-1 pair),eps_alpha,-,1.2939,12/22,printed,half unit of last printed digit,"GR-044; Table 11-1 helical pair, worked example below the table"
+SDPSI2026c 11.1 example (Table 6-1 pair),eps_beta,-,2.6525,13/22,printed,half unit of last printed digit,GR-044; Table 11-4 b sin(beta) / (pi m_n)
+KHK2025 p. 208 z2=60,z1 lower (involute); z1 upper (trochoid); z1 upper (trimming),-,21; 51; 43,208 (PDF 2),printed,exact,"GR-045; Allowable Mating Pinions; x = 0 and alpha 20 deg ASSUMED (not printed, D12)"
+KHK2025 p. 208 z2=80,z1 lower (involute); z1 upper (trochoid); z1 upper (trimming),-,20; 72; 64,208 (PDF 2),printed,exact,GR-045
+KHK2025 p. 208 z2=100,z1 lower (involute); z1 upper (trochoid); z1 upper (trimming),-,19; 92; 84,208 (PDF 2),printed,exact,GR-045
+KHK2025 p. 208 z2=120,z1 lower (involute); z1 upper (trochoid); z1 upper (trimming),-,19; 112; 104,208 (PDF 2),printed,exact,GR-045
+KHK2025 p. 208 z2=160,z1 lower (involute); z1 upper (trochoid); z1 upper (trimming),-,19; 152; 144,208 (PDF 2),printed,exact,GR-045
+KHK2025 p. 208 z2=200,z1 lower (involute); z1 upper (trochoid); z1 upper (trimming),-,18; 192; 184,208 (PDF 2),printed,exact,GR-045

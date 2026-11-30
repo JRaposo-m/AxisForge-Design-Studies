@@ -1,0 +1,15 @@
+contact,eps_printed,J_1,J_2,source_key,location,pdf_page,read_from,note
+point,0.1,0.4275,0.4608,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),"J_2 0.4608, quadrature 0.4591 (AF-F4)"
+point,0.2,0.4806,0.5100,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),
+point,0.3,0.5150,0.5427,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),
+point,0.4,0.5411,0.5673,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),
+point,0.5,0.5625,0.5875,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),
+point,0.6,0.5808,0.6045,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),
+point,0.7,0.5970,0.6196,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),
+point,0.8,0.6104,0.6330,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),"J_1 0.6104, quadrature 0.6115 (AF-F4)"
+point,0.9,0.6248,0.6453,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),
+point,1.0,0.6372,0.6566,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),
+point,1.24,0.6652,0.6821,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),label 1.24 is 1.25: the values are J(1.25) (AF-F4)
+point,1.67,0.7064,0.7190,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),printed 1.67: read as eps = 5/3 (OPEN R5-03)
+point,2.5,0.7707,0.7777,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),
+point,5,0.8675,0.8693,Harris2007_vol1,Table 11.1,238,harvest test_data (Fable-checked; catalogue AF-005),

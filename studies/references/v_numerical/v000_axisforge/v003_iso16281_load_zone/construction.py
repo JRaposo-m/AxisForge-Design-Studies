@@ -9,6 +9,9 @@
   alpha_0 40 deg), the RECORD case (its contact angle follows the load in AxisForge, r03 keeps it fixed).
 * ``cylindrical_nu210(s_mm)``: an NU210-like cylindrical roller bearing (14 rollers 11 x 12 mm, 30
   laminae), the RECORD case (AxisForge applies the ISO/TS 16281 reference profile in laminae, r03 has none).
+* ``hamrock_crb(nu=None)``: Hamrock (1983) sec. 14.1 cylindrical roller bearing (9 rollers 16 x 16 mm on an
+  80 mm pitch diameter, zero clearance, E 2.075e11 Pa), built from ``literature/published/hamrock1983_sec14_1.csv``
+  (L11).
 * ``sign_check_shaft(theta_deg)``: a plain shaft (L 200 mm, d 50 mm) on two of the 6210 at 10 and 190 mm
   with one ``RadialLoad`` of 6600 N at mid-span, for the azimuth sign check (R-003). Ported from
   ``v100_dry_contact/v104_iso16281_ball_contact/construction.py`` at the tag ``studies-pre-sweep``.
@@ -20,8 +23,8 @@ from __future__ import annotations
 
 import axisforge.core as af_c
 
-__all__ = ["deep_groove_6210", "angular_contact_7210", "cylindrical_nu210", "sign_check_shaft", "E_STEEL_MPA",
-           "NU_STEEL", "DW_MM", "DPW_MM", "Z_6210", "SIGN_CHECK"]
+__all__ = ["deep_groove_6210", "angular_contact_7210", "cylindrical_nu210", "hamrock_crb", "sign_check_shaft",
+           "E_STEEL_MPA", "NU_STEEL", "DW_MM", "DPW_MM", "Z_6210", "SIGN_CHECK"]
 
 E_STEEL_MPA = 210_000.0     # Young's modulus of balls, rollers and rings [MPa]
 NU_STEEL = 0.3              # Poisson's ratio [-]
@@ -90,6 +93,55 @@ def cylindrical_nu210(s_mm: float = 0.02, *, label: str = "NU210"):
     return af_c.Bearing.assemble(family=af_c.CylindricalRollerFamily(), catalog=catalog,
                                  geometry=dict(Dwe=11.0, Lwe=12.0, Dpw=DPW_MM, Z=14, s=s_mm, n_s=30,
                                                contact=af_c.ContactAnalysis.ISO16281, **_MATERIAL))
+
+
+def hamrock_crb(nu: float | None = None, *, n_s: int = 30):
+    """Hamrock (1983) sec. 14.1 cylindrical roller bearing as an AxisForge bearing, assembled and not solved (L11).
+
+    The printed inputs (NASA RP-1105, printed p. 37, PDF p. 42) are read from
+    ``literature/published/hamrock1983_sec14_1.csv`` and converted here, once, from SI to AxisForge's mm and MPa:
+    roller diameter ``Dwe = d`` = 16 mm, effective length ``Lwe = l`` = 16 mm, ``Z = n`` = 9 rollers, pitch
+    diameter ``Dpw = (d_i + d_o)/2`` = 80 mm (Hamrock Eq. (1), printed ``d_e`` 0.08 m), diametral clearance
+    ``s = d_o - d_i - 2d`` = 0 (Hamrock Eq. (2)), E 2.075e11 Pa = 207500 MPa for rollers and races.
+
+    Parameters
+    ----------
+    nu : float, optional
+        Poisson's ratio of rollers and races [-]. Default (None): 0.3, the corrected value. Hamrock prints 0.03, a
+        proven misprint (finding AF-F11: his own ``E' = 2.28e11 Pa``, Eq. (43), needs 0.3); pass the printed value
+        only to show what it would give.
+    n_s : int, optional
+        Laminae per roller (ISO/TS 16281 5.2.2: at least 30).
+
+    Returns
+    -------
+    axisforge Bearing
+        ``CylindricalRollerFamily``, ``contact=ISO16281``, label "hamrock1983_crb"; no load.
+
+    Notes
+    -----
+    Boundary dimensions are not printed: ``d`` 50 mm and ``D`` 110 mm are chosen so that ``(d + D)/2 = Dpw`` and the
+    width is the roller length; the ISO/TS 16281 load distribution does not read them. AxisForge's roller contact
+    constant ``c_L`` holds for steel only and ignores E and nu (``families/family.py``,
+    ``CylindricalRollerFamily.assemble_geometry``): E and nu reach only the bridge contact (L11b).
+    """
+    # imported here: literature imports this module at its top (deep_groove_6210)
+    from .literature import published
+    p = published("hamrock1983_sec14_1")
+    d_i, d_o, Dwe, Lwe = (p[k]["value"] * 1e3 for k in ("d_i", "d_o", "d", "l"))   # [m] -> [mm]
+    nu = 0.3 if nu is None else nu                       # AF-F11: printed 0.03 is a misprint of 0.3
+    E_MPa = p["E"]["value"] * 1e-6                       # [Pa] -> [MPa]
+    Dpw = (d_i + d_o) / 2.0                              # Hamrock Eq. (1), pitch diameter d_e
+    # boundary dimensions not printed: (d + D)/2 = Dpw, width = roller length (not read by the load distribution)
+    catalog = af_c.BearingCatalog(d=Dpw - 30.0, D=Dpw + 30.0, b=Lwe,
+                                  designation="Hamrock1983 sec. 14.1", position=0.0, arrangement="non-locating",
+                                  label="hamrock1983_crb")
+    return af_c.Bearing.assemble(family=af_c.CylindricalRollerFamily(), catalog=catalog,
+                                 geometry=dict(Dwe=Dwe, Lwe=Lwe, Dpw=Dpw,
+                                               Z=int(p["n"]["value"]),
+                                               s=d_o - d_i - 2.0 * Dwe,      # Hamrock Eq. (2), diametral clearance
+                                               n_s=n_s, contact=af_c.ContactAnalysis.ISO16281,
+                                               e1=E_MPa, e2=E_MPa, nu1=nu, nu2=nu))
 
 
 def sign_check_shaft(theta_deg: float):

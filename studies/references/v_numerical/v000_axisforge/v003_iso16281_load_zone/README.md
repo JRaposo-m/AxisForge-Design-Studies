@@ -17,7 +17,10 @@ check (R-003): where does `Q_max` land in the global frame against the direction
 | Hamrock1983 | DGBB example: inputs, `F_max` 4513 N, `delta_i`, `delta_o`, `delta` 5.438e-5 m, Z 4.564 | sec. 14.2, Eqs (1)-(3), (30), (37)-(39), (42), (57) | 44-46 |
 | Hernot2000 | 218 ACBB: Z 16, k 423000 N/mm^1.5, a 40 deg, `F_r = F_a`; `Q_max` 6544 N; Table 1 `delta_a`, `delta_r`, `eps` | sec. 2.3, Eqs (1)-(9), Table 1 | 2-3 |
 | Harris2007_vol1 | load distribution for clearance / interference; `delta_a` and `alpha` charts | Figs 7.3, 7.6 | 160, 163 (charts, not used) |
-Hamrock: PDF page = printed page + 5. Hernot: journal page = PDF page + 82. Values read from the page images.
+| Harris2007_vol1 (r002 `thrust_contact_angle`) | angular contact ball bearing under centric thrust: `alpha`, `delta_a` (L8) | Sec. 7.5.1, Eqs 7.30, 7.36 | 160-163 |
+| Hamrock1983 | CRB example: d_i 64, d_o 96, d 16, l 16 mm, n 9, `F_r` 10800 N; `F_max` 4800 N, `R_x,i` 0.0064 m, `R_x,o` 0.0096 m, `E'` 2.28e11 Pa, `u` 10.061 m/s; nu printed 0.03 (misprint of 0.3, AF-F11) (L11) | sec. 14.1, Eqs (1), (21), (33), (43), (59) | 42-43 |
+| `slippy_bridge.contact` | `CylindricalRollerContact.from_bearing`: roller line contacts of an AxisForge bearing, `kappa_max` (= 1/R_x) and `E_star` (L11a, L11b) | Johnson1985 Sec. 4.1, 4.2(a) | 84-85, 92 |
+Hamrock: PDF page = printed page + 5 (sec. 14.1 rows copied from the harvest, row AF-028). Hernot: journal page = PDF page + 82. Values read from the page images.
 
 ## 3. Model
 - AxisForge (ISO/TS 16281 4.2.2): each ball between the groove curvature centres, distance `A = ri + re - Dw`;
@@ -50,8 +53,12 @@ r02_bodies(bearing, race) -> dict  # r1_m, r2_m, E_Pa, nu, r_g_m: the one SI con
 hertz_series_cp(bearing) -> float  # c_p [N/mm^1.5] from r02 (each contact) and r03 Eq. 7.6
 deep_groove_6210(s_mm), angular_contact_7210(alpha_0_deg), cylindrical_nu210(s_mm), sign_check_shaft(theta_deg)
 literature.cases()               # Hamrock 1983 sec. 14.2 (AxisForge system), Hernot 2000 (r03 inputs only)
+check.check_thrust(bearing, result, *, case="v003", label="") -> list[dict]       # L8 records (RECORD)
+check.check_hamrock_crb(bearing, result, *, case="v003", label="") -> list[dict]  # L11a-c records
+construction.hamrock_crb(nu=None, *, n_s=30)   # Hamrock 1983 sec. 14.1 CRB, unsolved (nu 0.3; 0.03 printed, AF-F11)
 ```
-`study.solve_bearing(bearing, Fr_N, Fa_N=0.0)` solves one bearing (`F_r` along +Z of the node, `psi = 0`).
+`study.solve_bearing(bearing, Fr_N, Fa_N=0.0)` solves one bearing (`F_r` along +Z of the node, `psi = 0`);
+`study.thrust_sweep()` (L8) and `study.hamrock_crb_series()` (L11) give the new literature records.
 
 ## 5. Inputs
 - 6210-like DGBB: 9 balls of 12.7 mm, `Dpw` 70 mm, `f_i = f_o = 0.52`, steel 210 GPa / 0.3; clearance sweep
@@ -63,6 +70,12 @@ literature.cases()               # Hamrock 1983 sec. 14.2 (AxisForge system), He
 - Sign check: shaft L 200 mm, d 50 mm, two 6210 (s = 0) at 10 / 190 mm, `RadialLoad` 6600 N at 100 mm,
   `theta_deg` 270 (-Z) and 300 (`F_y` +0.5 F, `F_z` -0.866 F); `RigidSupportFEMSolver`, Timoshenko.
 - Literature: Hamrock's bearing (`Dpw` 65 mm, `s` 15 um, E 200 GPa, `F_r` 8900 N); Hernot's 218 (r03 only).
+- L8: the 7210 above (`alpha_0` 40 deg, `f_i = f_o = 0.52`, so `B = 0.04`) under pure thrust, `F_r = 0`,
+  `F_a` = 4000, 6000, 10000, 20000, 40000 N (the `F_a` of the angular contact sweep); r002 gets AxisForge's `c_p` as
+  `K_n` [N/m^1.5].
+- L11: Hamrock 1983 sec. 14.1 CRB (`construction.hamrock_crb`): 9 rollers `Dwe = Lwe` = 16 mm, `Dpw` 80 mm, `s` 0,
+  E 207500 MPa, nu 0.3, 30 laminae, `F_r` 10800 N. Boundary dimensions not printed (d 50, D 110 mm chosen; not read
+  by the load distribution).
 
 ## 6. Criteria (fixed before the run)
 | ID | Quantity | Judge | Tolerance | Why |
@@ -79,7 +92,16 @@ literature.cases()               # Hamrock 1983 sec. 14.2 (AxisForge system), He
 | L2 | Hamrock `delta` 5.438e-5 m of the most loaded ball | AxisForge | 2 % | his contact fits (R5-09: delta_o of the fits vs exact Hertz 1.7 %) |
 | L3 | Hamrock Z 4.564 | AxisForge `Q_max Z / F_r` | RECORD | = L1 |
 | L4-L7 | Hernot `Q_max` 6544 N, `delta_a` -0.00926 mm, `delta_r` 0.08882 mm, `eps` 0.45627 | r03, continuous form (his Eq. (7)), `F_r = F_a` = 17800 N (printed 178000, R5-13) | half a unit of the last printed digit | printed digits; judges the judge (r03's continuous branch, not the discrete `alpha = 0` branch of C1-C6) |
+| L8 | 7210 under pure `F_a`: `alpha` (deg) and `delta_a` (m), AxisForge vs r002 `thrust_contact_angle` (Harris Eqs 7.30, 7.36) at the same `K_n` | r002 | **RECORD** (first version) | AxisForge's `c_p` stays at `alpha_0` (`iso16281.py` Warnings, R-019); ISO/TR 1281-1:2021 Formula (64) (printed p. 20, PDF p. 26) is the same relation as Eq. 7.30 with `c_c` for `K_n`, not a separate judge. **Proposal for version 2:** judge L8 at rel 1e-6 (first run: 6e-11 `alpha`, 1.8e-9 `delta_a`, with the 7210 clearance 0.238 mm); R-019 still not measured (same `c_p(alpha_0)`) |
+| L11a | Hamrock 14.1 `R_x,i` 0.0064 m, `R_x,o` 0.0096 m | `1/kappa_max` of the bridge `CylindricalRollerContact.from_bearing` on `hamrock_crb()` | half a unit (0.5e-4 m) | printed digits (Eq. (21)) |
+| L11b | Hamrock 14.1 `E'` 2.28e11 Pa | `2 E_star` of the bridge contact (`Contact.__post_init__`), nu 0.3 | half a unit (0.5e9 Pa) | printed digits (Eq. (43)); printed nu 0.03 is the misprint AF-F11 (proven): with it, strict XFAIL |
+| L11c | Hamrock 14.1 `F_max` 4800 N | AxisForge `ISO16281RollerSolver` `Q_max` | **RECORD** | `4 F_r / n` is Stribeck's approximate 4 (Harris Eq. 7.25: 4.08, r002), AxisForge applies the ISO/TS 16281 profile in laminae |
 | S1 | sign check: offset of `Q_max` from the load direction, `abs(r)/F_r` (radial load only) | physics of the inner ring | RECORD | evidence on R-003 / R-396; convention-dependent (R-003); recorded, not ruled |
+
+L8 and L11 keep the numbers of the reference harvest (rows AF-015 / AF-023 and AF-028); L9 (Palmgren) and L10 are
+priority 2 and not in this version. Hamrock's rolling speed `u` 10.061 m/s (Eq. (33)) is kept in
+`literature/published/hamrock1983_sec14_1.csv` and not judged: no code computes it (no kinematics in AxisForge or
+the bridge); it is an input of the r300 film item.
 
 ## 7. How to run
 ```bat
@@ -126,7 +148,8 @@ caption, R-003).
 ## 9. Depends on
 r03 (`5019e10`: `ring_load_distribution`, `solve_ring_displacement`, `ball_deflection`, `stribeck_constant`), r02
 (`hertz`, SlipPY `hertz_full`), `studies/outputs` (`l000_axisforge/plots/bearing_loads.py`,
-`l100_dry_contact/plots/contact.py::relative_errors`), v101 `LiteratureCase`. AxisForge `feature/newton-solver`
+`l100_dry_contact/plots/contact.py::relative_errors`), v101 `LiteratureCase`; r002 `thrust_contact_angle` (L8) and `slippy_bridge.contact.CylindricalRollerContact`
+(L11; v003's first bridge import, allowed to a v by the layer table, studies-structure section 3). AxisForge `feature/newton-solver`
 `d34ec7f` (read only); design-studies `layout/studies-levels` `95bcaa9` + this case (uncommitted at the run).
 OPEN: R5-10 (LiteratureCase), R5-11 (one-bearing drive through a duck-typed node), R5-12 (ACBB, CRB RECORD),
 R5-13 (Hernot loads printed 178000 N, corrected in `hernot_218`), R5-15 (sign check radial only), R5-16 (no

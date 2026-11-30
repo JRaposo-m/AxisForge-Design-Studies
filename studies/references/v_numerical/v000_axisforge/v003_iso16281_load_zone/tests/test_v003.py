@@ -7,7 +7,13 @@ import pytest
 from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import (angular_contact_7210, check, cylindrical_nu210,
                                                             deep_groove_6210, elements, hertz_series_cp, literature,
                                                             r03_inputs, sign_check_shaft)
-from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone.study import literature_series, sign_check, solve_bearing
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone.study import (hamrock_crb_series,
+                                                                                       literature_series, sign_check,
+                                                                                       solve_bearing, thrust_sweep)
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone.check import (HALF_UNIT_HAMROCK_CRB,
+                                                                                       check_hamrock_crb,
+                                                                                       check_thrust)
+from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone.construction import hamrock_crb
 
 
 def test_the_systems_are_returned_unsolved():
@@ -80,3 +86,56 @@ def test_sign_check_records_r003():
     assert len(rows) == 4 and all(r["verdict"] == "RECORD" and r["solver_ok"] for r in rows)
     for r in rows:
         assert abs(abs(r["offset_deg"]) - 180.0) < 1e-6 and r["residual_over_Fr"] == pytest.approx(2.0, rel=1e-9)
+
+
+# ---- L8, L11 (plan item 7; criteria in README section 6, fixed before the first run) ---------------------------------
+
+
+def test_hamrock_crb_is_returned_unsolved():
+    """Hamrock 1983 sec. 14.1 in AxisForge units: d_e = (64 + 96)/2 = 80 mm (his Eq. (1), printed 0.08 m), zero
+    clearance (96 - 64 - 2 x 16), nu 0.3 (printed 0.03, AF-F11), E 207500 MPa."""
+    b = hamrock_crb()
+    assert (b.Z, b.Dwe, b.Lwe, b.Dpw, b.s) == (9, 16.0, 16.0, 80.0, 0.0)
+    assert (b.nu1, b.nu2, b.e1) == (0.3, 0.3, pytest.approx(207500.0, rel=1e-12))
+    assert hamrock_crb(0.03).nu1 == 0.03
+
+
+def test_L8_pure_thrust_7210_records(record_property):
+    """L8 RECORD: the 7210 under F_a 4000 N alone; AxisForge alpha and delta_a against r002 (Harris Eqs 7.30, 7.36).
+    Certain: every ball at one angle (centric thrust), the angle grows above alpha_0, the rings move apart."""
+    b = angular_contact_7210()
+    r = solve_bearing(b, 0.0, 4000.0)
+    rows = check_thrust(b, r)
+    assert [x["id"] for x in rows] == ["L8", "L8"] and {x["verdict"] for x in rows} == {"RECORD"}
+    alpha, da = rows
+    for x in rows:
+        record_property(f"{x['quantity']} [{x['unit']}] AxisForge", x["measured"])
+        record_property(f"{x['quantity']} [{x['unit']}] r002", x["reference"])
+    assert np.ptp(r.rows[0].alpha_j) < 1e-9
+    assert alpha["measured"] > 40.0 and alpha["reference"] > 40.0
+    assert da["measured"] > 0.0 and da["reference"] > 0.0
+
+
+def test_L8_thrust_sweep_records():
+    rows = thrust_sweep()
+    assert len(rows) == 10 and all(x["verdict"] == "RECORD" and x["solver_ok"] for x in rows)
+
+
+def test_L11_hamrock_crb(record_property):
+    """L11a R_x,i 0.0064 m, R_x,o 0.0096 m and L11b E' 2.28e11 Pa from the bridge contacts, half a unit; L11c Q_max
+    against 4800 N RECORD (Stribeck's 4 is approximate; AxisForge has the profile in laminae)."""
+    rows = hamrock_crb_series()
+    assert [(x["id"], x["verdict"]) for x in rows] == [("L11a", "PASS"), ("L11a", "PASS"), ("L11b", "PASS"),
+                                                       ("L11c", "RECORD")]
+    q = rows[-1]
+    record_property("Q_max AxisForge [N]", q["measured"])
+    record_property("F_max printed [N]", q["reference"])
+    assert q["solver_ok"] and q["measured"] > 0.0
+
+
+@pytest.mark.xfail(strict=True, reason="AF-F11: Hamrock prints nu 0.03; his E' 2.28e11 Pa needs 0.3 (misprint)")
+def test_L11b_with_the_printed_nu():
+    """L11b with the printed nu 0.03: the bridge E' is about 2.077e11 Pa, outside half a unit of 2.28e11."""
+    b = hamrock_crb(0.03)
+    e = next(x for x in check_hamrock_crb(b, solve_bearing(b, 10800.0)) if x["id"] == "L11b")
+    assert abs(e["measured"] - e["reference"]) <= HALF_UNIT_HAMROCK_CRB["E_prime"]

@@ -508,3 +508,55 @@ def test_port_matches_axisforge(case):
         assert a.keys() == b.keys()
         assert all(a[k] == b[k] or (isinstance(a[k], float) and math.isnan(a[k]) and math.isnan(b[k]))
                    for k in a)
+
+
+# ---- Jia (2018) Example 4.1, Table 1: plain Newton reproduces a printed iteration history (SY-025) ----------------
+
+# Jia2018, Example 4.1 (folio 16, PDF 17) and Table 1 (folio 17, PDF 18): f1 = x1^2 + x1 x2 - 10,
+# f2 = x2 + 3 x1 x2^2 - 57, analytic Jacobian, x(0) = (0, 0.6), plain Newton (MATLAB). Columns: alpha, x1, x2, e [%]
+# with e(alpha) = max_i |(x_i(alpha) - x_i(alpha-1)) / x_i(alpha)| x 100 % (defined below Table 1, folio 17).
+# Values copied from 06_Library/_evidence/reference_harvest/test_data/Jia2018_test_data.csv (catalogue SY-025).
+_JIA_TABLE1 = (
+    (1, "16.6667", "39.0000", "100"), (2, "5.4449", "32.6357", "206.0953"), (3, "1.4518", "28.3116", "275.0410"),
+    (4, "0.6975", "21.6537", "108.1337"), (5, "0.8280", "9.3281", "132.1333"), (6, "1.5349", "1.8717", "398.3756"),
+    (7, "1.9020", "3.7985", "50.7250"), (8, "1.9728", "3.0726", "23.6259"), (9, "1.9998", "3.0000", "2.4186"),
+    (10, "2.0000", "3.0000", "0.0089"), (11, "2.0000", "3.0000", "2.8461e-7"), (12, "2.0000", "3.0000", "1.6175e-14"))
+
+
+def _jia_iterates() -> list[np.ndarray]:
+    """x(0), x(1), ..., x(12) of Example 4.1: the points where the solver evaluates the residual."""
+    calls: list[np.ndarray] = []
+
+    def F(x):
+        calls.append(np.array(x, dtype=float))
+        return np.array([x[0] ** 2 + x[0] * x[1] - 10.0, x[1] + 3.0 * x[0] * x[1] ** 2 - 57.0])
+
+    def J(x):
+        return np.array([[2.0 * x[0] + x[1], x[0]], [3.0 * x[1] ** 2, 1.0 + 6.0 * x[0] * x[1]]])
+
+    opts = NewtonOptions(**{**_NONE, "step_rel": 0.0}, globalisation="none", max_iter=12)   # 12 full steps
+    r = newton(F, [0.0, 0.6], jacobian=J, options=opts, name="jia2018", label="example 4.1")
+    assert r.n_iter == 12 and len(calls) == 13
+    return calls
+
+
+@pytest.mark.parametrize("alpha, x1, x2, e", _JIA_TABLE1, ids=[f"alpha{row[0]}" for row in _JIA_TABLE1])
+def test_jia2018_table1(alpha, x1, x2, e, record_property):
+    """Iterates x(1)..x(12) to half a unit of the 4th printed decimal; e(1)..e(11) at rel 1e-4 (plan
+    refs_p1 item 11, fixed before the run); e(12) RECORD (round-off level, RH-SY-F9: 1.6175e-14 printed).
+
+    e(10): printed 0.0089 (two significant digits), computed 0.0088862: rel 1.5e-3, a MISS under rel 1e-4,
+    although within half a unit of the 4th decimal. Not a misprint; kept as the MISS it is (strict xfail below)."""
+    xs = _jia_iterates()
+    for printed, value in ((x1, xs[alpha][0]), (x2, xs[alpha][1])):
+        assert abs(value - float(printed)) <= 0.5e-4
+    e_value = 100.0 * max(abs((xs[alpha][i] - xs[alpha - 1][i]) / xs[alpha][i]) for i in range(2))
+    record_property("e_percent", e_value)
+    record_property("e_printed", float(e))
+    if alpha == 12:
+        assert e_value < 1e-12           # RECORD: round-off level only
+        return
+    if alpha == 10 and e_value != pytest.approx(float(e), rel=1e-4):
+        pytest.xfail("MISS of criterion e rel 1e-4 (plan item 11): printed 0.0089, computed 0.0088862 (rel 1.5e-3); "
+                     "the print has two significant digits. Not a misprint.")
+    assert e_value == pytest.approx(float(e), rel=1e-4)

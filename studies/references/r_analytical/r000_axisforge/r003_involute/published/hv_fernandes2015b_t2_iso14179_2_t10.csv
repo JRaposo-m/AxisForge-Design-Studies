@@ -1,0 +1,20 @@
+case,quantity,unit,value,printed_page,kind,resolution,note
+Fernandes2015b Table 2 C40,H_V Ohlendorf; Author (numerical); KissSoft,-,0.1959; 0.1959; 0.2039,84,printed,half unit of last printed digit,"Ohlendorf form with u (Michaelis Eq. 5) from Table 1 tips: 0.1986 (d_a2 118.54), 0.1816 (115.54); not reproduced, see R2-12"
+Fernandes2015b Table 2 H501,H_V Ohlendorf; Author (numerical); KissSoft,-,0.1639; 0.1873; 0.2011,84,printed,half unit of last printed digit,recomputed Ohlendorf from Table 1: 0.1639
+Fernandes2015b Table 2 H951,H_V Ohlendorf; Author (numerical); KissSoft,-,0.0739; 0.0684; 0.0882,84,printed,half unit of last printed digit,recomputed Ohlendorf from Table 1: 0.0740 (0.07396)
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,u,-,4.45,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,z pinion; gear,-,11; 49,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,alpha_n; beta,deg,20; 34.1,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage A,"eps pinion; gear (tip contact ratios eps_1, eps_2)",-,0.810 (eps_v1); 0.326 (eps_v2),29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,u,-,4.05,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,z pinion; gear,-,20; 81,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,alpha_n; beta,deg,20; 13,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage B,"eps pinion; gear (tip contact ratios eps_1, eps_2)",-,0.831; 0.570,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,u,-,4.05,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,z pinion; gear,-,20; 81,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,alpha_n; beta,deg,20; 13,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit Table 10 stage C,"eps pinion; gear (tip contact ratios eps_1, eps_2)",-,0.914; 0.430,29,input,as printed,
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage A,beta_vb; u_v; z_v1,deg; -; -,31.79; 19.80; 11.27,30,printed,half unit of last printed digit,equivalent spur gear [2]; z_v1 printed as z1 cos(arctan 1/u) = 10.73 but value is z1/cos = 11.27
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage A,H_V,-,0.216,30,printed,half unit of last printed digit,"Eq. (14) equivalent spur gear; recomputed 0.2158; P_VZP,1 line uses 0,215"
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage B,"mu_mz; H_V; P_VZP,2",-; -; W,0.0638; 0.124; 165,31,printed,half unit of last printed digit,recomputed mu with F_t/b 0.06384 (F_bt/b: 0.06468); H_V 0.1231
+ISO/TR 14179-2 sec. 8 three-stage bevel/spur unit 8.3.1.2 stage C,"mu_mz; H_V; P_VZP,3",-; -; W,0.0827; 0.136; 235,31,printed,half unit of last printed digit,recomputed mu with F_t/b 0.08268 (F_bt/b: 0.08377); H_V 0.1355

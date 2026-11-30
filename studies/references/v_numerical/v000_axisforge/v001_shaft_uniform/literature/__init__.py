@@ -18,6 +18,11 @@ The rows, with their pages, are in ``published/onate2013_vol2.csv`` (read from t
 the PDF in the library, 2026-10-28; the library note ``06_Library/system/Onate2013_vol2.md`` has no
 content pass yet). Book page = PDF page - 31.
 
+The same file also holds the formula rows of Eq. (2.43) (SY-001, printed and corrected, finding RH-SY-F1; PDF p. 85)
+and Example 1.4a (SY-003, PDF p. 49), copied from the reference harvest. They are one-element cantilevers, which
+AxisForge cannot build (pins only, R5-21), so they are no ``LiteratureCase`` (its ``build`` returns an AxisForge
+system); the tests L5 and L6 read them and judge r01 (README section 6).
+
 Units: Onate's beams are in SI (Fig. 1.17 caption); they are converted here, once, to AxisForge's
 mm, N, MPa. A square section is replaced by the solid circle of the same I (Euler-Bernoulli needs EI
 only); its shear stiffness enters the solver as ``kGA_override`` (``kga_square``).

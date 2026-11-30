@@ -1,0 +1,13 @@
+contact,eps1_printed,2e_over_dm,J_m,J_a,Q_max2_over_Q_max1,source_key,location,pdf_page,read_from,note
+point,0.50,inf,0.4577,0,1.000,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),eps2 = 1 - eps1 (Eq. 7.51); 2e/dm printed as the infinity sign
+line,0.50,inf,0.4906,0,1.000,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),eps2 = 1 - eps1 (Eq. 7.51); 2e/dm printed as the infinity sign
+point,0.51,25.72,0.4476,0.0174,0.941,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),eps2 = 1 - eps1; row not reproduced by Eqs 7.49-7.52 (AF-F2)
+line,0.51,28.50,0.4818,0.0169,0.955,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),eps2 = 1 - eps1; row not reproduced by Eqs 7.49-7.52 (AF-F2)
+point,0.60,2.046,0.3568,0.1744,0.544,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),
+line,0.60,2.389,0.4031,0.1687,0.640,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),
+point,0.70,1.092,0.3036,0.2782,0.281,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),
+line,0.70,1.210,0.3445,0.2847,0.394,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),
+point,0.80,0.800,0.2758,0.3445,0.125,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),
+line,0.80,0.823,0.3036,0.3688,0.218,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),
+point,0.90,0.671,0.2618,0.3900,0.037,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),
+line,0.90,0.634,0.2741,0.4321,0.089,Harris2007_vol1,Table 7.3,168,harvest test_data (Fable-checked; catalogue AF-003),

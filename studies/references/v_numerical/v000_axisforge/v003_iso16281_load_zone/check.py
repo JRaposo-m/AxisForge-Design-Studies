@@ -17,6 +17,15 @@ The element-by-element comparison uses the LOCAL azimuth ``phi_j`` of AxisForge 
 ``families/family.py``), which is r03's ``psi`` (0 on ``delta_r``): no convention enters it. Only the global
 azimuth of the sign check is convention-dependent (R-003, ``study.sign_check``).
 
+Two literature comparators (README section 6, L8 and L11; the harvest's numbers, L9 and L10 are priority 2):
+
+* :func:`check_thrust` (L8, **RECORD**): an angular contact ball bearing under a pure thrust load, AxisForge's
+  contact angle ``alpha`` and axial approach ``delta_a`` against r002 ``thrust_contact_angle`` (Harris Eqs 7.30,
+  7.36) fed the same ``K_n``, ``B``, ``D``, ``alpha_0``.
+* :func:`check_hamrock_crb` (L11): Hamrock (1983) sec. 14.1 cylindrical roller bearing; the contact radii and the
+  effective modulus of the ``slippy_bridge`` roller contacts (L11a, L11b, half a unit of the printed digit) and
+  AxisForge's ``Q_max`` (L11c, RECORD).
+
 Units: AxisForge mm, N, MPa, N/mm^n; r03 and r02 SI. Records carry the unit of each quantity.
 """
 from __future__ import annotations
@@ -27,12 +36,18 @@ import numpy as np
 
 from axisforge.outputs.solvers.bearings.load_distribution.load_distribution_results import element_records
 
-from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import hertz
-from studies.references.r_analytical.r000_axisforge.r002_load_zone import (ball_deflection, ring_load_distribution,
-                                                             solve_ring_displacement)
+from slippy_bridge.contact import CylindricalRollerContact
 
-__all__ = ["check", "elements", "r03_inputs", "hertz_series_cp", "r02_bodies", "TOL_LOAD_ZONE", "TOL_CP", "MM", "MPA",
-           "N_ROLLER"]
+from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import hertz
+from studies.references.r_analytical.r000_axisforge.r002_load_zone import (N_LINE, ball_deflection,
+                                                             ring_load_distribution, solve_ring_displacement,
+                                                             stribeck_constant, thrust_contact_angle)
+
+from . import literature
+from .construction import hamrock_crb
+
+__all__ = ["check", "elements", "r03_inputs", "hertz_series_cp", "r02_bodies", "check_thrust", "check_hamrock_crb",
+           "TOL_LOAD_ZONE", "TOL_CP", "HALF_UNIT_HAMROCK_CRB", "MM", "MPA", "N_ROLLER"]
 
 MM = 1e-3                    # [m/mm]: the one conversion of lengths of this case
 MPA = 1e6                    # [Pa/MPa]
@@ -44,6 +59,9 @@ TOL_LOAD_ZONE = 1e-5
 # C7: ISO/TS 16281 Eq. (11) replaces the elliptic integrals of Hertz by a fitted expression of the curvature
 # sum and difference; 0.5 % is the accuracy the bearing-expert review proposed for that fit (fixed before the run)
 TOL_CP = 5e-3
+# L11a, L11b: half a unit of the last printed digit of Hamrock 1983 sec. 14.1 (R_x 0.0064 / 0.0096 m: 1e-4 m;
+# E' 2.28e11 Pa: 1e9 Pa), fixed before the run (plan item 7)
+HALF_UNIT_HAMROCK_CRB = {"R_xi": 0.5e-4, "R_xo": 0.5e-4, "E_prime": 0.5e9}
 
 
 def r03_inputs(bearing) -> dict:
@@ -205,3 +223,127 @@ def check(bearing, result, *, case: str = "v003", label: str = "") -> list[dict]
                             cp_ref, err, TOL_CP, "PASS" if abs(err) <= TOL_CP else "MISS",
                             f"radii at alpha_0 = {math.degrees(bearing.alpha_0):.3f} deg"))
     return rows
+
+
+def check_thrust(bearing, result, *, case: str = "v003", label: str = "") -> list[dict]:
+    """L8 records (RECORD): an angular contact ball bearing under pure thrust, AxisForge against Harris Eqs 7.30, 7.36.
+
+    Physics: under a centric thrust ``F_a`` (no radial load) every ball carries the same load and runs at the same
+    contact angle ``alpha > alpha_0``; the groove curvature centres, a distance ``A = B D`` apart, move apart
+    axially by ``delta_a``. Harris (2007, vol. 1, Sec. 7.5.1, Eqs 7.30 and 7.36, PDF p. 160-163):
+    ``F_a / (Z K_n (B D)^1.5) = sin(alpha) (cos(alpha_0)/cos(alpha) - 1)^1.5`` and
+    ``delta_a = B D sin(alpha - alpha_0) / cos(alpha)``, solved by r002 ``thrust_contact_angle``. AxisForge
+    (ISO/TS 16281 Eqs (12)-(15)) uses the same curvature-centre geometry and ``Q = c_p delta^1.5`` with ``c_p`` at
+    ``alpha_0`` (``iso16281.py`` Warnings, R-019); r002 is fed that same ``c_p`` as ``K_n`` (Harris also takes
+    ``K_n`` independent of ``alpha``), so the records compare the geometry and the two solves at one constant; the
+    effect of ``c_p`` not following ``alpha`` is not measured here. ISO/TR 1281-1:2021 Formula (64) (printed p. 20,
+    PDF p. 26) is the same relation as Eq. 7.30 with the compression constant ``c_c`` in place of ``K_n`` (Table 9,
+    PDF p. 40, applies it at one load); it is not a separate judge here. RECORD in this first version (plan item 7);
+    the gap sets the tolerance of version 2.
+
+    Parameters
+    ----------
+    bearing : axisforge Bearing
+        Angular contact ball bearing (single row) assembled for ISO/TS 16281.
+    result : BallBearingResult
+        Its ``load_distribution`` under ``F_r = 0``, ``F_a > 0`` (the load ON the bearing, seating the row).
+    case, label : str
+        Written into the records.
+
+    Returns
+    -------
+    list of dict
+        Two records, id "L8": ``alpha`` [deg] (AxisForge: the mean of ``alpha_j``, all equal under pure thrust)
+        and ``delta_a`` [m] (AxisForge's, from its touching state at ``alpha_0``, the same origin as Eq. 7.36);
+        fields as :func:`check`, ``tol`` NaN, verdict RECORD. The note carries the spread of AxisForge's
+        ``alpha_j`` (a check that the load is centric).
+    """
+    label = label or bearing.label
+    inp = r03_inputs(bearing)                                   # K_n [N/m^1.5] = AxisForge c_p: the SI conversion
+    # B = f_i + f_o - 1 = A / D: the curvature-centre distance over the ball diameter (Harris Eq. 2.10)
+    B = (bearing.ri + bearing.re - bearing.Dw) / bearing.Dw
+    ref = thrust_contact_angle(result.Fa, Z=bearing.Z, D=bearing.Dw * MM, B=B, alpha0_rad=float(bearing.alpha_0),
+                               K_n=inp["K_n"])
+    alpha_j = np.asarray(result.rows[0].alpha_j, dtype=float)
+    alpha_af = float(np.mean(alpha_j))
+    da_af = result.delta_a * MM                                  # [mm] -> [m]
+    # both hold K_n = c_p(alpha_0): the gap is the two solves, not the c_p of R-019 (which neither follows)
+    note = (f"RECORD (L8, first version): r002 fed AxisForge c_p at alpha_0 (R-019 not measured); ISO/TR 1281-1 "
+            f"Formula (64) (PDF p. 26) is Eq. 7.30 with c_c; "
+            f"spread of alpha_j {math.degrees(float(np.ptp(alpha_j))):.1e} deg")
+    nan = float("nan")
+    return [_record(case, label, "L8", "contact angle alpha under pure F_a (Harris Eq. 7.30)", "deg",
+                    math.degrees(alpha_af), math.degrees(ref["alpha_rad"]), alpha_af / ref["alpha_rad"] - 1.0, nan,
+                    "RECORD", note),
+            _record(case, label, "L8", "axial approach delta_a under pure F_a (Harris Eq. 7.36)", "m", da_af,
+                    ref["delta_a"], da_af / ref["delta_a"] - 1.0, nan, "RECORD", note)]
+
+
+def check_hamrock_crb(bearing, result, *, case: str = "v003", label: str = "") -> list[dict]:
+    """L11 records: Hamrock (1983) sec. 14.1 cylindrical roller bearing, the bridge contacts and AxisForge's ``Q_max``.
+
+    * L11a ``R_x,i``, ``R_x,o``: the effective radius along rolling of the roller-inner and roller-outer line
+      contacts. Hamrock Eq. (21) (printed p. 37, PDF p. 42): ``R_x = d (d_e -/+ d) / (2 d_e)``, the roller
+      (``d/2``, convex) in series with the raceway (``(d_e -/+ d)/2``, convex inner, concave outer). Measured:
+      ``1 / kappa_max`` of ``slippy_bridge.contact.CylindricalRollerContact.from_bearing`` (line contact:
+      ``kappa_min = 0``, ``kappa_max`` is the relative curvature along rolling, with the concave sign of the outer
+      raceway put by the bridge). Half a unit of the printed digit.
+    * L11b ``E'``: Hamrock Eq. (43) (PDF p. 43), ``E' = 2 / [(1 - nu_a^2)/E_a + (1 - nu_b^2)/E_b]``, which is
+      ``2 E*`` of Johnson (1985, Sec. 4.2(a)); measured: ``2 E_star`` of the bridge contact (the code that
+      computes it: ``slippy_bridge/contact/core/contact.py``, ``Contact.__post_init__``) with ``nu`` 0.3. Half a
+      unit. The printed ``nu`` 0.03 is a proven misprint (AF-F11); the ``E'`` it would give is in the note.
+    * L11c ``Q_max`` against the printed ``F_max = 4 F_r / n`` = 4800 N (Hamrock Eq. (59)): **RECORD**. Stribeck's
+      4 is approximate (Harris Eq. 7.25 prints 4.08 for line contact, r002 ``stribeck_constant``), and AxisForge
+      applies the ISO/TS 16281 reference profile in laminae.
+
+    The rolling speed ``u`` (Hamrock Eq. (33)) is not judged: no code computes it (no kinematics in AxisForge or the
+    bridge); it stays in the published CSV for the film item.
+
+    Parameters
+    ----------
+    bearing : axisforge Bearing
+        ``construction.hamrock_crb()`` (nu 0.3).
+    result : RollerBearingResult
+        Its ``load_distribution`` under the printed ``F_r`` 10800 N, ``F_a = 0``.
+    case, label : str
+        Written into the records.
+
+    Returns
+    -------
+    list of dict
+        Records L11a (two), L11b, L11c; fields as :func:`check`; ``tol`` relative (half a unit over the printed
+        value) for L11a-b, NaN for L11c. L11a-b pass when ``abs(measured - printed) <= half a unit``.
+    """
+    label = label or bearing.label
+    p = literature.published("hamrock1983_sec14_1")
+    # the contacts of the most loaded roller; the radii and E* do not depend on the load
+    contacts = {c.race: c for c in CylindricalRollerContact.from_bearing(bearing, result, elements="max")}
+    rows = []
+    for race, sym in (("inner", "R_xi"), ("outer", "R_xo")):
+        R_x = 1.0 / contacts[race].kappa_max                     # [m]; line contact: kappa_min = 0
+        rows.append(_half_unit_record(case, label, "L11a",
+                                      f"R_x of the roller-{race} contact (bridge, Hamrock Eq. (21))", "m", R_x,
+                                      p[sym]["value"], HALF_UNIT_HAMROCK_CRB[sym]))
+    E_prime = 2.0 * contacts["inner"].E_star                     # Hamrock's E' = 2 E* (Johnson) [Pa]
+    # the printed nu, shown only (AF-F11): the same bridge code on the bearing built with nu 0.03
+    E_prime_printed_nu = 2.0 * CylindricalRollerContact.from_bearing(hamrock_crb(p["nu"]["value"]),
+                                                                     load=1.0)[0].E_star
+    rows.append(_half_unit_record(case, label, "L11b", "E' = 2 E* of the bridge contact, nu 0.3 (Hamrock Eq. (43))",
+                                  "Pa", E_prime, p["E_prime"]["value"], HALF_UNIT_HAMROCK_CRB["E_prime"],
+                                  f"printed nu {p['nu']['value']:g} (misprint AF-F11) gives E' "
+                                  f"{E_prime_printed_nu:.4e} Pa"))
+    Q_max = float(np.max(result.rows[0].Q_j))
+    F_r, Z = p["F_r"]["value"], bearing.Z
+    k_line = stribeck_constant(n=N_LINE)                         # Harris Eq. 7.25, 4.08 (rollers, zero clearance)
+    rows.append(_record(case, label, "L11c", "Q_max vs F_max = 4 F_r / n (Hamrock Eq. (59))", "N", Q_max,
+                        p["F_max"]["value"], Q_max / p["F_max"]["value"] - 1.0, float("nan"), "RECORD",
+                        f"RECORD: Stribeck 4 approximate (r002 stribeck_constant(n={N_LINE:g}) = {k_line:.3f} gives "
+                        f"{k_line * F_r / Z:.1f} N); AxisForge Z Q_max / F_r = {Q_max * Z / F_r:.3f}, "
+                        "ISO/TS 16281 profile in laminae"))
+    return rows
+
+
+def _half_unit_record(case, label, cid, quantity, unit, measured, printed, half, note="") -> dict:
+    """A record judged to half a unit of the printed digit: PASS when ``abs(measured - printed) <= half``."""
+    return _record(case, label, cid, quantity, unit, measured, printed, measured / printed - 1.0, half / abs(printed),
+                   "PASS" if abs(measured - printed) <= half else "MISS", note)

@@ -38,7 +38,7 @@ from studies.references.r_analytical.r000_axisforge.r001_beams import (Distribut
                                                          solve_uniform)
 
 __all__ = ["check", "reference", "section", "segments", "plane_couples", "rigid_body", "along_shaft",
-           "kga_reduced_integration", "literature_record", "theory_name", "node_value", "richardson_verdict",
+           "kga_reduced_integration", "end_couples", "literature_record", "theory_name", "node_value", "richardson_verdict",
            "TOL_NODAL", "PLANES", "J16"]
 
 # [-] nodal values vs r01, relative to the largest value of the field in the plane. Machine precision
@@ -93,9 +93,10 @@ def kga_reduced_integration(kGA: float, EI: float, h: float) -> float:
     On a uniform mesh (every element of length h) with POINT loads on nodes only, the assembled FEM is
     the exact Timoshenko model with ``kGA_eff``, so its nodal values equal r01 at ``kGA_eff`` to round-off,
     and its error against r01 at ``kGA`` is that of a shear flexibility reduced by h^2/(12 EI): second
-    order in h, the FEM too stiff. Not for a distributed load: AxisForge's Timoshenko load vector is
-    q h/2 per node with no nodal moments, while the nodally exact load of the kGA_eff element also has
-    the end moments +-q h^2/12 (they cancel between interior elements, not at the ends of the load).
+    order in h, the FEM too stiff. With a distributed load the identity needs two more couples:
+    AxisForge's Timoshenko load vector is q h/2 per node with no nodal moments, while the nodally exact
+    load of the kGA_eff element also has the end moments +-q h^2/12 (they cancel between interior
+    elements, not at the ends of the load); :func:`end_couples` gives the missing ones (C4b).
     For a cantilever with n elements this gives Onate's limit ``r_w = 1 - 1/(4 n^2)`` (Table 2.1).
     ``kGA_eff`` may be negative on a coarse mesh of a slender beam; it is an algebraic equivalent
     there, not a physical stiffness.
@@ -155,6 +156,61 @@ def segments(system, settings, *, kGA_override: float | None = None, h_mm: float
     return out
 
 
+def end_couples(system, x_nodes) -> dict[str, list[tuple[float, float]]]:
+    """Point couples that turn r01 at ``kGA_eff`` into AxisForge's one-point Timoshenko FEM under uniform loads (C4b).
+
+    The exact Timoshenko element (here the ``kGA_eff`` element of :func:`kga_reduced_integration`) under a
+    uniform intensity q [N/mm] along +v has the consistent nodal load ``[q h/2, +q h^2/12, q h/2, -q h^2/12]``
+    in the layout ``[v_a, theta_a, v_b, theta_b]`` (Onate2013_vol2 Table 2.2, PDF p. 116: independent of the
+    shear parameter); with it the assembled nodal values are exact. AxisForge's one-point element keeps the
+    forces q h/2 and drops the two moments (``distributed_loads.py:element_distributed_force_vector``,
+    Timoshenko ``M_a = M_b = 0``). Its nodal solution is therefore the exact beam at ``kGA_eff`` under q
+    MINUS those moments. Inside the loaded span the moments of two neighbouring elements cancel
+    (+q h^2/12 of the right element and -q h^2/12 of the left one at the shared node); what is left is
+    ``-q h^2/12`` at ``x_lo`` and ``+q h^2/12`` at ``x_hi`` of each load, couples positive from +x toward
+    +v (r01's convention, the sign of a nodal moment on the rotation DOF, :func:`plane_couples`). Checked
+    on one cantilever element against Onate (2.43) corrected (RH-SY-F1, test L5).
+
+    Parameters
+    ----------
+    system : axisforge ShaftSystem
+        Its ``distributed_radial_loads``, each of constant intensity and direction.
+    x_nodes : array_like
+        FEM node positions [mm] (``ShaftResults.x_nodes``).
+
+    Returns
+    -------
+    dict
+        ``{"XZ": [(x [mm], C [N.mm]), ...], "XY": [...]}``, two couples per distributed load and plane.
+
+    Raises
+    ------
+    ValueError
+        With the reason, when a precondition of the identity fails (C4b refused, no row): the mesh is
+        not uniform, a load has a variable intensity or direction, or an end of a load is not a node
+        (the element under it would be partly loaded, and its q h/2 split is no longer the exact one).
+    """
+    x = np.asarray(x_nodes, dtype=float)
+    lengths = np.diff(x)
+    h = float(lengths[0])
+    # same 1e-9 relative tolerance as the uniform-mesh test of check() and node_value()
+    if not np.all(np.abs(lengths - h) <= 1e-9 * h):
+        raise ValueError("C4b refused: the mesh is not uniform (element lengths differ)")
+    out = {plane: [] for plane in PLANES}
+    for ld in system.distributed_radial_loads:
+        name = ld.label or "distributed load"
+        if not ld.is_uniform:
+            raise ValueError(f"C4b refused: {name} has a variable intensity or direction")
+        for xe in (ld.x_lo, ld.x_hi):
+            if np.min(np.abs(x - xe)) > 1e-9 * max(1.0, abs(xe)):
+                raise ValueError(f"C4b refused: the end x = {xe} mm of {name} is not a node")
+        for plane, (lp, *_) in PLANES.items():
+            q = ld.resultant_component(lp) / ld.b      # signed intensity along +v of the plane [N/mm]
+            c = q * h * h / 12.0                       # consistent end moment of the exact element [N.mm]
+            out[plane] += [(ld.x_lo, -c), (ld.x_hi, c)]   # minus the moments AxisForge omits
+    return out
+
+
 def plane_couples(system, plane: str) -> list[tuple[float, float]]:
     """Point couples of ``system`` in one plane as r01 takes them: ``[(x [mm], C [N.mm])]``, C from +x toward +v.
 
@@ -188,14 +244,16 @@ def rigid_body(x, x_A: float, x_B: float, delta_A: float, delta_B: float) -> tup
 
 
 def reference(system, settings, *, kGA_override: float | None = None, h_mm: float | None = None,
-              couples: bool = True) -> dict:
+              couples: bool = True, extra_couples: dict | None = None) -> dict:
     """r01 solution of each bending plane of ``system`` (two pins), from its own loads, without settlements.
 
     Point forces (``RadialLoad.component``), distributed forces (``component_intensity`` [N/mm], exact
     for a polynomial of degree <= 6), couples (:func:`plane_couples`, J-16) and the sections
     (:func:`segments`). A uniform shaft without distributed load goes to r01 ``solve_uniform`` (the
     independent Macaulay solver), anything else to ``solve_stepped``. Supports: the first bearing by
-    position is x_A, the second x_B. ``couples=False`` leaves the couples out.
+    position is x_A, the second x_B. ``couples=False`` leaves the couples of the system out;
+    ``extra_couples`` (``{plane: [(x [mm], C [N.mm])]}``, r01's sign) are added to them (the C4b couples
+    of :func:`end_couples`).
 
     Returns
     -------
@@ -210,7 +268,7 @@ def reference(system, settings, *, kGA_override: float | None = None, h_mm: floa
         forces = [(ld.position, float(ld.component(lp))) for ld in system.radial_loads]
         dist = [DistributedLoad(ld.x_lo, ld.x_hi, partial(ld.component_intensity, plane=lp))
                 for ld in system.distributed_radial_loads]
-        cpl = plane_couples(system, plane) if couples else []
+        cpl = (plane_couples(system, plane) if couples else []) + list((extra_couples or {}).get(plane, []))
         if len(segs) == 1 and not dist:
             out[plane] = solve_uniform(forces, x_A, x_B, segs[0].EI, segs[0].kGA, couples=cpl)
         else:
@@ -258,6 +316,10 @@ def check(system, result, settings, *, settlements_mm: dict | None = None, kGA_o
     * C4 ``v``, ``theta``, Timoshenko with one-point shear integration on a uniform mesh vs r01 at
       ``kga_reduced_integration`` per segment: within ``TOL_NODAL`` with point loads only (with a
       distributed load the identity does not hold: the C4 rows are RECORD, R5-25);
+    * C4b ``v``, ``theta``, the same with a distributed load, vs r01 at ``kga_reduced_integration`` plus
+      the couples of :func:`end_couples` (-q h^2/12 at x_lo, +q h^2/12 at x_hi): within ``TOL_NODAL``.
+      Only on a uniform mesh, with every distributed load of constant intensity and direction and its
+      ends on nodes; otherwise no C4b row (``end_couples`` raises with the reason);
     * C7 axial reactions [N] vs statics, when the shaft carries an ``AxialLoad``: the locating pin
       takes ``-sum(F_x)``, the non-locating one nothing: within ``TOL_NODAL`` of the sum;
     * T1 ``v``, ``theta``, Timoshenko vs r01 at the sections' kGA: RECORD (the O(h^2) error of the
@@ -304,6 +366,15 @@ def check(system, result, settings, *, settlements_mm: dict | None = None, kGA_o
     if reduced and uniform:
         refs["r01 kGA_eff"] = (reference(system, settings, kGA_override=kGA_override, h_mm=h),
                                _single_kga(segments(system, settings, kGA_override=kGA_override, h_mm=h)))
+        if system.distributed_radial_loads:
+            try:
+                cpl4b = end_couples(system, x)
+            except ValueError:
+                pass                             # a precondition of C4b fails: no C4b row (reason in end_couples)
+            else:
+                refs["r01 kGA_eff + end couples"] = (
+                    reference(system, settings, kGA_override=kGA_override, h_mm=h, extra_couples=cpl4b),
+                    refs["r01 kGA_eff"][1])
     x_A, x_B = sorted(b.position for b in system.bearings)
     support_x = [b.position for b in system.bearings]
     tag = J16 if system.external_moments else ""
@@ -340,6 +411,12 @@ def check(system, result, settings, *, settlements_mm: dict | None = None, kGA_o
                              dA, dB),
                          row("C4", plane, "theta", "rad", fem_th, sols_e[plane].theta(x) + th_rb, tol4, "r01 kGA_eff",
                              k_e, dA, dB)]
+            if "r01 kGA_eff + end couples" in refs:
+                sols_b, k_b = refs["r01 kGA_eff + end couples"]
+                rows += [row("C4b", plane, "v", "mm", fem_v, sols_b[plane].v(x) + v_rb, TOL_NODAL,
+                             "r01 kGA_eff + end couples", k_b, dA, dB),
+                         row("C4b", plane, "theta", "rad", fem_th, sols_b[plane].theta(x) + th_rb, TOL_NODAL,
+                             "r01 kGA_eff + end couples", k_b, dA, dB)]
         # reactions: ShaftResults.R_* follow system.bearings, forces of the support on the shaft along
         # +v, the sign of r01's R_A, R_B; the order of r01 is by position
         R_ref = {sol.x_A: sol.R_A, sol.x_B: sol.R_B}

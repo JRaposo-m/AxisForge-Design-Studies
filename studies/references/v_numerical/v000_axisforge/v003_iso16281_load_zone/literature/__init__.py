@@ -13,11 +13,18 @@
   judge of this case; its continuous branch), :func:`hernot_218` returns r03's inputs. The loads are printed
   178000 N (kept so in the CSV); Q_max and the displacements are those of 17800 N: :func:`hernot_218` applies
   the factor 1/10 (FLAG, OPEN R5-13).
+* Hamrock (1983), NASA RP-1105, sec. 14.1 (printed p. 37-38, PDF p. 42-43): a cylindrical roller bearing (9
+  rollers 16 x 16 mm, d_i 64 mm, d_o 96 mm, so zero clearance, E 2.075e11 Pa) under F_r = 10800 N; printed
+  F_max = 4 F_r / n = 4800 N (Stribeck's approximate 4, Eq. (59)), R_x,i 0.0064 m and R_x,o 0.0096 m (Eq. (21)),
+  E' 2.28e11 Pa (Eq. (43)), d_e 0.08 m, u 10.061 m/s (Eq. (33)). Poisson's ratio printed 0.03, a proven misprint of
+  0.3 (finding AF-F11): the file keeps the print, ``construction.hamrock_crb`` uses 0.3. Rows copied from the
+  harvest (``06_Library/_evidence/reference_harvest/test_data/Hamrock1983_test_data_axisforge.csv``, row AF-028).
+  Judged in ``study.hamrock_crb_series`` (L11), not in :func:`cases` (L1-L7 keep their list).
 * Harris2007_vol1 Fig. 7.3 (PDF p. 160) and Fig. 7.6 (PDF p. 163) are charts: not digitised, not used.
 
 The rows, with their pages, are in ``published/*.csv`` (read from the page images, 2026-10-28; library notes
 ``06_Library/bearings/Hamrock1983.md`` and ``Hernot2000.md`` have no content pass yet). Hamrock: PDF page =
-printed page + 5; Hernot: journal page = PDF page + 82.
+printed page + 5 (sec. 14.1 too); Hernot: journal page = PDF page + 82.
 
 Units: Hamrock and Hernot print SI (Hernot mm for displacements and k); converted here, once, to AxisForge's
 mm, N, MPa (Hamrock) or to r03's SI (Hernot).

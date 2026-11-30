@@ -23,7 +23,8 @@ Conventions:
 * ``clearance_m`` is the diametral clearance ``P_d`` (Harris Eq. 7.10): positive = clearance, negative =
   interference (preload, Harris Fig. 7.3c).
 * The contact angle is the same for every element and does not change under load (Harris Sec. 7.5.1: "the
-  contact angle alpha is assumed identical for all loaded balls or rollers").
+  contact angle alpha is assumed identical for all loaded balls or rollers"), except in
+  :func:`thrust_contact_angle`, which solves for the angle a centric thrust produces (Harris Eqs 7.30, 7.36).
 """
 from __future__ import annotations
 
@@ -34,9 +35,10 @@ from scipy.integrate import quad
 from scipy.optimize import brentq
 from scipy.special import beta
 
-__all__ = ["N_POINT", "N_LINE", "sjovall_integrals", "stribeck_constant", "ball_deflection",
-           "ring_load_distribution", "solve_ring_displacement", "K_LIGHT_ROLLER", "DELTA_P_OVER_DWE",
-           "phi_roller", "dphi_roller", "n_eff_roller", "phi_roller_long", "ring_roller"]
+__all__ = ["N_POINT", "N_LINE", "sjovall_integrals", "stribeck_constant", "two_row_integrals", "life_integrals",
+           "ball_deflection", "ring_load_distribution", "solve_ring_displacement", "thrust_contact_angle",
+           "K_LIGHT_ROLLER", "DELTA_P_OVER_DWE", "phi_roller", "dphi_roller", "n_eff_roller", "phi_roller_long",
+           "ring_roller"]
 
 N_POINT = 1.5   # load-deflection exponent of a point (ball) contact, Q ~ delta^(3/2) (Harris Eq. 7.2)
 # OPEN R5-01: Harris Eq. 7.4 states n = 10/9 for a line contact, but Tables 7.1 and 7.4 are computed
@@ -152,6 +154,123 @@ def stribeck_constant(*, n: float = N_POINT) -> float:
     Harris2007_vol1 Eqs 7.23-7.25 (PDF p. 159).
     """
     return 1.0 / sjovall_integrals(0.5, n=n)["J_r"]
+
+
+def two_row_integrals(eps1: float, *, n: float = N_POINT) -> dict:
+    """Load-distribution integrals of two rows that share one rigid ring displacement.
+
+    Two cases of Harris lead to the same algebra: the two-row (double-direction) thrust bearing under an
+    eccentric thrust (Eqs 7.49-7.52, Table 7.3) and the double-row radial bearing under ``F_r + F_a`` (Eqs
+    7.77-7.83, Table 7.5). Written for the radial bearing (in the thrust bearing the ring tilt plays the part
+    of ``delta_r`` and the axial shift that of ``delta_a``): at zero clearance the common displacement compresses row 1 by
+    ``delta_max1 = delta_a sin a + delta_r cos a`` and row 2, whose contact angle points the other way, by
+    ``delta_max2 = -delta_a sin a + delta_r cos a``. With ``eps_j = delta_max_j / (2 delta_r cos a)`` (Eq. 7.61
+    for each row) the two load distribution factors add to one, ``eps1 + eps2 = 1`` (Eq. 7.51), and the most
+    loaded elements of the rows are in the ratio ``Q_max2 / Q_max1 = (delta_max2 / delta_max1)^n = (eps2 /
+    eps1)^n`` (Eq. 7.77; Eq. 7.52 prints the deflection ratio ``eps2/eps1``, the load ratio is its n-th power).
+    The radial components of the two rows add and the axial ones oppose:
+
+    ``F_r = Z Q_max1 cos a [J_r(eps1) + (Q_max2/Q_max1) J_r(eps2)]``,
+    ``F_a = Z Q_max1 sin a [J_a(eps1) - (Q_max2/Q_max1) J_a(eps2)]``,
+
+    so the combined integrals are ``J_r = J_r1 + r J_r2`` and ``J_a = J_a1 - r J_a2`` with ``r = Q_max2/Q_max1``
+    (Harris writes ``J_m`` for the thrust bearing's moment integral, the same number as ``J_r``).
+
+    Parameters
+    ----------
+    eps1 : float
+        Load distribution factor of the more heavily loaded row [-], ``0.5 <= eps1 <= 1``. ``0.5``: both rows
+        equally loaded (pure radial load, or a centric moment, ``J_a = 0``); ``1``: row 2 just unloaded
+        (``eps2 = 0``) and the bearing acts as one row. Above 1 row 2 has separated and ``eps1 + eps2 = 1`` no
+        longer holds: use :func:`sjovall_integrals` (Table 7.3's ``eps1 >= 1`` rows repeat Table 7.2).
+    n : float
+        Load-deflection exponent [-]: :data:`N_POINT` (1.5) balls, :data:`N_LINE` (1.1) rollers.
+
+    Returns
+    -------
+    dict
+        ``eps2`` [-]; ``Q_max2_over_Q_max1`` [-] (``r``); ``J_r``, ``J_a`` [-] (combined, per row 1's ``Q_max``);
+        ``Fr_tan_alpha_over_Fa`` [-] ``= J_r / J_a``: Table 7.5's ``F_r tan a / F_a`` and Table 7.3's ``2e/d_m``
+        (``inf`` at ``eps1 = 0.5``, where ``J_a = 0`` exactly); ``Fr2_over_Fr1`` [-] ``= r J_r2 / J_r1``: the share
+        of the radial load carried by row 2 (Table 7.5).
+
+    Notes
+    -----
+    Same assumptions as :func:`sjovall_integrals` (rigid rings, continuous limit, contact angle fixed under
+    load), plus zero clearance and the same ``Z``, ``alpha``, ``K_n`` in both rows. Harris Eq. 7.82 prints the
+    label ``Q_max2/Q_max2`` for ``Q_max2/Q_max1`` (AF-F3; no value affected).
+
+    References
+    ----------
+    Harris2007_vol1 Eqs 7.48-7.52, Table 7.3 (PDF p. 165-168); Eqs 7.77-7.83, Table 7.5 (PDF p. 173-174).
+    """
+    if not 0.5 <= eps1 <= 1.0:                  # also rejects nan
+        raise ValueError(f"eps1 must be in [0.5, 1] (eps1 + eps2 = 1, row 1 the more loaded), got {eps1}")
+    eps2 = 1.0 - eps1                            # Eq. 7.51: both rows see the same delta_r, delta_a
+    row1, row2 = sjovall_integrals(eps1, n=n), sjovall_integrals(eps2, n=n)
+    r = (eps2 / eps1) ** n                       # Q_max2/Q_max1 = (delta_max2/delta_max1)^n, Eq. 7.77
+    J_r = row1["J_r"] + r * row2["J_r"]          # radial components of both rows point the same way
+    J_a = row1["J_a"] - r * row2["J_a"]          # row 2's contact angle is mirrored: its thrust opposes row 1's
+    # eps1 = 0.5: r = 1 and the two J_a are the same number, J_a = 0 exactly (no net thrust, ratio infinite)
+    return {"eps2": eps2, "Q_max2_over_Q_max1": r, "J_r": J_r, "J_a": J_a,
+            "Fr_tan_alpha_over_Fa": J_r / J_a if J_a > 0.0 else math.inf,
+            "Fr2_over_Fr1": r * row2["J_r"] / row1["J_r"]}
+
+
+# Lundberg-Palmgren load-life exponent w of the equivalent element load Q_e = (mean Q^w)^(1/w) of a raceway
+# (Harris ch. 11): rotating ring (every raceway point passes under every element load) w = 3 point, 4 line;
+# stationary ring (the loaded points do not move) w = 10/3 point, 9/2 line. Times n they are the exponents
+# printed in Harris Eqs 11.81/11.83 (4.5, 5) and 11.149/11.151 (4.4, 4.95); 1/w are the printed powers
+# (1/3, 0.3; 1/4, 2/9).
+_LIFE_W = {N_POINT: (3.0, 10.0 / 3.0), N_LINE: (4.0, 4.5)}
+
+
+def life_integrals(eps: float, *, n: float = N_POINT) -> dict:
+    """Life integrals ``J_1`` (rotating ring) and ``J_2`` (stationary ring) of a single-row bearing.
+
+    The fatigue life of a raceway under a nonuniform element load is that of a uniform load ``Q_e``, the
+    ``w``-mean of the element loads (Lundberg-Palmgren, Harris ch. 11). With ``Q_psi / Q_max = [1 - (1 - cos
+    psi) / (2 eps)]^n`` (Eq. 7.15) and the continuous limit, ``Q_e = Q_max J`` with
+
+    ``J(eps) = {1/(2 pi) int_{-psi_l}^{psi_l} [1 - (1 - cos psi)/(2 eps)]^(n w) dpsi}^(1/w)``,
+
+    ``w`` = 3 (point) or 4 (line) for the rotating ring (``J_1``, Eqs 11.81, 11.149) and 10/3 or 9/2 for the
+    stationary ring (``J_2``, Eqs 11.83, 11.151). The integral inside the braces is Sjovall's ``J_a`` with the
+    exponent ``n w`` in place of ``n``, so it is computed by :func:`sjovall_integrals` (same Jacobi-weight
+    quadrature).
+
+    Parameters
+    ----------
+    eps : float
+        Load distribution factor [-], ``>= 0`` (``math.inf``: all elements equal, ``J_1 = J_2 = 1``).
+    n : float
+        Load-deflection exponent [-]: :data:`N_POINT` (point contact, exponents 4.5 and 5, Table 11.1) or
+        :data:`N_LINE` (line contact, 4.4 and 4.95, Table 11.5). Any other value raises: ``w`` belongs to the
+        contact type, not to ``n``.
+
+    Returns
+    -------
+    dict
+        ``J_1`` [-] (rotating ring), ``J_2`` [-] (stationary ring); ``0 <= J_1 <= J_2 <= 1`` (a ``w``-mean grows
+        with ``w``).
+
+    Notes
+    -----
+    The bracket is that of Eq. 7.48 and Eqs 11.150/11.152, which reproduces Tables 11.1 and 11.5; Eqs 11.81 and
+    11.83 (PDF p. 237) print it as ``[1 - 1/(2 eps (1 - cos psi))]`` (misprint AF-F15). The printed line
+    exponents (4.4, 4.95) do not reproduce Table 11.5's ``J_1`` to the printed digit (AF-F5, OPEN R5-01).
+    The rating constants of the standards are ``J_r(0.5) / J_1(0.5)`` and ``J_r(0.5) / J_2(0.5)`` (Harris Eqs
+    11.85-11.88, 11.153-11.154; ISO/TR 1281-1 Formulae (7)-(8)).
+
+    References
+    ----------
+    Harris2007_vol1 Eqs 11.81-11.84, Table 11.1 (PDF p. 237-238); Eqs 11.149-11.152, Table 11.5 (PDF p. 249-250).
+    """
+    if n not in _LIFE_W:
+        raise ValueError(f"life integrals are defined for n = {N_POINT} (point) or {N_LINE} (line), got {n}")
+    w_rot, w_stat = _LIFE_W[n]
+    return {"J_1": sjovall_integrals(eps, n=n * w_rot)["J_a"] ** (1.0 / w_rot),
+            "J_2": sjovall_integrals(eps, n=n * w_stat)["J_a"] ** (1.0 / w_stat)}
 
 
 def ball_deflection(Q_N, *, K_i: float, K_o: float, n: float = N_POINT, clearance_m: float = 0.0) -> dict:
@@ -397,6 +516,97 @@ def solve_ring_displacement(Fr_N: float, Fa_N: float = 0.0, *, psi_rad, K_n: flo
                    "residual_Fr_N": result[kr] - Fr_N, "residual_Fa_N": result[ka] - Fa_N,
                    "continuous": continuous})
     return result
+
+
+def thrust_contact_angle(F_a: float, *, Z: int, D: float, B: float, alpha0_rad: float, K_n: float) -> dict:
+    """Loaded contact angle and axial deflection of an angular-contact ball bearing under a centric thrust.
+
+    Unlike the rest of this module, the contact angle here follows the load (Harris Sec. 7.5.1). The groove
+    curvature centres of a ball are ``A = B D`` apart (``B = f_o + f_i - 1``), along the line at the free
+    contact angle ``alpha0``. A centric thrust loads every ball alike and moves the rings only axially, so the
+    radial distance of the centres, ``A cos alpha0``, is kept while their distance grows to ``A + delta_n``:
+    ``(A + delta_n) cos alpha = A cos alpha0``. The elastic approach of the ball is then
+    ``delta_n = B D (cos alpha0 / cos alpha - 1)``, and with ``Q = K_n delta_n^1.5`` and the axial balance
+    ``F_a = Z Q sin alpha`` (Harris Sec. 7.5.1, the steps to Eq. 7.30):
+
+    ``F_a / (Z K_n (B D)^1.5) = sin alpha (cos alpha0 / cos alpha - 1)^1.5``                       (Eq. 7.30)
+
+    solved for ``alpha`` with ``scipy.optimize.brentq`` (the right side grows monotonically from 0 at
+    ``alpha0`` to infinity at 90 deg). The axial ring deflection is the growth of the axial distance of the
+    centres, ``(A + delta_n) sin alpha - A sin alpha0``:
+
+    ``delta_a = B D sin(alpha - alpha0) / cos alpha``                                               (Eq. 7.36)
+
+    Parameters
+    ----------
+    F_a : float
+        Applied centric thrust [N], ``>= 0`` (0 returns ``alpha0`` and no deflection).
+    Z : int
+        Number of balls [-], ``>= 1``.
+    D : float
+        Ball diameter [m], ``> 0``.
+    B : float
+        Total curvature ``f_o + f_i - 1`` [-], ``> 0`` (``f = r / D`` of each groove).
+    alpha0_rad : float
+        Free (unloaded) contact angle [rad], ``0 <= alpha0 < pi/2`` (0: a deep-groove ball bearing).
+    K_n : float
+        Load-deflection constant of one ball between both raceways [N/m^1.5] (Hertz series of the inner and
+        outer contacts, :func:`ball_deflection`), taken as independent of ``alpha`` (Harris's assumption).
+
+    Returns
+    -------
+    dict
+        ``alpha_rad``: loaded contact angle [rad]; ``delta_a``: axial deflection of one ring relative to the
+        other [m], positive in the direction of the thrust.
+
+    Raises
+    ------
+    ValueError
+        A non-finite or non-physical input (``F_a < 0``, ``Z < 1``, ``D``, ``B`` or ``K_n <= 0``, ``alpha0``
+        outside ``[0, pi/2)``), or a thrust no angle below 90 deg carries.
+
+    Notes
+    -----
+    Rigid rings, static (no centrifugal or gyroscopic load), zero clearance beyond what ``alpha0`` and ``B``
+    describe, the same ``K_n`` at every angle. ISO/TR 1281-1 Table 9 tabulates the loaded angle of the same
+    geometry at one load, ``cos alpha' = 0.972402 cos alpha`` (unnumbered text below Formula (79), "obtained from
+    Formula (64)" with ``2r/D_w = 1.0475``, ``c_c = 0.00045835``, ``F_a / (Z D_w^2 sin alpha') = 4.9033`` MPa).
+
+    References
+    ----------
+    Harris2007_vol1 Eqs 7.26-7.36 (PDF p. 160-163); ISO_TR_1281 Part 1 Table 9 (printed p. 34, PDF p. 40).
+    """
+    if not (F_a >= 0.0 and math.isfinite(F_a)):
+        raise ValueError(f"F_a must be finite and >= 0, got {F_a}")
+    if not Z >= 1:
+        raise ValueError(f"Z must be >= 1, got {Z}")
+    for name, value in (("D", D), ("B", B), ("K_n", K_n)):
+        if not (value > 0.0 and math.isfinite(value)):
+            raise ValueError(f"{name} must be finite and > 0, got {value}")
+    if not 0.0 <= alpha0_rad < math.pi / 2.0:
+        raise ValueError(f"alpha0_rad must be in [0, pi/2), got {alpha0_rad}")
+    A = B * D                                   # distance of the groove curvature centres [m]
+    load = F_a / (Z * K_n * A ** 1.5)           # left side of Eq. 7.30 [-]
+
+    def eq_7_30(x):
+        # x = alpha - alpha0 [rad]; cos a0/cos a - 1 = (cos a0 - cos a)/cos a written as 2 sin(a0 + x/2) sin(x/2)
+        # / cos a, free of the cancellation of two nearly equal cosines at a light load
+        a = alpha0_rad + x
+        approach = 2.0 * math.sin(alpha0_rad + 0.5 * x) * math.sin(0.5 * x) / math.cos(a)   # delta_n / (B D)
+        return math.sin(a) * approach ** 1.5 - load
+
+    if load == 0.0:
+        x = 0.0
+    else:
+        # upper bracket a hair below 90 deg (cos a ~ 1e-12 (pi/2 - a0)): the right side there is ~1e18, beyond any
+        # elastic load; a load it does not reach is no contact angle at all
+        x_hi = (math.pi / 2.0 - alpha0_rad) * (1.0 - 1e-12)
+        if eq_7_30(x_hi) <= 0.0:
+            raise ValueError(f"no contact angle below 90 deg carries F_a = {F_a} N (Eq. 7.30 load {load:.3g})")
+        # solving for x, not alpha: rtol then bounds the relative error of the angle change itself
+        x = brentq(eq_7_30, 0.0, x_hi, xtol=1e-300, rtol=4.0 * np.finfo(float).eps)
+    alpha = alpha0_rad + x
+    return {"alpha_rad": alpha, "delta_a": A * math.sin(x) / math.cos(alpha)}   # Eq. 7.36
 
 
 # ------------------------------------------------------------------------------------------------------
