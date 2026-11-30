@@ -67,5 +67,18 @@ and prints the table; `notebook.ipynb` runs the same. Tests:
 `python -m pytest studies/references/v_numerical/v300_lubrication/v307_lubricant_laws`.
 Depends on r302 (judge), AxisForge, SlipPY, `axisforge.outputs._format`.
 
-## 8. Result
-Filled from the report run of a committed tree (section 6 criteria).
+## 8. Result (report run of 2026-11-30, design-studies `6f8b0a5`, AxisForge `feature/core-lubricants` ce2cb91, SlipPY `review-fixes-sr1` e68f95d)
+**36 PASS, 0 MISS of 36 judged; 15 RECORD.** Copied from `results/v307_check.csv` of the clean run.
+| id | judged | verdict | worst |
+|---|---|---|---|
+| L1 | 10 laws (AxisForge 4, SlipPY 6) + houpert_Z, houpert_S0 (4) vs r302 | 14 PASS | 2.2e-15 rel (RoelandsHoupert); p_iv 2.2e-16 |
+| S1 | SlipPY vs AxisForge, 3 pairs (SR1a-03, SR1a-31) | 3 PASS | 3.9e-16 rel |
+| R1 | Jet II Z at 323 / 373 K | 2 PASS | 0.4658 vs 0.47 (tol 0.0068) |
+| R2 | S0 Jet II, Turbo 33 | 2 PASS | 1.0432 vs 1.04; 1.0993 vs 1.1 |
+| R4 | alpha q, 5 pressures | 5 PASS | 4.4e-7 vs half unit 5e-7 (0.05 GPa) |
+| R5 | Walther a = 0.8: nu(60 degC) | 1 PASS | 103.550 vs 103.6 (half unit 0.05) |
+| R6 | Larsson-Andersson reference values, 9 rows | 9 PASS | 0 |
+RECORD: AxisForge `Roelands` with Bair's pole constants 0.52 % from Houpert's form at 2 GPa; `DowsonHigginson()`
+universal 0.79 % at 2 GPa; SlipPY `roelands` with p_0 = 1.96e8 Pa 0.33 % at 2 GPa; Turbo 33 Z 0.601 vs printed 0.567
+(F-LU-03); Walther a = 0.7: 103.39; Larsson-Andersson k(1 GPa)/k0 1.89-2.23 ("about doubles"); Seeton K3A 2.921 /
+1.161 mm2/s at 40 / 100 degC; HFC407C rule / fit 1.015 at 250 K.
