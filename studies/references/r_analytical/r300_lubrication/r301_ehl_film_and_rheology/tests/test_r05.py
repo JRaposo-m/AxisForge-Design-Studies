@@ -1,12 +1,13 @@
 """r05_ehl_film_and_rheology (PROVISIONAL scaffold): the judge alone; SlipPY only in the Dowson-Higginson unit check.
 
 Split from tests/test_contact_reference.py when its Hertz part moved to r02_hertz_contact (R1); moved here with
-ehl.py in the sweep (SW3, closes MG-01). The content of the tests is unchanged; R3 extends it.
+ehl.py in the sweep (SW3, closes MG-01). The Canzi placeholder (old C3, strict xfail on the scaffold) is replaced
+by F7 in test_r301_film.py (2026-11-30); the other tests are unchanged.
 """
 import numpy as np
 import pytest
 
-from studies.references.r_analytical.r300_lubrication.r301_ehl_film_and_rheology import canzi_moes, e_prime, groups, moes
+from studies.references.r_analytical.r300_lubrication.r301_ehl_film_and_rheology import e_prime, groups, moes
 
 # two materials (E [Pa], nu [-]): pairing nu of one body with E of the other would show
 MIXED = dict(E=(210e9, 70e9), nu=(0.3, 0.33))
@@ -52,23 +53,6 @@ def test_groups_refuses_non_positive_input(key):
 def test_moes_refuses_p_h_in_MPa():
     with pytest.raises(ValueError, match="in MPa"):
         moes(M=20.0, L=10.0, line=True, compressible=True, p_h_Pa=500.0)    # 500 MPa given as 500
-
-
-@pytest.mark.xfail(strict=True, raises=NotImplementedError, reason="scaffold OPEN R-114 GL-13 GL-12")
-@pytest.mark.parametrize("line, alpha_bar, M_canzi, H_c_printed", [
-    (True, 20.0, 17.97, 4.77),      # Canzi2010 Table 2 "Hc Moes formula": line_contact CSV L166 (L160, L163)
-    (False, 20.0, 100.0, 4.05),     # Canzi2010 Table 3 "Hc Moes formula": canzi_circular_extra CSV L10 (L3, L6)
-], ids=["line", "circular"])
-def test_moes_canzi_formula(line, alpha_bar, M_canzi, H_c_printed):
-    """Moes' film formula, compressible-corrected (Canzi2010 Eq. 4 line, Eq. 15 circular, Eq. 11), as printed.
-
-    The point is given in Canzi's (alpha_bar, M) and mapped to Moes (M, L) by Eq. 3 / Eq. 14. The
-    compressibility correction needs a dimensional p_h that Canzi does not print (R-114, GL-13).
-    """
-    p_h_assumed_Pa = None           # OPEN R-114: the assumed p_h is written before the body is filled
-    point = canzi_moes(alpha_bar=alpha_bar, M_canzi=M_canzi, line=line)
-    H = moes(M=point["M_moes"], L=point["L_moes"], line=line, compressible=True, p_h_Pa=p_h_assumed_Pa)
-    assert H["H_c"] == pytest.approx(H_c_printed, abs=0.005)
 
 
 def test_dowson_higginson_asymptote_1p34():
