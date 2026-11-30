@@ -64,7 +64,8 @@ def run(results=RESULTS) -> dict:
     write_records_csv(results / "v108_convergence.csv", conv)
     sweep = [{**r, "series": {"H1": "circle axis (H1)", "H2": "line section (H2)", "U1": "uniform circle (U1)"}[r["id"]],
               "quantity": r["quantity"].split(" on the")[0].split(",")[0]}
-             for r in rows if r["id"] in ("H1", "H2", "U1") and r["tol"] == r["tol"]]
+             for r in rows if r["id"] in ("H1", "H2", "U1") and r["tol"] == r["tol"]
+             and not r["quantity"].startswith("sign of")]       # a fraction agreeing, not an error: table only
     figures = [plots.relative_errors(sweep, results, "v108", x="a_over_d", x_label=r"$a/d$", slope=-2.0,
                                      caption="max |numerical - closed form| / p0 (not relative); dashed: 0.01, "
                                              "judged from a/d 32")]
