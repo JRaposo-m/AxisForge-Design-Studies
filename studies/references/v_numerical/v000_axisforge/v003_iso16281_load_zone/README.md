@@ -7,6 +7,8 @@ any diametral clearance: AxisForge's `Q_j`, `Q_max`, `delta_r`, `eps` against r0
 and clearance), and `c_p` against the Hertz series of the two contacts (r02 `hertz_full` + r03 Eq. 7.6). The
 angular contact and cylindrical roller bearings are compared the same way but RECORD only (section 3). First
 check (R-003): where does `Q_max` land in the global frame against the direction of the load on the shaft?
+Ratings (V1-V2, plan item 6, decision D7): are AxisForge's basic dynamic radial load rating `C_r` (with the family's
+`b_m`) and its element capacities `Q_ci`, `Q_ce` those of r005 on the same bearings?
 
 ## 2. Sources
 | Key | What | Equation / table | PDF page |
@@ -19,6 +21,7 @@ check (R-003): where does `Q_max` land in the global frame against the direction
 | Harris2007_vol1 | load distribution for clearance / interference; `delta_a` and `alpha` charts | Figs 7.3, 7.6 | 160, 163 (charts, not used) |
 | Harris2007_vol1 (r002 `thrust_contact_angle`) | angular contact ball bearing under centric thrust: `alpha`, `delta_a` (L8) | Sec. 7.5.1, Eqs 7.30, 7.36 | 160-163 |
 | Hamrock1983 | CRB example: d_i 64, d_o 96, d 16, l 16 mm, n 9, `F_r` 10800 N; `F_max` 4800 N, `R_x,i` 0.0064 m, `R_x,o` 0.0096 m, `E'` 2.28e11 Pa, `u` 10.061 m/s; nu printed 0.03 (misprint of 0.3, AF-F11) (L11) | sec. 14.1, Eqs (1), (21), (33), (43), (59) | 42-43 |
+| r005 | `C_r` (ISO/TR 1281-1 Formulae (13)-(15)) times `b_m` (Harris Eq. 11.172, Table 11.11); `Q_ci`, `Q_ce` (ISO/TS 16281 Eqs (19)-(20), Cor. 1:2009) (V1, V2) | see r005 README section 2 | TR 14, Harris 257, TS 13, Cor. 1 p. 1 |
 | `slippy_bridge.contact` | `CylindricalRollerContact.from_bearing`: roller line contacts of an AxisForge bearing, `kappa_max` (= 1/R_x) and `E_star` (L11a, L11b) | Johnson1985 Sec. 4.1, 4.2(a) | 84-85, 92 |
 Hamrock: PDF page = printed page + 5 (sec. 14.1 rows copied from the harvest, row AF-028). Hernot: journal page = PDF page + 82. Values read from the page images.
 
@@ -55,6 +58,7 @@ deep_groove_6210(s_mm), angular_contact_7210(alpha_0_deg), cylindrical_nu210(s_m
 literature.cases()               # Hamrock 1983 sec. 14.2 (AxisForge system), Hernot 2000 (r03 inputs only)
 check.check_thrust(bearing, result, *, case="v003", label="") -> list[dict]       # L8 records (RECORD)
 check.check_hamrock_crb(bearing, result, *, case="v003", label="") -> list[dict]  # L11a-c records
+check.check_ratings(bearing, *, case="v003", label="") -> list[dict]              # V1-V2 records (no solve)
 construction.hamrock_crb(nu=None, *, n_s=30)   # Hamrock 1983 sec. 14.1 CRB, unsolved (nu 0.3; 0.03 printed, AF-F11)
 ```
 `study.solve_bearing(bearing, Fr_N, Fa_N=0.0)` solves one bearing (`F_r` along +Z of the node, `psi = 0`);
@@ -96,7 +100,23 @@ construction.hamrock_crb(nu=None, *, n_s=30)   # Hamrock 1983 sec. 14.1 CRB, uns
 | L11a | Hamrock 14.1 `R_x,i` 0.0064 m, `R_x,o` 0.0096 m | `1/kappa_max` of the bridge `CylindricalRollerContact.from_bearing` on `hamrock_crb()` | half a unit (0.5e-4 m) | printed digits (Eq. (21)) |
 | L11b | Hamrock 14.1 `E'` 2.28e11 Pa | `2 E_star` of the bridge contact (`Contact.__post_init__`), nu 0.3 | half a unit (0.5e9 Pa) | printed digits (Eq. (43)); printed nu 0.03 is the misprint AF-F11 (proven): with it, strict XFAIL |
 | L11c | Hamrock 14.1 `F_max` 4800 N | AxisForge `ISO16281RollerSolver` `Q_max` | **RECORD** | `4 F_r / n` is Stribeck's approximate 4 (Harris Eq. 7.25: 4.08, r002), AxisForge applies the ISO/TS 16281 profile in laminae |
+| V1 | `b_m` of the family (`bearing.b_m`) vs its Table 11.11 row (r005 `B_M`): 6210 "radial ball", 7210 "angular-contact ball", NU210 "radial cylindrical roller" | r005 | exact | data |
+| V1 | `C_r` = `Bearing.C` of the 6210 (`s` 0, 0.02 mm) and the 7210 (`alpha_0` 40 deg) | r005 `basic_dynamic_radial_rating` with the bearing's `Z`, `Dw`, `Dpw`, `ri`, `re`, `lambda`, `i`, `alpha_0` and the table `b_m` | rel 1e-12 | the same closed formula twice in double precision (plan item 6) |
+| V1 | NU210: `Bearing.C / C_r(b_m = 1)` (AxisForge's own roller rating built with `b_m` 1) = table `b_m` | r005 `B_M` | rel 1e-12 | the form of Harris Eq. 11.172 (`b_m` applied once); the roller rating itself has no r005 formula (no harvest row of ISO/TR 1281-1 Formula (33)): not judged |
+| V2 | `Q_ci`, `Q_ce` = `family.per_element_dynamic_capacity` of the 6210 and the 7210 | r005 `element_capacities` (Cor. 1 form) fed r005's `C_r` **without** `b_m` (AxisForge decision A) | rel 1e-12 | as V1; NU210 capacities (ISO/TS 16281 Eqs (47)-(48)) have no r005 judge: not judged |
 | S1 | sign check: offset of `Q_max` from the load direction, `abs(r)/F_r` (radial load only) | physics of the inner ring | RECORD | evidence on R-003 / R-396; convention-dependent (R-003); recorded, not ruled |
+
+**V1-V2 and BM-02 (Pref against L10r).** ISO/TS 16281 has one symbol `C_r` ("basic dynamic radial load rating",
+Clause 3, which defers to ISO 281:2007) in Eqs (19)-(20) (`Q_ci`, `Q_ce`, hence `L_10r`, Eq. (29)) and in
+Eqs (30)/(66) (`P_ref`); Cor. 1:2009 corrects only the denominator `(cos a) i^0.7`. Read as printed, `Q_ci`, `Q_ce` and
+`P_ref` carry the same `C_r`: with `b_m` in `C_r` (ISO 281:2007 form as Harris Eq. 11.172 quotes it; ISO 281:2007 is
+not in the library, BM-01) the capacities are `b_m` times those of decision A. AxisForge's decision A (`Q` from
+`C_r / b_m`, `P_ref` from `C_r`) makes `P_ref` `b_m` times the load that gives `L_10r` (BM-02). For these rows:
+V1 judges `C_r` with `b_m`, V2 judges the capacities **as AxisForge defines them** (decision A), so a PASS of V2 says
+the formula is coded right, not that decision A is the reading of the standard; the record note gives the factor
+(`x b_m`) of the other reading. BM-02 stays open for José; AxisForge is not changed. The 7210 is added to the 6210
+and NU210 of the plan: it is the only bearing here with `cos(alpha_0) != 1` and the "angular-contact ball" row. V1-V2
+need no solve and run in `tests/test_v003.py` (`study.py` and the notebook not changed in this run).
 
 L8 and L11 keep the numbers of the reference harvest (rows AF-015 / AF-023 and AF-028); L9 (Palmgren) and L10 are
 priority 2 and not in this version. Hamrock's rolling speed `u` 10.061 m/s (Eq. (33)) is kept in
@@ -114,6 +134,12 @@ Results in `results/` (git-ignored): `v003_check.csv`, `v003_elements.csv`, `v00
 `v003_solver.csv`, `v003_sign_check.csv` and the figures.
 
 ## 8. Result
+### V1-V2, tests of 2026-11-30 (uncommitted tree on design-studies `c67fb24`, AxisForge `a04284e`; no study run)
+**10 PASS, 0 MISS** (`tests/test_v003.py`, `check.check_ratings`). V1 `b_m` exact (6210 1.3, 7210 1.3, NU210 1.1);
+V1 `C_r`: 6210 (`s` 0) 32717.55 N, 7210 33993.55 N, largest gap 2.2e-16; NU210 `C / C(b_m = 1)` = 1.1 exactly. V2
+(decision A): 6210 `Q_ci` 7147.73 N, `Q_ce` 13464.67 N; 7210 6868.42 N, 11137.55 N; largest gap 2.2e-16. With `C_r`
+carrying `b_m` (the single-`C_r` reading of ISO/TS 16281, BM-02) these capacities would be 1.3 times larger.
+
 ### Report run of 2026-11-30 (design-studies `d8d83c4`, AxisForge `feature/core-lubricants` ce2cb91, SlipPY `local-fixes` e68f95d)
 **182 PASS, 0 MISS of 182 judged; 48 RECORD** (`results/v003_check.csv` 173 PASS / 36 RECORD, `v003_literature.csv`
 9 PASS / 12 RECORD). C1-C7, L1-L7 as in the run of 2026-10-28 (C2-C6 largest 3.0e-8; C7 6.5e-4; L1 +0.21 %).
@@ -158,7 +184,9 @@ caption, R-003).
 ## 9. Depends on
 r03 (`5019e10`: `ring_load_distribution`, `solve_ring_displacement`, `ball_deflection`, `stribeck_constant`), r02
 (`hertz`, SlipPY `hertz_full`), `studies/outputs` (`l000_axisforge/plots/bearing_loads.py`,
-`l100_dry_contact/plots/contact.py::relative_errors`), v101 `LiteratureCase`; r002 `thrust_contact_angle` (L8) and `slippy_bridge.contact.CylindricalRollerContact`
+`l100_dry_contact/plots/contact.py::relative_errors`), v101 `LiteratureCase`; r005 `B_M`, `basic_dynamic_radial_rating`,
+`element_capacities` (V1-V2; AxisForge `a04284e`, `b_m` a required input; plus `LineContactCapacityRadial` built with
+`b_m` 1 for the NU210); r002 `thrust_contact_angle` (L8) and `slippy_bridge.contact.CylindricalRollerContact`
 (L11; v003's first bridge import, allowed to a v by the layer table, studies-structure section 3). AxisForge `feature/newton-solver`
 `d34ec7f` (read only); design-studies `layout/studies-levels` `95bcaa9` + this case (uncommitted at the run).
 OPEN: R5-10 (LiteratureCase), R5-11 (one-bearing drive through a duck-typed node), R5-12 (ACBB, CRB RECORD),

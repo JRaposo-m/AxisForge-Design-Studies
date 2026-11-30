@@ -37,8 +37,9 @@ class Ratings:
 
     - ``input``: the value given in the case dict (``C_N``, ``C0_N``).
     - ``axisforge``: C is ``Bearing.C`` (``family.dynamic_capacity``: ISO/TR 1281-1 clause 6 formulae, Formulae
-      (13)-(15) balls, (33)-(34) rollers, WITHOUT the rating factor b_m and with cos(alpha_0) of the initial
-      contact angle, see the AxisForge ``PointContactCapacityRadial`` Warnings). C0 does not exist in AxisForge
+      (13)-(15) balls, (33)-(34) rollers, times the rating factor b_m of the family (``B_M`` of AxisForge's family,
+      required input since AxisForge a04284e) and with cos(alpha_0) of the initial contact angle, see the AxisForge
+      ``PointContactCapacityRadial`` Warnings). C0 does not exist in AxisForge
       (every ``C0`` property raises, ISO 76 not implemented, OPEN R5-40): declaring it raises.
     - ``study``: :meth:`c_study`, :meth:`c0_study`, at the NOMINAL contact angle of a radial deep groove or
       cylindrical roller bearing, alpha = 0 (ISO 281, ISO 76), so the rating of a geometry does not change with
@@ -104,17 +105,19 @@ class Ratings:
         PDF pp. 257-258). ``b_m`` of Table 11.11 (``B_M``). TO CHECK: ISO 281:2007 is not in the vault, so ``f_c``
         is not read from its tables: it is AxisForge's ``f_c`` formula (ISO/TR 1281-1 Formulae (15), (34), from
         which the ISO 281 tables are computed), called with ``alpha_0 = 0`` and ``gamma = D_w / D_pw``. Hence
-        ``C_study`` is ``b_m`` times AxisForge's ``Cr`` of the nominal geometry.
+        ``C_study`` is AxisForge's ``Cr`` of the nominal geometry, with ``b_m`` passed to it (``B_M``; AxisForge
+        multiplies, so s001 no longer does: one factor b_m, plan refs_p1 D10).
         """
         if self.kind == "ball":
             calc = PointContactCapacityRadial(Z=bearing.Z, Dw=bearing.Dw, alpha_0=0.0, ri=bearing.ri, re=bearing.re,
                                               gamma=bearing.Dw / bearing.Dpw,
-                                              reduction_factor=bearing.reduction_factor, i=bearing.i)
+                                              reduction_factor=bearing.reduction_factor, i=bearing.i,
+                                              b_m=self.B_M[self.kind])
         else:
             calc = LineContactCapacityRadial(Z=bearing.Z, Dwe=bearing.Dwe, Lwe=bearing.Lwe, alpha_0=0.0,
                                              gamma=bearing.Dwe / bearing.Dpw, lambda_v=bearing.lambda_v,
-                                             n_s=bearing.n_s, i=bearing.i)
-        return float(self.B_M[self.kind] * calc.Cr)
+                                             n_s=bearing.n_s, i=bearing.i, b_m=self.B_M[self.kind])
+        return float(calc.Cr)
 
     def c0_study(self, bearing) -> float:
         """Basic static radial load rating C0 [N], Harris 2007 vol. 1 Sec. 9.3 (PDF p. 194), nominal contact angle 0.
@@ -148,7 +151,7 @@ class Ratings:
         if source == "input":
             return "input (case)"
         if source == "axisforge":
-            return "axisforge (ISO/TR 1281-1, no b_m, cos alpha_0)"
+            return "axisforge (ISO/TR 1281-1 x b_m, cos alpha_0)"
         if which == "C":
             return "study (ISO 281, Harris 11.172)"
         return "study (Harris 9.5, Hertz 4200 MPa, 207 GPa)" if self.kind == "ball" else "study (Harris 9.9, 4000 MPa)"
@@ -346,7 +349,7 @@ TOL_C5 = 1e-6         # |delta_a + A sin(alpha_0)| [mm]: ring axially centred un
 TOL_C6 = 2e-3         # |cp(AxisForge, ISO/TS 16281 Eq. (11)) / cp(exact Hertz, r02) - 1|, per geometry
 TOL_C7A = 1e-10       # |Q(AxisForge) / Q(independent lamina sum of ISO Eqs (36), (37), (41), (42)) - 1|, one roller
 TOL_C8 = 1e-8         # relative spread of eps and St over the envelopes at equal (s_hat_p, F_hat, Z, n_s)
-TOL_C10 = 1e-12       # |C_study / C_axisforge - b_m|, rollers (alpha_0 = 0, AxisForge prints C without b_m)
+TOL_C10 = 1e-12       # |C_study / C_axisforge - 1|, rollers (alpha_0 = 0; both carry b_m since AxisForge a04284e)
 TOL_B1 = 1e-6         # AxisForge N1 point (phase 0) inside its r03 band over the phase, = its phase-0 member
 TOLERANCES = {"BALANCE_RTOL": BALANCE_RTOL, "C0": TOL_C0, "C1": TOL_C1, "C3": TOL_C3, "C5": TOL_C5, "C6": TOL_C6,
               "C7a": TOL_C7A, "C7": "min(0.15, 0.8/max(u,1))/n_s, u 0.3-20", "C10": TOL_C10}

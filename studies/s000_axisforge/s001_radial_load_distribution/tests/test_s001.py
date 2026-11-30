@@ -151,7 +151,7 @@ def test_c_study_of_the_real_6210():
 def test_c_study_above_25_4_mm_uses_the_d_1_4_branch():
     b = ball_bearing(0.0, envelope="6220", Dw=26.0, Z=10)
     calc = PointContactCapacityRadial(Z=10, Dw=26.0, alpha_0=0.0, ri=b.ri, re=b.re, gamma=b.Dw / b.Dpw,
-                                      reduction_factor=b.reduction_factor, i=1)
+                                      reduction_factor=b.reduction_factor, i=1, b_m=1.3)
     assert c_study["ball"](b) == pytest.approx(1.3 * 3.647 * calc._fc * 10 ** (2 / 3) * 26.0 ** 1.4, rel=1e-12)
 
 
@@ -185,10 +185,11 @@ def test_c0_from_axisforge_raises():
         BALL_R.rating("C0", "axisforge", b, {}, "x")
 
 
-def test_c_study_is_b_m_times_axisforge_at_zero_clearance():
+def test_c_study_is_axisforge_c_at_zero_clearance():
+    """Since AxisForge a04284e C carries b_m (1.3 balls, 1.1 rollers): C_study = Bearing.C at zero clearance."""
     b = ball_bearing(0.0, envelope="6210", Dw=12.7, Z=9)
-    assert c_study["ball"](b) / b.C == pytest.approx(1.3, rel=1e-12)
-    assert c_study["roller"](roller(0.0)) / roller(0.0).C == pytest.approx(1.1, rel=1e-12)
+    assert c_study["ball"](b) / b.C == pytest.approx(1.0, rel=1e-12)
+    assert c_study["roller"](roller(0.0)) / roller(0.0).C == pytest.approx(1.0, rel=1e-12)
 
 
 # ------------------------------------------------------------------------------------------- rules

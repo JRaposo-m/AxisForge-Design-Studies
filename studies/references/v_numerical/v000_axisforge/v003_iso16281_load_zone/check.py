@@ -26,6 +26,13 @@ Two literature comparators (README section 6, L8 and L11; the harvest's numbers,
   effective modulus of the ``slippy_bridge`` roller contacts (L11a, L11b, half a unit of the printed digit) and
   AxisForge's ``Q_max`` (L11c, RECORD).
 
+One ratings comparator (README section 6, V1-V2; plan item 6, decision D7):
+
+* :func:`check_ratings`: AxisForge's basic dynamic radial load rating (``Bearing.C``, with the family's ``b_m``)
+  and the element capacities ``Q_ci``, ``Q_ce`` (``family.per_element_dynamic_capacity``, from the rating without
+  ``b_m``: AxisForge decision A) against r005 (ISO/TR 1281-1 Formulae (13)-(15), Harris Eq. 11.172 and Table 11.11,
+  ISO/TS 16281 Eqs (19)-(20) with Cor. 1). Both work in mm and N: no conversion.
+
 Units: AxisForge mm, N, MPa, N/mm^n; r03 and r02 SI. Records carry the unit of each quantity.
 """
 from __future__ import annotations
@@ -34,6 +41,7 @@ import math
 
 import numpy as np
 
+from axisforge.core.machine_elements.bearings.families.capacity import LineContactCapacityRadial
 from axisforge.outputs.solvers.bearings.load_distribution.load_distribution_results import element_records
 
 from slippy_bridge.contact import CylindricalRollerContact
@@ -42,12 +50,15 @@ from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import 
 from studies.references.r_analytical.r000_axisforge.r002_load_zone import (N_LINE, ball_deflection,
                                                              ring_load_distribution, solve_ring_displacement,
                                                              stribeck_constant, thrust_contact_angle)
+from studies.references.r_analytical.r000_axisforge.r005_bearing_ratings import (B_M, basic_dynamic_radial_rating,
+                                                                   element_capacities)
 
 from . import literature
 from .construction import hamrock_crb
 
 __all__ = ["check", "elements", "r03_inputs", "hertz_series_cp", "r02_bodies", "check_thrust", "check_hamrock_crb",
-           "TOL_LOAD_ZONE", "TOL_CP", "HALF_UNIT_HAMROCK_CRB", "MM", "MPA", "N_ROLLER"]
+           "check_ratings", "TOL_LOAD_ZONE", "TOL_CP", "HALF_UNIT_HAMROCK_CRB", "TOL_RATINGS", "MM", "MPA",
+           "N_ROLLER"]
 
 MM = 1e-3                    # [m/mm]: the one conversion of lengths of this case
 MPA = 1e6                    # [Pa/MPa]
@@ -62,6 +73,12 @@ TOL_CP = 5e-3
 # L11a, L11b: half a unit of the last printed digit of Hamrock 1983 sec. 14.1 (R_x 0.0064 / 0.0096 m: 1e-4 m;
 # E' 2.28e11 Pa: 1e9 Pa), fixed before the run (plan item 7)
 HALF_UNIT_HAMROCK_CRB = {"R_xi": 0.5e-4, "R_xo": 0.5e-4, "E_prime": 0.5e9}
+# V1, V2: the same closed formulas evaluated twice in double precision (AxisForge and r005, same inputs); 1e-12
+# leaves room for a different order of the products only (plan item 6, fixed before the run)
+TOL_RATINGS = 1e-12
+# AxisForge family name -> the row of Harris Table 11.11 (r005 B_M) whose b_m the family carries
+_TABLE_11_11_ROW = {"deep_groove_ball": "radial ball", "angular_contact": "angular-contact ball",
+                    "cylindrical_roller": "radial cylindrical roller"}
 
 
 def r03_inputs(bearing) -> dict:
@@ -347,3 +364,70 @@ def _half_unit_record(case, label, cid, quantity, unit, measured, printed, half,
     """A record judged to half a unit of the printed digit: PASS when ``abs(measured - printed) <= half``."""
     return _record(case, label, cid, quantity, unit, measured, printed, measured / printed - 1.0, half / abs(printed),
                    "PASS" if abs(measured - printed) <= half else "MISS", note)
+
+
+def check_ratings(bearing, *, case: str = "v003", label: str = "") -> list[dict]:
+    """V1-V2 records: AxisForge's dynamic rating and element capacities of one bearing against r005.
+
+    * V1 ``b_m``: the family's rating factor (``bearing.b_m``, AxisForge ``families/family.py`` ``B_M``) against its
+      row of Harris (2007, vol. 1) Table 11.11 (r005 ``B_M``); exact.
+    * V1 ``C_r`` (ball bearings): ``Bearing.C`` against r005 ``basic_dynamic_radial_rating`` (ISO/TR 1281-1
+      Formulae (13)-(15) times ``b_m``, Harris Eq. 11.172) fed the bearing's own ``Z``, ``Dw``, ``Dpw``, ``ri``,
+      ``re``, reduction factor, ``i`` and its initial contact angle ``alpha_0`` (AxisForge uses ``alpha_0`` where the
+      standard prints the nominal angle, ``capacity.py`` Warnings: the same angle on both sides, so that choice is
+      not judged here); ``b_m`` from Table 11.11.
+    * V1 ``C_r / C_r(b_m = 1)`` (roller bearings): ``Bearing.C`` over AxisForge's own rating built with ``b_m = 1``
+      equals the Table 11.11 ``b_m`` (the form of Harris Eq. 11.172: ``b_m`` applied once). r005 writes no roller
+      rating (ISO/TR 1281-1 Formula (33) has no harvest row), so the roller rating itself is not judged.
+    * V2 ``Q_ci``, ``Q_ce`` (ball bearings): ``family.per_element_dynamic_capacity`` against r005
+      ``element_capacities`` (ISO/TS 16281 Eqs (19)-(20), Cor. 1) fed r005's rating **without** ``b_m`` (AxisForge
+      decision A). ISO/TS 16281 uses one ``C_r`` in Eqs (19)-(20) and in ``P_ref`` (Eqs (30)/(66)); with ``C_r``
+      carrying ``b_m`` the capacities would be ``b_m`` times these (issue BM-02, open; README section 6). Roller
+      capacities (Eqs (47)-(48)) have no r005 judge: no V2 record.
+
+    Parameters
+    ----------
+    bearing : axisforge Bearing
+        Deep groove, angular contact or cylindrical roller bearing, assembled (no solve needed).
+    case, label : str
+        Written into the records.
+
+    Returns
+    -------
+    list of dict
+        Fields as :func:`check`; ``tol`` 0 for ``b_m`` and ``TOL_RATINGS`` otherwise; verdict PASS / MISS.
+    """
+    label = label or bearing.label
+    family = bearing.family.name
+    if family not in _TABLE_11_11_ROW:
+        raise ValueError(f"v003 has no Table 11.11 row for the family {family!r}")
+    row_name = _TABLE_11_11_ROW[family]
+    b_m_table = B_M[row_name]
+    rows = [_record(case, label, "V1", f"b_m vs Harris Table 11.11 ({row_name})", "-", bearing.b_m, b_m_table,
+                    bearing.b_m / b_m_table - 1.0, 0.0, "PASS" if bearing.b_m == b_m_table else "MISS")]
+
+    def judged(cid, quantity, unit, measured, reference, note=""):
+        err = measured / reference - 1.0
+        return _record(case, label, cid, quantity, unit, measured, reference, err, TOL_RATINGS,
+                       "PASS" if abs(err) <= TOL_RATINGS else "MISS", note)
+
+    if family == "cylindrical_roller":
+        without_b_m = LineContactCapacityRadial(Z=bearing.Z, Dwe=bearing.Dwe, Lwe=bearing.Lwe,
+                                                alpha_0=bearing.alpha_0, gamma=bearing.gamma,
+                                                lambda_v=bearing.lambda_v, n_s=bearing.n_s, b_m=1.0, i=bearing.i).Cr
+        rows.append(judged("V1", "C_r / C_r(b_m = 1) vs Table 11.11 b_m (Harris Eq. 11.172 form)", "-",
+                           bearing.C / without_b_m, b_m_table, "roller rating itself not judged (no r005 formula)"))
+        return rows
+    geo = dict(Z=bearing.Z, D_w=bearing.Dw, D_pw=bearing.Dpw, alpha=float(bearing.alpha_0), r_i=bearing.ri,
+               r_e=bearing.re, i=bearing.i)
+    lam = bearing.reduction_factor
+    rows.append(judged("V1", "C_r (ISO/TR 1281-1 (13)-(15) x b_m, Harris Eq. 11.172)", "N", bearing.C,
+                       basic_dynamic_radial_rating(**geo, lam=lam, b_m=b_m_table)["C_r_N"],
+                       f"alpha_0 = {math.degrees(bearing.alpha_0):.3f} deg on both sides"))
+    # decision A: AxisForge's Q_ci, Q_ce come from the rating without b_m (BM-02 open)
+    ref = element_capacities(basic_dynamic_radial_rating(**geo, lam=lam, b_m=1.0)["C_r_N"], **geo)
+    Q_ci, Q_ce = bearing.family.per_element_dynamic_capacity(bearing)
+    note = f"r005 fed C_r without b_m (decision A, BM-02); with b_m the reference is x{b_m_table:g}"
+    rows.append(judged("V2", "Q_ci (ISO/TS 16281 Eq. (19), Cor. 1)", "N", Q_ci, ref["Q_ci_N"], note))
+    rows.append(judged("V2", "Q_ce (ISO/TS 16281 Eq. (20), Cor. 1)", "N", Q_ce, ref["Q_ce_N"], note))
+    return rows

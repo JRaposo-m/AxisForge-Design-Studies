@@ -37,7 +37,8 @@ S_MM = (0.0, 0.005, 0.010, 0.020, 0.030, 0.040, 0.050, 0.060)   # diametral clea
 ALPHA_0_DEG = (15.0, 25.0, 40.0)                               # angular contact nominal angle [deg]
 FA_OVER_FR = (0.0, 0.25, 0.5, 1.0)                             # ball bearings; 0 = radial only
 # OPEN R5-40: proposals ask "one Fr level from C0"; AxisForge holds no static rating C0 (only the dynamic
-# bearing.C, ISO 281 not held). Fr = 5000 N is about 0.2 C of the 6210 build (C 24.8 kN), one level for all three
+# bearing.C, ISO 281 not held). Fr = 5000 N is about 0.15 C of the 6210 build (C 32.7 kN with b_m 1.3 since
+# AxisForge a04284e; 25.2 kN without b_m before it), one level for all three
 FR_N = 5000.0
 
 

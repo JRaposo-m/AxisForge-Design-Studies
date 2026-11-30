@@ -12,6 +12,7 @@ from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone.study
                                                                                        solve_bearing, thrust_sweep)
 from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone.check import (HALF_UNIT_HAMROCK_CRB,
                                                                                        check_hamrock_crb,
+                                                                                       check_ratings,
                                                                                        check_thrust)
 from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone.construction import hamrock_crb
 
@@ -139,3 +140,23 @@ def test_L11b_with_the_printed_nu():
     b = hamrock_crb(0.03)
     e = next(x for x in check_hamrock_crb(b, solve_bearing(b, 10800.0)) if x["id"] == "L11b")
     assert abs(e["measured"] - e["reference"]) <= HALF_UNIT_HAMROCK_CRB["E_prime"]
+
+
+# ---- V1-V2 (plan item 6, decision D7; criteria in README section 6, fixed before the first run) -----------------------
+
+
+@pytest.mark.parametrize("bearing", [deep_groove_6210(0.0), deep_groove_6210(0.02), angular_contact_7210()],
+                         ids=["6210-s0", "6210-s0.02", "7210"])
+def test_V1_V2_ball_ratings_against_r005(bearing, record_property):
+    """V1 b_m exact and C_r (with b_m) rel 1e-12; V2 Q_ci, Q_ce (decision A: from C_r without b_m) rel 1e-12."""
+    rows = check_ratings(bearing)
+    assert [r["id"] for r in rows] == ["V1", "V1", "V2", "V2"]
+    for r in rows:
+        record_property(f"{r['id']} {r['quantity']} rel_err", r["rel_err"])
+    assert all(r["verdict"] == "PASS" for r in rows), rows
+
+
+def test_V1_roller_b_m_applied_once():
+    """NU210: b_m 1.1 (radial cylindrical roller) and Bearing.C = b_m x the rating without b_m; no V2 (no r005 formula)."""
+    rows = check_ratings(cylindrical_nu210())
+    assert [(r["id"], r["verdict"]) for r in rows] == [("V1", "PASS"), ("V1", "PASS")], rows

@@ -335,7 +335,7 @@ class CylindricalRollerStudy(FamilyStudy):
         c7a, c7 = max(g[0] for g in geo.values()), max(g[1] for g in geo.values())
         worst = max(js, key=lambda k: k["C7_ratio"])
         c9 = [k["C9_St_rel"] for k in js]
-        c10 = max(abs(k["C10_C_ratio"] - 1.1) for k in js)
+        c10 = max(abs(k["C10_C_ratio"] - 1.0) for k in js)
         return ([criterion(self, level, "C7a", "one roller: AxisForge Q = lamina sum written from ISO Eqs (35)-(37), "
                            "(41), (42) alone", c7a <= TOL_C7A,
                            f"max |Q/Q_sum - 1| = {c7a:.1e} over {len(geo)} roller laws (D_we, L_we, n_s), u 0.3-20"),
@@ -346,8 +346,8 @@ class CylindricalRollerStudy(FamilyStudy):
                  criterion(self, level, "C9", "St(AxisForge, Z rollers, n_s laminae, phase 0) / St(continuous ring of "
                            "D5 at s_hat_p, F_hat) - 1", None,
                            f"from {min(c9):+.2%} to {max(c9):+.2%} (finite Z and n_s; judged in N2)"),
-                 criterion(self, level, "C10", "C_study / C_axisforge = b_m = 1.1 exactly (alpha_0 = 0; AxisForge C "
-                           "without b_m)", c10 <= TOL_C10, f"max |ratio - 1.1| = {c10:.1e}")], [])
+                 criterion(self, level, "C10", "C_study / C_axisforge = 1 exactly (alpha_0 = 0; both with b_m = 1.1, "
+                           "AxisForge a04284e)", c10 <= TOL_C10, f"max |ratio - 1| = {c10:.1e}")], [])
 
     def figures(self, level: str, run, fig_dir: Path) -> list[Path]:
         """F3, F11, F12 (N0), F13-F15 (N1), F16-F18 (N2): records in, PNG out through ``studies/outputs``; F3 with

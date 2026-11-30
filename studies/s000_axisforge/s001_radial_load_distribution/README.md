@@ -176,7 +176,7 @@ Fixed before the run (D-0036 B.2; `evaluation.TOLERANCES`). The results are in s
 | C7 | one roller: AxisForge law = continuous law of D5 | `e = Q_AF / (c_L delta_p^(10/9) Phi(u)) - 1` on 60 `u` in 0.3-20; the midpoint rule is first order here | `abs(e) <= min(0.15, 0.8/max(u, 1)) / n_s` |
 | C8 | similarity (rollers, N1) | the states `(s_hat_p, F_hat)` = (0, 0.3), (2, 0.5), (5, 2) on every envelope, `Z` 12, `n_s` 40 (`tol` 1e-12): `eps`, `St` independent of the envelope (D5) | relative spread `<= 1e-8` |
 | C9 | ring: AxisForge against the continuous ring of D5 | `St / St_cont(s_hat_p, F_hat) - 1` (r03 `ring_roller`) | recorded (finite `Z` and `n_s`; band in N2) |
-| C10 | rating ratio (rollers) | `C_study / C_axisforge` (`alpha_0 = 0`, AxisForge prints C without `b_m`) | `abs(ratio - 1.1) <= 1e-12` |
+| C10 | rating ratio (rollers) | `C_study / C_axisforge` (`alpha_0 = 0`; both carry `b_m` since AxisForge a04284e; before it AxisForge printed C without `b_m` and the rule was `abs(ratio - 1.1) <= 1e-12`) | `abs(ratio - 1) <= 1e-12` |
 | B1 | N2: AxisForge N1 points inside their r03 band | phase-0 member of the band at the point's `Z`, `eps` (balls) or `(Z, s_hat_p, F_hat)` (rollers, 40-lamina law) | `1e-6` |
 | R1 | distance to the continuous curve Eq. 7.20 | `J_r / J_r,cont - 1` | recorded |
 | R2 | distance to the continuous master curve (balls) | `eps - eps_cont(s_hat)` (D2) | recorded |
@@ -200,10 +200,10 @@ source is the one used; a source that gives no value raises (case id, source); t
 declare `study` (the decision note of 2026-11-26 leaves the default open; D-0043). The case records the source by
 name and content.
 - `input`: `C_N`, `C0_N` of the case dict.
-- `axisforge`: C is `Bearing.C` (ISO/TR 1281-1 formulae, without `b_m`, with `cos(alpha_0)` of the free contact
-  angle). C0 does not exist in AxisForge (OPEN R5-40): declaring it raises (at construction of the inputs).
+- `axisforge`: C is `Bearing.C` (ISO/TR 1281-1 formulae times `b_m` of the family since AxisForge a04284e, with
+  `cos(alpha_0)` of the free contact angle). C0 does not exist in AxisForge (OPEN R5-40): declaring it raises (at construction of the inputs).
 - `study`, at the nominal contact angle 0 (ISO 281, ISO 76), so the rating does not change with the clearance.
-  C = `b_m` x AxisForge `f_c (i cos a)^0.7 Z^(2/3) D_w^1.8` (`3.647 ... D_w^1.4` above 25.4 mm; rollers
+  C = AxisForge `Cr` with `b_m` passed (one factor, plan refs_p1 D10): `b_m` x `f_c (i cos a)^0.7 Z^(2/3) D_w^1.8` (`3.647 ... D_w^1.4` above 25.4 mm; rollers
   `f_c (i L_we cos a)^(7/9) Z^(3/4) D_we^(29/27)`), `b_m` 1.3 balls, 1.1 rollers (Harris 2007 vol. 1 Eq. 11.172,
   Table 11.11, PDF p. 257). TO CHECK: ISO 281 is not in the vault, so `f_c` is AxisForge's formula, not the ISO 281
   table. C0 balls: Harris Eq. 9.5 `0.2 i Z Q_lim cos a`, `Q_lim` the ball load that gives 4200 MPa (Table 9.1) at the
