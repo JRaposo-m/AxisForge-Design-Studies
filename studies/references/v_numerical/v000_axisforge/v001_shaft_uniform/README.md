@@ -118,7 +118,17 @@ interpolation, not AxisForge's output.
 `notebook.ipynb` (jupytext pair of `notebook.py`) runs the same and is committed with its outputs.
 Tests: `python -m pytest studies/references/v_numerical/v000_axisforge/v001_shaft_uniform` (about 5 s).
 
-## 8. Result (run of 2026-10-28)
+## 8. Result
+### Report run of 2026-11-30 (design-studies `d8d83c4`, AxisForge `feature/core-lubricants` ce2cb91, SlipPY `local-fixes` e68f95d)
+**103 PASS, 0 MISS of 103 judged; 101 RECORD** (`results/v001_check.csv`, notebook executed from the clean tree).
+C1-C6 and L1-L3 as in the run of 2026-10-28, to the same digits (C1 1.2e-11, C2 1.0e-11, C3 1.8e-11, C4 8.2e-13,
+C6 3.8e-13). **C4b has no row in this study**: v001's own systems carry no distributed load under the one-point
+Timoshenko element on a uniform mesh, so `end_couples` is never asked. C4b is judged by the tests
+(`tests/test_v001.py`, 16 rows, largest 1e-13) and in v002's run of the v001 shafts (32 C4b rows, all PASS, largest
+3.0e-12, equivalence run of the refs_p1 code run). L5 (2 PASS, 3.3e-13; printed (2.43) strict XFAIL RH-SY-F1) and L6
+(4 PASS, 6.3e-14) are tests (AxisForge has no clamp, R5-21). R5-25 closed.
+
+### Run of 2026-10-28
 **PASS: every judged record (103 of 204 records; C1-C6, L1-L3), no miss.**
 | id | largest error | note |
 |---|---|---|

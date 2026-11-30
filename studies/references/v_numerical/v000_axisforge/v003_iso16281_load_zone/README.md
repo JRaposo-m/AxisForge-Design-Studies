@@ -113,7 +113,17 @@ jupyter nbconvert --to notebook --execute --inplace studies\references\v_numeric
 Results in `results/` (git-ignored): `v003_check.csv`, `v003_elements.csv`, `v003_literature.csv`,
 `v003_solver.csv`, `v003_sign_check.csv` and the figures.
 
-## 8. Result (run of 2026-10-28)
+## 8. Result
+### Report run of 2026-11-30 (design-studies `d8d83c4`, AxisForge `feature/core-lubricants` ce2cb91, SlipPY `local-fixes` e68f95d)
+**182 PASS, 0 MISS of 182 judged; 48 RECORD** (`results/v003_check.csv` 173 PASS / 36 RECORD, `v003_literature.csv`
+9 PASS / 12 RECORD). C1-C7, L1-L7 as in the run of 2026-10-28 (C2-C6 largest 3.0e-8; C7 6.5e-4; L1 +0.21 %).
+New: **L8 RECORD** (7210 under pure F_a 4-40 kN): AxisForge vs r002 `thrust_contact_angle` alpha 41.49 -> 45.85 deg,
+largest gap 6.1e-11 rel (alpha) and 1.7e-9 rel (delta_a), both at 4 kN; both use c_p at alpha_0, so this checks geometry and
+solve, not R-019. **L11a PASS** (R_x,i 0.0064 m, R_x,o 0.0096 m exact); **L11b PASS** (E' 2.2802e11 vs 2.28e11 Pa,
++9.6e-5; printed nu 0.03 strict XFAIL AF-F11 in the tests); **L11c RECORD** (Q_max 5196.2 N vs printed 4800 N, +8.3 %;
+Stribeck 4 is approximate).
+
+### Run of 2026-10-28
 **Judged: 174 PASS, 0 MISS** (24 deep-groove solves x C1-C7, Hamrock L1-L2, Hernot L4-L7). Of these, 126 are
 judges (C1-C4, C7, L1-L2, L4-L7); 24 C5 restate C4 and 24 C6 are AxisForge's self-consistency.
 - C1-C6 (6210, `s` 0-60 um, `F_r` 1-10 kN): largest error 2.9e-8 (tolerance 1e-5); C1 (r03 at AxisForge's own

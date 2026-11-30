@@ -86,9 +86,18 @@ on the rows that are RECORD by declaration (F1 / R-839, F2).
 Tests: `python -m pytest studies/references/v_numerical/v100_dry_contact/v102_hertz_ellipses` (about 3 s).
 
 ## 8. Result
-### Version 2 (run of `<commit>`, three runs)
-To be filled from the report run of the version-2 criteria commit (G3 step 2): counts, the T13 wheel-on-rail
-table, the spread of the three runs.
+### Version 2 (report run of 2026-11-30, design-studies `d8d83c4`, AxisForge ce2cb91, SlipPY e68f95d; three runs)
+**138 judged, 138 PASS, 0 MISS; 184 RECORD** (`results/v102_check.csv`; the three runs give the same verdict on all
+322 rows). The 8 MISS of version 1 are now RECORD (T5 wheel on rail, F1 / R-839) and the wheel on rail is judged
+against Hamrock 1983 Table 13:
+| T13 wheel on rail (BEM at the printed load) | 2b | 2a | delta | sigma_max | k = a/b |
+|---|---|---|---|---|---|
+| printed | 1.0783 cm | 1.5190 cm | 0.0106 cm | 1.166e5 N/cm2 | 1.4086 |
+| grid 1, error (tol) | -0.10 % (2.27 %) | -0.11 % (2.27 %) | -0.08 % (0.97 %) | +0.009 % (0.38 %) | -0.005 % (4.5 %) |
+| grid 2, error (tol) | -0.15 % (1.14 %) | -0.14 % (1.14 %) | -0.08 % (0.97 %) | +0.002 % (0.16 %) | +0.017 % (2.3 %) |
+Spread of the three runs (max - min over each cell): judged quantities at most 2.6e-14 rel in `measured`; E2
+(orientation of the near-circular ball-on-plane ellipse, RECORD) 0.091 rad in `measured`, `rel_err` wrapped by pi.
+All other verdicts as in version 1.
 
 ### Version 1 (run of 2026-10-28; criteria version 1)
 **Alpha sweep: PASS at every alpha 1-100, both grids (C1, C3, C4, E1, E2, T1). Table 5: ball on plane PASS;
