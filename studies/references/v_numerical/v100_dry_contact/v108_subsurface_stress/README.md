@@ -68,8 +68,33 @@ is allowed here (K2, G1 check it; SR1a-27 is applied and PASSES on `review-fixes
 other displacement components still need `dx = dy`); Reynolds `time_step = 0` until K2 / SRF-01 is fixed (not
 used here).
 
-## 8. Result
-(after the first run from a committed state)
+## 8. Result (report run of 2026-11-30, design-studies `2ad84f2`, SlipPY `review-fixes-sr1` e68f95d)
+**41 PASS, 4 MISS of 45 judged.** First run from a committed state: `6bb0cbf` (2026-11-29), same verdicts.
+| id | judged at | verdict | worst |
+|---|---|---|---|
+| K1 | one cell, d0 = d1 | 6 PASS | 1.8e-15 p |
+| K2 | one cell, d0/d1 = 2 and 0.5 | 12 PASS | 7.2e-15 p |
+| S1 | circle, a/d 8 to 64 | 4 PASS | 5.7e-14 max abs f |
+| H1 | circle axis, a/d 32 and 64 | 10 PASS (a/d 8, 16 RECORD) | s_zz 1.4e-4 p0 (a/d 32), 3.6e-5 (64) |
+| G1 | circle axis, d0 = 2 d1, a/d0 32 | 5 PASS | s_zz 9.0e-5 p0 |
+| U1 | uniform circle, nu 1/4, a/d 32 and 64 | 2 PASS | S max 0.6892 p vs Love 0.689 (1.7e-4, 2.0e-4); depth 0.62 a (Love 0.620); s_rr turns tensile at 1.46 a (Love 1.448), RECORD |
+| H2 | line section, b/d0 32 | **4 MISS** (s_xx 1.27e-2, s_zz 3.53e-2, s_yy 1.12e-2, tau_xz 1.27e-2 p0), 2 PASS (tau_max 7.5e-3 p0; the sign of the rolling shear agrees at every point) | |
+Observed order of the axis peak of tau_max (Richardson, RECORD): 1.58 (a/d 8-16-32), 2.16 (16-32-64);
+extrapolated 0.31002 p0 (Johnson 0.31).
+
+**Why H2 misses (José 2026-11-30: the MISS is kept).** The pressure is constant on each cell; the Hertz line
+pressure has a square-root edge at x = +-b. Near the surface at the edges the cell-constant pressure cannot follow
+it: the largest error sits at x = +-b, z/b = 0.02, less than one step below the surface (d0/b = 0.031 at b/d0 32).
+Away from that band the field converges: at z >= 2 d0 the worst is 1.2e-2 p0 (s_zz), on the axis x = 0 it is
+6.9e-4 p0 (diagnostic of the code run, `80_Inbox/2026-11-29/references_restructure_code/evidence/G3/h2_diagnostic.txt`).
+The criterion was fixed before the run and is not changed; a criterion H2b (judged at z >= 2 d0, the edge band
+RECORD) is proposed for the next version, to be declared before its run (issue RR-18 of the code run).
+
+**X1 (RECORD).** The supervisor's `elasticcontact` (sphere, 500 N, `nodes` 33, his own CG pressure) against this
+path with the exact Hertz pressure on his grid: his peaks follow his p_max (+0.11 %); his surface s_xx at the edge
+is 13 % below ours on the same coarse grid (a/dx 8, both under-resolved there); his tau_max is the xz-plane value,
+equal to the 3-D one on the axis (9.83e8 Pa vs 9.82e8 Pa); tau_xz is odd in x in both. Run once in the vault
+(`80_Inbox/2026-11-29/references_restructure_code/evidence/X1/x1_comparison.md`), not in this repository.
 
 ## 9. Depends on
 r101 (`hertz`, `line_stresses`, `sphere_axis_stresses`), r102 (`patch_stresses`), v101 (`LiteratureCase`),

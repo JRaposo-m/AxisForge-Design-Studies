@@ -96,10 +96,11 @@ exception to item 3.
 ## 6. Tests and checks
 | check | command (inside `conda activate axisforge-py312`) |
 |---|---|
-| every case imports, `__all__` declared, layer law (r rule 13, `S_USES_R`, bridge, `numerical_solvers`) | `python -m pytest tests/test_imports.py` (105 passed at 2977132) |
+| every case imports, `__all__` declared, layer law (r rule 13, `S_USES_R`, bridge, `numerical_solvers`) | `python -m pytest tests/test_imports.py` (110 passed at 02e8d14) |
 | a case's own tests | `python -m pytest studies/<level>/<case>/tests` (s001: 62 at 2977132) |
 | `studies/outputs` index | `python -m pytest studies/outputs/tests` |
-| full suite | `python -m pytest tests studies slippy_bridge` (1086 passed, 3 skipped, 20 xfailed, 1 xpassed at 2977132) |
+| full suite | `python -m pytest -p no:cacheprovider` (testpaths tests, numerical_solvers, studies): 1354 passed, 26 skipped, 24 xfailed, 1 xpassed at 02e8d14 (SlipPY review-fixes-sr1 e68f95d) |
+| equivalence of a refactor | the BEM cases v101-v104 are not bit-reproducible (SlipPY pyfftw plans, RR-13): no verdict may change and every differing cell must lie within the dispersion measured at one commit (José 2026-11-29) |
 | results not tracked | `git check-ignore -v <case>/results/x` and `git ls-files <case>/results` (read-only) |
 | what exists before writing | vault `.vault_tools/query.py find <concept>` (graph as of the L0 commit) |
 Changing a case runs its tests and those of the cases that import it (D-0036 item 6).
