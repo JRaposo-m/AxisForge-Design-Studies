@@ -49,6 +49,14 @@ Stress fields (2026-11-29):
 | Johnson1985 | subsurface stresses under p (tables 1-3) | Appendix 4 | 439 |
 | Johnson1985 | circle: surface (3.43), axis (3.45); tau_max 0.31 p0 at 0.48 a (nu 0.3) | Sec. 3.4 | 62 (3.43); (3.45) page to confirm |
 
+First yield and shakedown (2026-11-30):
+| Key | What | Equation / table | PDF page |
+|---|---|---|---|
+| Johnson1985 | yield criteria: von Mises J2 = k^2 = Y^2/3, Tresca 2k = Y, reduced stress k = 2Y/3 | (6.1)-(6.3) | 163 |
+| Johnson1985 | first yield, line (Tresca, von Mises, reduced) and load P_Y | (6.4)-(6.7) | 164 |
+| Johnson1985 | first yield, circle (Tresca, von Mises) and load P_Y | (6.8)-(6.10) | 165 |
+| Johnson1985 | rolling line contact shakedown (Melan), residual stresses at 0.50a | (9.6)-(9.8), Fig. 9.3 | 299 |
+
 ## 3. Scope and validity
 - Elastic isotropic half-spaces, smooth and frictionless surfaces, normal load only, no adhesion. Each
   body is a paraboloid near the first contact with its own principal axes; the two may be turned by any
@@ -131,6 +139,15 @@ sphere_axis_stresses(result, z_m, body=1) -> dict       # s_r = s_theta, s_z, ta
 sphere_surface_stresses(result, r_m, body=1) -> dict    # s_r, s_theta, s_z for r <= a      ("sphere")
 ```
 
+First yield and shakedown (dimensionless; `k` shear yield stress, `Y` tensile yield stress; on the axis of
+symmetry, where Johnson Sec. 6.1 places the maximum):
+```python
+first_yield(result, criterion, *, nu=None, body=1) -> dict  # criterion "tresca" | "von_mises" | "reduced";
+    # peak_over_p0 (max equivalent shear / p0), p0_Y_over_k, p0_Y_over_Y, z_Y_over_a; nu for a line only
+load_at_first_yield(p0_Y_Pa, R_m, E_star_Pa, *, line) -> float   # (6.7) [N/m] line, (6.10) [N] circle
+shakedown_limit(result) -> dict   # line: tau_zx_max_over_p0, p0_S_over_k, x_over_a, z_over_a, sx_r_over_p0
+```
+
 ### Inputs by hand and from AxisForge
 Every row: SI, radii signed as above. AxisForge gives mm and MPa: the caller multiplies radii by 1e-3
 and moduli (`e1`, `e2` on a bearing assembled with ISO/TS 16281 contact) by 1e6.
@@ -174,6 +191,10 @@ Not held: Table 5 and the 0.01 <= alpha < 1 branch.
 values) and the maxima of (4.47), Table 4.1 and Sec. 9.2(b), copied unchanged from the tag `studies-pre-sweep`
 (`v100_dry_contact/v101_hertz_line_subsurface/reference_values.csv`, rows V-SUB-02, read from the page images).
 
+`published/johnson1985_first_yield.csv` (2026-11-30): Johnson 1985 (6.4)-(6.10) and (9.7)-(9.8), rows DC-001..005,
+DC-007 of the reference-harvest catalogue, values copied from `reference_harvest/test_data/Johnson1985_test_data_dry_contact.csv`
+(read from the rendered pages 154-155, 289; book page = PDF page - 10), same schema as the file above.
+
 ## 6. Criteria (`tests/test_r02.py`)
 | ID | Quantity | Role | Tolerance |
 |---|---|---|---|
@@ -202,6 +223,27 @@ Stress fields (`tests/test_r101_stresses.py`, 2026-11-29), `LINE` = the C7 rolle
 | S4 | surface: s_zz = s_xx = -p(x) | 1e-6 p0 |
 | S5 | circle axis: tau_max 0.31 p0 at 0.48 a (nu 0.3); s_z -> -p0, s_r -> -(1 + 2 nu) p0 / 2 at z -> 0 | half a unit; rel 1e-6 |
 | S6 | circle surface: centre -(1 + 2 nu) p0 / 2 (SR1a-21); r = a: s_r = -s_theta = (1 - 2 nu) p0 / 3 | rel 1e-12 |
+
+First yield and shakedown (`tests/test_r101_yield.py`, 2026-11-30, plan `refs_p1_plan/items.md` item 9, decision D13;
+fixed before the first run). Same `LINE` and `BALL`, nu = 0.3; data `published/johnson1985_first_yield.csv`.
+Johnson's `a` is the half-width `b_m` of a line and the radius `a_m` of a circle.
+| ID | Row | Quantity | Tolerance |
+|---|---|---|---|
+| Y1 | DC-001 | line, Tresca (6.2), (6.4): (p0)Y = 3.3k = 1.67Y | half a unit of the last printed digit |
+| Y2 | DC-002 | line, von Mises (6.1), (6.5): J2max = 0.104 p0^2 at z = 0.70a; (p0)Y = 3.1k = 1.79Y | half a unit |
+| Y3 | DC-003 | line, reduced stress (6.3), (6.6): max abs(s_i - s_mean) = 0.37 p0 at z = 0.67a; (p0)Y = 2.7k = 1.80Y | half a unit |
+| Y4a | DC-004 | circle axis (3.45), (6.8): abs(s_z - s_r)max = 0.62 p0 at z = 0.48a | half a unit (D13) |
+| Y4b | DC-004 | circle (6.8), (6.9): (p0)Y = 1.60Y (Tresca and von Mises); also 3.2k (Tresca), 2.8k (von Mises) | **RECORD** (1/0.62 = 1.613Y; the rounding chain 0.31 -> 3.2k -> 1.60Y is not proven, finding F4) |
+| Y5 | DC-005 | load at first yield (6.7) line, (6.10) circle: `hertz` at P_Y gives p0 = (p0)Y | rel 1e-12 |
+| K1 | DC-007 | line shakedown (9.6), (9.7): (p0)S = 4.00k (max tau_zx = k) | half a unit |
+| K2 | DC-007 | residual stresses at z = 0.50a (9.8): (s_x)r = -0.134 p0, (s_y)r = -0.213 p0 | **RECORD** (printed only, nu-dependent; (s_x)r = s_z - s_x of (9.6) at the point of max tau_zx is recorded beside it, (s_y)r has no formula on the page) |
+
+Result (first run, 2026-11-30): MISS of Y3 (p0)Y/Y, printed 1.80Y, computed 1.8105Y (2.1 half units), strict XFAIL; hypothesis, not a finding: the rounding chain 2.7k / 1.5.
+
+Not here: DC-006 (ellipse, text only: no ellipse stress closure in `hertz_full`); DC-008/009 (tangential, v108);
+the **sliding** rows DC-010, DC-011 (T1 surface stresses (7.8) against App. 4 tangential tables, T2 Hamilton tension
+0.555 / 0.978 vs Johnson p. 210 0.5 / 1.0) are **priority 2, with r103** (decision D4; D-0036 amendment (d):
+tangential traction later).
 
 ## 7. Depends on
 SlipPY `slippy.contact.hertz.hertz_full` (branch `review-fixes-sr1`, commit `e68f95d` since 2026-11-29: the RD-03 test

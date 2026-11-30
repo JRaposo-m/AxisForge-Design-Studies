@@ -6,7 +6,8 @@ Johnson and Hamrock-Brewe, 2026-10-27). :func:`hertz` passes each body's own pri
 the load and the angle between the bodies to ``hertz_full`` as given and maps its outputs to
 :class:`HertzResult`; the own exact solution (Carlson ``R_D``) is the check of ``hertz_full`` and lives in
 ``tests/test_r02.py``. Sources: Johnson, Contact Mechanics (1985), ch. 4; Hamrock and Brewe (1983); Deeg
-(1996) inside ``hertz_full``. README sections 2-4.
+(1996) inside ``hertz_full``. README sections 2-4. On the stress closures: first yield (Johnson ch. 6) and
+rolling shakedown of a line contact (Johnson Sec. 9.2(b)).
 
 Conventions (``hertz_full``'s, README section 4): each body has its own principal axes ``x``, ``y``; a radius
 is positive for a convex surface, negative for a concave one, ``math.inf`` for a flat. ``angle_rad`` is the
@@ -19,11 +20,13 @@ import numbers
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.optimize import minimize, minimize_scalar
 
 from slippy.contact.hertz import hertz_full
 
 __all__ = ["Validity", "HertzResult", "hertz", "hertz_point", "hamrock_brewe_fit", "SIZE_RATIO_MAX",
-           "ALPHA_FIT_MAX", "line_stresses", "sphere_axis_stresses", "sphere_surface_stresses"]
+           "ALPHA_FIT_MAX", "line_stresses", "sphere_axis_stresses", "sphere_surface_stresses", "first_yield",
+           "load_at_first_yield", "shakedown_limit"]
 
 SIZE_RATIO_MAX = 0.1    # soft range: semi-axis / radius (P-02 policy; Johnson 1985 Sec. 4.2 only says 'much
                         # smaller than')
@@ -395,3 +398,205 @@ def sphere_surface_stresses(result: HertzResult, r_m, body: int = 1) -> dict:
     k = _body(result, body, "sphere")
     st = result.raw["stress_surface_axis_b_f"][k](np.asarray(r_m, dtype=float))
     return {"s_r": st["sigma_r"], "s_theta": st["sigma_theta"], "s_z": st["sigma_z"]}
+
+
+# ---- first yield and shakedown (Johnson 1985 Sec. 6.1, 9.2(b)): built on the closures above ----
+
+# Tensile yield stress over shear yield stress, Y / k, of each criterion (Johnson 1985 (6.1)-(6.3), PDF p. 163):
+# von Mises J2 = k^2 = Y^2/3; Tresca max abs(s_i - s_j) = 2k = Y; reduced stress max abs(s_i - s_mean) = k = 2Y/3.
+_Y_OVER_K = {"tresca": 2.0, "von_mises": math.sqrt(3.0), "reduced": 1.5}
+
+
+def first_yield(result: HertzResult, criterion: str, *, nu: float | None = None, body: int = 1) -> dict:
+    """Contact pressure at first yield of a Hertz line or circular contact, and the depth where yield begins.
+
+    Under a frictionless Hertz contact the stresses are compressive everywhere near the surface, so the material
+    first yields below it, on the axis of symmetry (Johnson 1985 Sec. 6.1(a), (b), PDF p. 164-165). Each criterion
+    is written as an equivalent shear stress ``tau_eq`` that reaches the shear yield stress ``k`` at yield:
+
+    - ``"tresca"`` (6.2): ``tau_eq = (s1 - s3)/2``, the maximum shear stress (``tau_max`` of the closures);
+    - ``"von_mises"`` (6.1): ``tau_eq = sqrt(J2) = vm / sqrt(3)``;
+    - ``"reduced"`` (6.3): ``tau_eq = max abs(s_i - s_mean)``, ``s_mean = (s1 + s2 + s3)/3``.
+
+    Elastic stresses scale with ``p0``, so ``tau_eq / p0`` is a fixed function of ``z/a`` (and ``nu``); its maximum
+    on the axis gives ``(p0)_Y = k / max(tau_eq / p0)``. The stresses are those of :func:`line_stresses` (McEwen,
+    plane strain, ``s_yy = nu (s_xx + s_zz)``) and :func:`sphere_axis_stresses` (Eq. (3.45); ``s_r = s_theta``
+    and ``s_z`` principal on the axis), i.e. ``hertz_full``'s closures; nothing is re-derived here.
+
+    Parameters
+    ----------
+    result : HertzResult
+        A line (``shape == "line"``) or circular (``"sphere"``) contact. Only the ratios matter: any load gives
+        the same dimensionless answer.
+    criterion : {"tresca", "von_mises", "reduced"}
+        Yield criterion, Johnson (6.2), (6.1), (6.3).
+    nu : float, optional
+        Poisson's ratio [-] of the body that yields; required for a line (it enters ``s_yy``), refused for a
+        circle (the closure carries the body's own ``nu``: choose it with ``body``).
+    body : {1, 2}
+        Circle only: the body whose stresses are used (its ``nu`` as given to :func:`hertz`).
+
+    Returns
+    -------
+    dict
+        ``criterion``; ``peak_over_p0``: ``max tau_eq / p0`` on the axis [-] (Tresca: ``(tau1)max / p0``; von
+        Mises: ``sqrt(J2max) / p0``; reduced: ``max abs(s_i - s_mean) / p0``); ``p0_Y_over_k``, ``p0_Y_over_Y``:
+        the maximum contact pressure at first yield over the shear and the tensile yield stress [-];
+        ``z_Y_over_a``: depth of first yield over Johnson's ``a`` (the half-width ``b_m`` of a line, the radius
+        ``a_m`` of a circle) [-].
+
+    Raises
+    ------
+    ValueError
+        An unknown criterion; an elliptical contact (``hertz_full`` has no stress closure for it: Johnson
+        Sec. 6.1(c), DC-006, text only); ``nu`` missing for a line or given for a circle; ``body`` not 1 or 2.
+
+    Notes
+    -----
+    Assumptions: smooth frictionless normal contact (no traction), linear elastic isotropic half-spaces,
+    elastic-perfectly plastic onset (first yield only: no hardening, no residual stress). The maximum is sought
+    on the axis only, as Johnson states for these criteria and shapes; the surface values are lower (line, x = 0:
+    Tresca 0.2 p0, von Mises sqrt(J2) 0.23 p0 at nu = 0.3).
+    """
+    if criterion not in _Y_OVER_K:
+        raise ValueError(f"criterion must be one of {sorted(_Y_OVER_K)}, got {criterion!r}")
+    if result.shape == "line":
+        if nu is None:
+            raise ValueError("a line contact needs nu (plane strain: s_yy = nu (s_xx + s_zz))")
+        a = result.b_m                                          # Johnson's a of a line is the half-width
+
+        def stresses(z_m):
+            return line_stresses(result, 0.0, z_m, nu)          # x = 0: the axis of symmetry
+    elif result.shape == "sphere":
+        if nu is not None:
+            raise ValueError("a circle takes nu from the body given to hertz: pass body=, not nu=")
+        a = result.a_m
+
+        def stresses(z_m):
+            return sphere_axis_stresses(result, z_m, body)
+    else:
+        raise ValueError(f"first_yield takes a line or circular contact, got {result.shape!r} "
+                         "(no stress closure of an elliptical contact in hertz_full)")
+
+    def tau_eq_over_p0(z_over_a):
+        st = stresses(np.asarray(z_over_a, dtype=float) * a)
+        if criterion == "tresca":
+            # 3-D (s1 - s3)/2; Johnson (6.4) uses the in-plane tau1 with s_y intermediate: same at the maximum (0.30 p0)
+            tau = st["tau_max"]
+        elif criterion == "von_mises":
+            tau = st["vm"] / math.sqrt(3.0)                     # sqrt(J2), J2 = vm^2 / 3
+        else:
+            # principal stresses: s1 >= s2 >= s3 of the line; s_r = s_theta and s_z on the circle's axis
+            s = np.stack([st["s1"], st["s2"], st["s3"]] if "s1" in st else [st["s_r"], st["s_theta"], st["s_z"]])
+            tau = np.max(np.abs(s - s.mean(axis=0)), axis=0)
+        return tau / result.p0_Pa
+
+    # coarse search on the axis, then a bounded Brent refinement around the best node. 0.001a steps from 0.01a
+    # (the closures are exact at z -> 0 but the surface is not the maximum) to 3a (the maxima lie at 0.4-0.8a)
+    grid = np.linspace(0.01, 3.0, 2991)
+    k = int(np.argmax(tau_eq_over_p0(grid)))
+    if not 0 < k < grid.size - 1:
+        raise RuntimeError(f"maximum of tau_eq at the edge of the search, z/a = {grid[k]}")
+    best = minimize_scalar(lambda s: -float(tau_eq_over_p0(s)), bounds=(grid[k - 1], grid[k + 1]),
+                           method="bounded", options={"xatol": 1e-10})   # depth to 1e-10 a, far below 0.005a
+    peak = -float(best.fun)
+    return {"criterion": criterion, "peak_over_p0": peak, "p0_Y_over_k": 1.0 / peak,
+            "p0_Y_over_Y": 1.0 / (peak * _Y_OVER_K[criterion]),   # (p0)_Y = k / peak and k = Y / (Y/k)
+            "z_Y_over_a": float(best.x)}
+
+
+def load_at_first_yield(p0_Y_Pa: float, R_m: float, E_star_Pa: float, *, line: bool) -> float:
+    """Load at which a Hertz line or circular contact reaches the pressure of first yield.
+
+    The Hertz pressure, inverted for the load: line (4.45) ``p0 = (P E* / (pi R))^(1/2)`` gives Johnson (6.7)
+    ``P_Y = pi R (p0)_Y^2 / E*``, PDF p. 164; circle (4.24) ``p0 = (6 P E*^2 / (pi^3 R^2))^(1/3)`` gives (6.10)
+    ``P_Y = pi^3 R^2 (p0)_Y^3 / (6 E*^2)``, PDF p. 165.
+
+    Parameters
+    ----------
+    p0_Y_Pa : float
+        Maximum contact pressure at first yield [Pa], e.g. ``first_yield(...)["p0_Y_over_Y"] * Y``.
+    R_m : float
+        Relative radius ``1/R = 1/R1 + 1/R2`` [m] (``HertzResult.Rx_rel_m`` of a line; ``R_e_m`` of a circle).
+    E_star_Pa : float
+        Contact modulus ``E*`` [Pa] (Johnson's, not ``E' = 2 E*``).
+    line : bool
+        True: line contact, load per unit length [N/m]; False: circular contact, load [N].
+
+    Returns
+    -------
+    float
+        ``P_Y`` [N/m] for a line, [N] for a circle.
+
+    Raises
+    ------
+    ValueError
+        A value that is not positive and finite.
+
+    Notes
+    -----
+    Same assumptions as :func:`hertz` (smooth, frictionless, elastic half-spaces). The yield stress grows the
+    load as ``(p0)_Y^2 / E*`` (line) or ``(p0)_Y^3 / E*^2`` (circle): hard and compliant surfaces carry more.
+    """
+    for name, value in (("p0_Y_Pa", p0_Y_Pa), ("R_m", R_m), ("E_star_Pa", E_star_Pa)):
+        if not 0.0 < value < math.inf:
+            raise ValueError(f"{name} must be positive and finite, got {value}")
+    if line:
+        return math.pi * R_m * p0_Y_Pa ** 2 / E_star_Pa                               # (6.7)
+    return math.pi ** 3 * R_m ** 2 * p0_Y_Pa ** 3 / (6.0 * E_star_Pa ** 2)            # (6.10)
+
+
+def shakedown_limit(result: HertzResult) -> dict:
+    """Shakedown limit of a frictionless rolling line contact (Melan's theorem, Johnson 1985 (9.6)-(9.8)).
+
+    In repeated rolling the elastic field of :func:`line_stresses` passes every point at a fixed depth. Residual
+    stresses left by early plastic flow can only be ``(s_x)_r(z)``, ``(s_y)_r(z)`` (uniform in x, no residual
+    ``s_z`` or shear: steady rolling, free surface). With ``(s_y)_r`` chosen to keep ``s_y`` the intermediate
+    principal stress, Tresca in the x-z plane reads (9.6) ``((s_x + (s_x)_r - s_z)/2)^2 + tau_zx^2 <= k^2``. The
+    best residual ``(s_x)_r = s_z - s_x`` cancels the first term at the point of maximum ``tau_zx``, so the
+    contact shakes down while ``max abs(tau_zx) <= k``: ``(p0)_S = k / max(abs(tau_zx) / p0)`` (9.7), PDF p. 299
+    (von Mises gives the same, Johnson).
+
+    Parameters
+    ----------
+    result : HertzResult
+        A line contact (``shape == "line"``); any load (the answer is dimensionless).
+
+    Returns
+    -------
+    dict
+        ``tau_zx_max_over_p0``: ``max abs(tau_zx) / p0`` [-]; ``p0_S_over_k``: shakedown pressure over the shear
+        yield stress [-]; ``x_over_a``, ``z_over_a``: the point of the maximum on the side ``x > 0`` (where
+        ``tau_xz < 0``; its mirror at ``-x`` has the opposite sign), over the half-width ``b_m`` [-];
+        ``sx_r_over_p0``: ``(s_x)_r / p0 = (s_z - s_x) / p0`` at that point, the residual of (9.6) [-].
+        ``(s_y)_r`` of (9.8) is not returned: Johnson only requires it to keep ``s_y`` intermediate (no formula).
+
+    Raises
+    ------
+    ValueError
+        Not a line contact.
+
+    Notes
+    -----
+    Assumptions: frictionless pure rolling, plane strain, elastic-perfectly plastic material, elastic
+    half-space field, a steady state of residual stress (Melan). Free rolling only: traction moves the maximum
+    toward the surface (Johnson Fig. 9.4, not covered).
+    """
+    if result.shape != "line":
+        raise ValueError(f"shakedown_limit takes a line contact, got {result.shape!r}")
+    b, p0 = result.b_m, result.p0_Pa
+
+    def field(x_over_a, z_over_a):
+        # nu enters s_yy only, which (9.6) does not use: any value gives the same s_xx, s_zz, tau_xz
+        return line_stresses(result, np.asarray(x_over_a) * b, np.asarray(z_over_a) * b, 0.0)
+
+    # coarse grid on x >= 0 (tau_xz is odd in x), step 0.01a, then Nelder-Mead from the best node
+    x, z = np.meshgrid(np.linspace(0.0, 2.0, 201), np.linspace(0.01, 2.0, 200), indexing="ij")
+    i, j = np.unravel_index(int(np.argmax(np.abs(field(x, z)["tau_xz"]))), x.shape)
+    best = minimize(lambda v: -abs(float(field(v[0], v[1])["tau_xz"])) / p0, x0=(x[i, j], z[i, j]),
+                    method="Nelder-Mead", options={"xatol": 1e-10, "fatol": 1e-15})
+    xs, zs = (float(v) for v in best.x)
+    st = field(xs, zs)
+    tau = abs(float(st["tau_xz"])) / p0
+    return {"tau_zx_max_over_p0": tau, "p0_S_over_k": 1.0 / tau, "x_over_a": xs, "z_over_a": zs,
+            "sx_r_over_p0": float(st["s_zz"] - st["s_xx"]) / p0}   # (9.6): (s_x)_r = s_z - s_x

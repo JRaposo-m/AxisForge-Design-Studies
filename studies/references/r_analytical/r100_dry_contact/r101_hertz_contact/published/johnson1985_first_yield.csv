@@ -1,0 +1,24 @@
+case_id,kind,quantity,symbol,value,unit,condition,source_key,location,pdf_page,read_from,note
+DC-001,reference,"line first yield, Tresca",(p0)Y/k,3.3,-,plane strain,Johnson1985,Eq. (6.4),164,image,"""(p0)Y = (4/pi) pm = 3.3k = 1.67Y""; from tau1max = 0.30 p0 (4.47)"
+DC-001,reference,"line first yield, Tresca",(p0)Y/Y,1.67,-,plane strain,Johnson1985,Eq. (6.4),164,image,
+DC-001,formula,"line first yield, Tresca",(p0)Y/pm,4/pi,-,plane strain,Johnson1985,Eq. (6.4),164,image,identity p0 = (4/pi) pm of the line contact (4.45); not judged (C12)
+DC-002,reference,"line first yield, von Mises",J2max/p0^2,0.104,-,nu=0.3,Johnson1985,Eq. (6.5),164,image,maximum of the left side of (6.1)
+DC-002,reference,"line first yield, von Mises",z/a,0.70,-,nu=0.3,Johnson1985,Eq. (6.5),164,image,depth of J2max on the z axis
+DC-002,reference,"line first yield, von Mises",(p0)Y/k,3.1,-,nu=0.3,Johnson1985,Eq. (6.5),164,image,
+DC-002,reference,"line first yield, von Mises",(p0)Y/Y,1.79,-,nu=0.3,Johnson1985,Eq. (6.5),164,image,
+DC-003,reference,"line first yield, reduced stress",max|s_i-s_m|/p0,0.37,-,nu=0.3,Johnson1985,Eq. (6.6),164,image,maximum of the left side of (6.3)
+DC-003,reference,"line first yield, reduced stress",z/a,0.67,-,nu=0.3,Johnson1985,Eq. (6.6),164,image,
+DC-003,reference,"line first yield, reduced stress",(p0)Y/k,2.7,-,nu=0.3,Johnson1985,Eq. (6.6),164,image,
+DC-003,reference,"line first yield, reduced stress",(p0)Y/Y,1.80,-,nu=0.3,Johnson1985,Eq. (6.6),164,image,
+DC-004,reference,"circle first yield, Tresca",|sz-sr|max/p0,0.62,-,nu=0.3,Johnson1985,Eq. (6.8),165,image,on the axis (3.45)
+DC-004,reference,"circle first yield, Tresca",z/a,0.48,-,nu=0.3,Johnson1985,Eq. (6.8),165,image,
+DC-004,reference,"circle first yield, Tresca",(p0)Y/k,3.2,-,nu=0.3,Johnson1985,Eq. (6.8),165,image,"""p0 = (3/2) pm = 3.2k = 1.60Y"""
+DC-004,reference,"circle first yield, Tresca",(p0)Y/Y,1.60,-,nu=0.3,Johnson1985,Eq. (6.8),165,image,1/0.62 = 1.613: rounding (finding F4)
+DC-004,reference,"circle first yield, von Mises",(p0)Y/k,2.8,-,nu=0.3,Johnson1985,Eq. (6.9),165,image,
+DC-004,reference,"circle first yield, von Mises",(p0)Y/Y,1.60,-,nu=0.3,Johnson1985,Eq. (6.9),165,image,
+DC-005,formula,"load at first yield, line",P_Y,pi R (p0)Y^2 / E*,N/m,1/R = 1/R1 + 1/R2,Johnson1985,Eq. (6.7),164,image,from (4.45)
+DC-005,formula,"load at first yield, circle",P_Y,pi^3 R^2 (p0)Y^3 / (6 E*^2),N,1/R = 1/R1 + 1/R2,Johnson1985,Eq. (6.10),165,image,from (4.24)
+DC-007,reference,"line shakedown, rolling",tau_zx max/p0,0.25,-,plane strain,Johnson1985,Eq. (9.7),299,image,"at (+-0.87a, 0.50a); judged in S3"
+DC-007,reference,"line shakedown, rolling",(p0)S/k,4.00,-,plane strain,Johnson1985,Eq. (9.7),299,image,"""p0 <= 4.00k""; same with von Mises"
+DC-007,reference,"line shakedown residual stress",(sx)r/p0,-0.134,-,z=0.50a,Johnson1985,Eq. (9.8),299,image,(sx)r = sz - sx (9.6)
+DC-007,reference,"line shakedown residual stress",(sy)r/p0,-0.213,-,z=0.50a,Johnson1985,Eq. (9.8),299,image,chosen to keep s3 the intermediate principal stress; nu-dependent
