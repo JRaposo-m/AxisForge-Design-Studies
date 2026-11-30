@@ -3,7 +3,8 @@
 :func:`check` adds to v101's comparison (approach, p0, semi-axes, against r02 at the BEM load) the
 quantities of an ellipse: its ellipticity ``k = a/b``, its orientation measured on the BEM field,
 the per-body size ratio of r02's validity (a / smallest radius of each body, recorded: MG-08), and,
-when the published records of the system are given, Hamrock and Brewe's printed values.
+when the published records of the system are given, Hamrock and Brewe's printed values (T1, T5) and
+Hamrock's Table 13 (T13, version 2 of README section 6).
 """
 from __future__ import annotations
 
@@ -18,6 +19,20 @@ from .construction import CM, N_PER_CM2
 
 __all__ = ["check", "orientation", "half_unit"]
 
+# The printed tables of worked contacts (diameters, approach, sigma_max, k): (source key, table) ->
+# (criterion id, source string of the rows). Both are judged by the same rule (README 6, T5 and T13).
+WORKED_TABLES = {("HamrockBrewe1983", "Table 5"): ("T5", "HamrockBrewe1983 Table 5, PDF p. 6"),
+                 ("Hamrock1983", "Table 13"): ("T13", "Hamrock1983 Table 13, PDF p. 59")}
+# Version 2 (README 6): (criterion id, application) -> why its rows are RECORD whatever the numbers say
+RECORD_ONLY = {
+    # the printed outputs are one Hertz contact of R = 31.41 cm, the printed radii give R = 18.78 cm
+    ("T5", "wheel on rail"): "F1 / R-839: the printed outputs are of R = 31.41 cm, the printed radii give "
+                             "18.78 cm (source error); judged against Hamrock1983 Table 13 (T13)",
+    # Table 13 repeats Table 5 digit for digit for the two ball contacts: one print, judged once (by T5)
+    ("T13", "ball on plane"): "F2: the same print as HamrockBrewe1983 Table 5 (T5), second source, not judged twice",
+    ("T13", "ball-outer-ring contact"): "F2: the same print as HamrockBrewe1983 Table 5 (T5), second source, "
+                                        "not judged twice",
+}
 
 
 def orientation(result) -> float:
@@ -54,11 +69,14 @@ def check(result, *, published: list[dict] | None = None, case: str = "v102") ->
       governing body: RECORD (the soft limit 0.1 of r02 sets ``hertz_in_range``, MG-08);
     * T1 when ``published`` holds a Table 1 ``k`` (values as printed strings): BEM ``a/b`` against it,
       ``2/M`` plus half a unit of the printed digit;
-    * T5 rows when ``published`` holds a Table 5 column:
+    * T5 rows when ``published`` holds a Table 5 column, T13 rows when it holds a Hamrock (1983)
+      Table 13 column (:data:`WORKED_TABLES`; T5 first):
       ``2a``, ``2b`` against the larger / smaller of ``D_x``, ``D_y``, ``delta``, ``sigma_max`` against
       p0, ``k`` against a/b, the BEM values taken to the printed load by the Hertz exponents; tolerance the v101 tolerance of the quantity (0.5 %, ``1/M``,
       ``M^-3/2``; ``2/M`` for k) plus half a unit of the printed digit; and the same values from r02
-      (RECORD: closed form vs print).
+      (RECORD: closed form vs print). The columns of :data:`RECORD_ONLY` (version 2: T5 wheel on rail,
+      finding F1 / ruling R-839; T13 ball columns, a second source of the T5 print, F2) are RECORD with
+      the reason in the extra key ``"reason"``.
     """
     rows = check_point(result, case=case)
     c, g = result.contact, result.grid
@@ -87,7 +105,14 @@ def check(result, *, published: list[dict] | None = None, case: str = "v102") ->
     if "k" in p and "D_x" not in p:                                       # a Table 1 row: printed k only
         rows.append(row("T1", "k = a/b BEM", "-", result.a / result.b, float(p["k"]), 2.0 / M + half_unit(p["k"]),
                         source="HamrockBrewe1983 Table 1, PDF p. 4"))
-    if "D_x" in p:                                                        # a Table 5 column
+    worked = {}                                  # (source key, table, application) -> {symbol: printed string}
+    for r in published or ():
+        if (r["source_key"], r["location"]) in WORKED_TABLES:
+            app = r["condition"].split(";")[0].removeprefix("application=")
+            worked.setdefault((r["source_key"], r["location"], app), {})[r["symbol"]] = r["value"]
+    for (source_key, location, app), p in worked.items():                # a Table 5 or Table 13 column
+        cid, src = WORKED_TABLES[(source_key, location)]
+        reason = RECORD_ONLY.get((cid, app))
         # the BEM values taken to the printed load by the Hertz exponents (sizes and p0 ~ P^(1/3), approach
         # ~ P^(2/3)); the BEM approach is the one that carries the load found (under interference control
         # the approach is an input, the load the output); r02 at the printed load
@@ -96,17 +121,18 @@ def check(result, *, published: list[dict] | None = None, case: str = "v102") ->
         delta = result.interference if result.load_control != "normal_load" else result.delta
         ref_F = reference(c, F)
         (D0, s0), (D1, s1) = sorted((float(p[k]), p[k]) for k in ("D_x", "D_y"))
-        src = "HamrockBrewe1983 Table 5, PDF p. 6"
-        for cid, quantity, unit, bem, r02, printed, scale, tol in (
-                ("T5", "2b", "m", 2 * result.b * s ** (1 / 3), 2 * ref_F.b_m, D0, CM, 1.0 / M + half_unit(s0)),
-                ("T5", "2a", "m", 2 * result.a * s ** (1 / 3), 2 * ref_F.a_m, D1, CM, 1.0 / M + half_unit(s1)),
-                ("T5", "delta", "m", delta * s ** (2 / 3), ref_F.delta_m, float(p["delta"]), CM,
+        for quantity, unit, bem, r02, printed, scale, tol in (
+                ("2b", "m", 2 * result.b * s ** (1 / 3), 2 * ref_F.b_m, D0, CM, 1.0 / M + half_unit(s0)),
+                ("2a", "m", 2 * result.a * s ** (1 / 3), 2 * ref_F.a_m, D1, CM, 1.0 / M + half_unit(s1)),
+                ("delta", "m", delta * s ** (2 / 3), ref_F.delta_m, float(p["delta"]), CM,
                  0.005 + half_unit(p["delta"])),
-                ("T5", "sigma_max = p0", "Pa", result.p0 * s ** (1 / 3), ref_F.p0_Pa, float(p["sigma_max"]), N_PER_CM2,
+                ("sigma_max = p0", "Pa", result.p0 * s ** (1 / 3), ref_F.p0_Pa, float(p["sigma_max"]), N_PER_CM2,
                  M ** -1.5 + half_unit(p["sigma_max"])),
-                ("T5", "k = a/b", "-", result.a / result.b, ref_F.a_m / ref_F.b_m, float(p["k"]), 1.0,
+                ("k = a/b", "-", result.a / result.b, ref_F.a_m / ref_F.b_m, float(p["k"]), 1.0,
                  2.0 / M + half_unit(p["k"]))):
             k_published = printed if quantity != "k = a/b" else max(printed, 1.0 / printed)   # HB's k = D_y/D_x
-            rows += [row(cid, f"{quantity} BEM", unit, bem, k_published * scale, tol, source=src),
-                     row(cid, f"{quantity} r02", unit, r02, k_published * scale, None, source=src)]
+            pair = [row(cid, f"{quantity} BEM", unit, bem, k_published * scale, tol, source=src,
+                        force_record=reason is not None),
+                    row(cid, f"{quantity} r02", unit, r02, k_published * scale, None, source=src)]
+            rows += pair if reason is None else [{**r, "reason": reason} for r in pair]
     return rows

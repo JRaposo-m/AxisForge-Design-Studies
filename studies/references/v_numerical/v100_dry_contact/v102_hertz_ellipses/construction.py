@@ -7,9 +7,12 @@ three worked contacts of Hamrock and Brewe (1983) Table 5.
   Each body is given with its own radii and the angle between them, as r02 takes them; the
   ellipse lies at ``psi`` from bridge x (neither body's axis).
 * :func:`table5` - wheel on rail, ball on plane, ball on the outer ring (concave groove,
-  ``R_x = -38.9 mm``, ``R_y = -6.6 mm``) of Table 5 (PDF p. 6), from ``literature/published``.
+  ``R_x = -38.9 mm``, ``R_y = -6.6 mm``) of Table 5 (PDF p. 6), from ``literature/published``;
+  ``source="Hamrock1983"`` reads the same three contacts from Hamrock (1983) Table 13 (printed p. 54,
+  PDF p. 59), whose inputs are Table 5's (findings F1, F2) and whose wheel-on-rail outputs are the
+  consistent ones (README section 6, version 2).
 
-SI units (m, Pa, N). Hamrock and Brewe print cm, N and ``E' = 2.197e7 N/cm^2`` for both bodies;
+SI units (m, Pa, N). Hamrock and Brewe (and Hamrock 1983) print cm, N and ``E' = 2.197e7 N/cm^2`` for both bodies;
 converted here, in this one place: lengths x 1e-2, stresses x 1e4, and ``E = E' (1 - nu^2)`` with
 ``nu = 0.3`` (only ``E'`` enters Hertz; ``E' = 2 E*`` for two equal bodies).
 """
@@ -25,9 +28,12 @@ from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import Poi
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point.construction import E_STEEL, NU_STEEL
 
 __all__ = ["crossed_cylinders", "table5", "published_rows", "ALPHAS", "R_CYLINDER", "LOAD_CYLINDERS", "PUBLISHED",
-           "CM", "N_PER_CM2"]
+           "PUBLISHED_T13", "CM", "N_PER_CM2"]
 
 PUBLISHED = Path(__file__).with_name("literature") / "published" / "hamrock_brewe_1983_t1_t5.csv"
+PUBLISHED_T13 = PUBLISHED.with_name("hamrock1983_table13.csv")      # Hamrock 1983 Table 13 (DC-039..041)
+# source key -> (file of printed rows, table holding the three worked contacts)
+_WORKED = {"HamrockBrewe1983": (PUBLISHED, "Table 5"), "Hamrock1983": (PUBLISHED_T13, "Table 13")}
 ALPHAS = (1.0, 2.0, 5.0, 10.0, 25.0, 50.0, 100.0)   # alpha = R_y/R_x of the sweep: rows of Table 1 [-]
 R_CYLINDER = 10e-3       # [m]
 LOAD_CYLINDERS = 50.0    # [N]: the largest semi-axis stays below 0.1 R up to alpha 100 (a/R 0.088)
@@ -47,14 +53,34 @@ def crossed_cylinders(alpha: float, *, R: float = R_CYLINDER, load: float = LOAD
                         label=f"crossed_cylinders_alpha{alpha:g}")
 
 
-def published_rows() -> list[dict]:
-    """Rows of ``hamrock_brewe_1983_t1_t5.csv``, ``value`` kept as the printed string (its digits set tolerances)."""
-    return read_records_csv(PUBLISHED, text_fields=("value",))
+def published_rows(source: str = "HamrockBrewe1983") -> list[dict]:
+    """Printed rows of ``source``, ``value`` kept as the printed string (its digits set tolerances).
+
+    ``"HamrockBrewe1983"``: ``hamrock_brewe_1983_t1_t5.csv`` (Tables 1 and 5); ``"Hamrock1983"``:
+    ``hamrock1983_table13.csv`` (Table 13, exact columns only; the simplified, barred columns are not
+    copied).
+    """
+    if source not in _WORKED:
+        raise ValueError(f"source must be one of {sorted(_WORKED)}, not {source!r}")
+    return read_records_csv(_WORKED[source][0], text_fields=("value",))
 
 
-def table5() -> dict[str, PointContact]:
-    """The three Table 5 contacts by application name, unsolved (an empty radius is printed infinity)."""
-    rows = [r for r in published_rows() if r["location"] == "Table 5"]
+def table5(source: str = "HamrockBrewe1983") -> dict[str, PointContact]:
+    """The three worked contacts by application name, unsolved (an empty radius is printed infinity).
+
+    Parameters
+    ----------
+    source : {"HamrockBrewe1983", "Hamrock1983"}
+        Whose print the inputs are read from: Hamrock and Brewe (1983) Table 5 (PDF p. 6, the default)
+        or Hamrock (1983) Table 13 (PDF p. 59). Both print the same inputs (F, radii, ``E'``; findings
+        F1, F2), so both give the same contacts; the application names are shared.
+
+    Returns
+    -------
+    dict of str to PointContact
+        ``"wheel on rail"``, ``"ball on plane"``, ``"ball-outer-ring contact"``: SI (m, N, Pa).
+    """
+    rows = [r for r in published_rows(source) if r["location"] == _WORKED[source][1]]
     E_prime = float(next(r["value"] for r in rows if r["symbol"] == "E'")) * N_PER_CM2
     E = E_prime * (1.0 - _NU_HB**2)
     out = {}
