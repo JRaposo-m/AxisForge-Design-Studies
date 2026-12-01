@@ -27,7 +27,9 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from slippy_bridge.contact import Grid, hertz, solve
+from slippy_bridge.contact import hertz
+
+from studies.methods.l100_dry_contact import Grid, solve
 
 from numerical_solvers import RichardsonOptions, richardson
 
@@ -70,7 +72,7 @@ def measures(result, x_edge_m: float, b_m: float) -> dict:
     Parameters
     ----------
     result : StaticResult
-        A line contact solved on a periodic strip (``slippy_bridge.contact.solve``), axis 0 = bridge x.
+        A line contact solved on a periodic strip (``studies.methods.l100_dry_contact.solve``), axis 0 = bridge x.
     x_edge_m : float
         Signed position of the flank end on bridge x, the contact point at 0 [m]; ``-0.0`` / ``+0.0`` for a
         point on the end (the sign says on which side the flank stops, construction ``edge_of``).

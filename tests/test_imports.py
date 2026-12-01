@@ -9,6 +9,9 @@ Every case package imports, and the layer law holds where an import test can see
   analytical formulas José verified, one entry per function with the date. Relative imports only inside the
   case. The case tests may import the case package itself.
 - ``slippy_bridge`` imports nothing from ``studies``.
+- ``studies/methods`` (the function library, D2) imports no case, except r101 from
+  ``l100_dry_contact/hertz_tools.py`` (D6: the one wrapper ``hertz(contact, load, materials)``, so no s case needs
+  ``S_USES_R`` for Hertz). An r imports no ``methods`` (rule 13 above). v and s cases may import it.
 - ``numerical_solvers`` imports only NumPy, SciPy, the standard library and, relatively, its own subpackage
   (its tests also pytest and ``numerical_solvers``); its public names are unique, none a subpackage name;
   never ``studies``, ``slippy_bridge``, SlipPY or AxisForge (the port cross-checks reach AxisForge through
@@ -30,6 +33,10 @@ R_LEVEL = STUDIES / "references" / "r_analytical"
 V_LEVEL = STUDIES / "references" / "v_numerical"
 ALLOWED_IN_R = {"numpy", "scipy", "__future__"} | set(sys.stdlib_module_names)
 LIBRARIES = {"axisforge", "slippy", "slippy_bridge"}
+METHODS = STUDIES / "methods"
+# D6 (José 2026-12-01 00:45): the one methods -> r edge, keyed by the module path below studies/methods
+METHODS_USES_R = {"l100_dry_contact/hertz_tools.py": {"r101_hertz_contact"}}
+CASE_PREFIXES = ("studies.references.", "studies.s")        # r, v and s cases (studies.s<level>...)
 R_VERIFIED = {   # r case -> {library function it may import: date José verified it} (rule 13)
     # against Johnson / Hamrock-Brewe; stress closures from the SlipPY review-fixes-sr1 checks (José 2026-11-29)
     "r101_hertz_contact": {"slippy.contact.hertz.hertz_full":
@@ -114,6 +121,21 @@ def test_s_module_imports_an_r_only_as_the_written_exception(path):
            if d.startswith(R_PREFIX) and (d.split(".") + [""])[4] not in allowed]
     assert not bad, (f"{path.name} imports an r directly {bad}: an s case reaches an r through a v (D-0036), or José "
                      f"rules an exception (the r is the model studied) and it is added to S_USES_R with the date")
+
+
+def _methods_modules():
+    """Every module of the function library, its tests excluded."""
+    return sorted(p for p in METHODS.rglob("*.py") if "tests" not in p.relative_to(METHODS).parts)
+
+
+@pytest.mark.parametrize("path", _methods_modules(), ids=lambda p: p.relative_to(METHODS).as_posix())
+def test_methods_import_no_case_except_r101_hertz(path):
+    allowed = METHODS_USES_R.get(path.relative_to(METHODS).as_posix(), set())
+    bad = [f"line {line}: {d}" for _, _, line, dotted in _imports(path) for d in dotted
+           if d.startswith(CASE_PREFIXES)
+           and not (d.startswith(R_PREFIX) and (d.split(".") + [""])[4] in allowed)]
+    assert not bad, (f"{path.name} imports a case {bad}: the library imports no case; the only edge is "
+                     f"hertz_tools -> r101 (D6)")
 
 
 def test_numerical_solvers_import_only_numpy_scipy_stdlib():

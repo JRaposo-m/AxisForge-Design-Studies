@@ -129,7 +129,7 @@ model (D-0018); they show gear contacts.
 
 ## 10. Depends on
 v107 (`build_pair`, `PAIRS`, `WHEEL_TORQUE_NM`, `DRIVER`, `E_MPA`, `NU`, `FAMILY`, `check`: imported, OPEN R5-110), v103
-`check`, `slippy_bridge` (`CylindricalGearContact.from_pair`, `Grid.around`, `solve`, `hertz`), SlipPY (frequency
+`check`, `slippy_bridge` (`CylindricalGearContact.from_pair`, `hertz`), `studies.methods.l100_dry_contact` (`Grid.around`, `solve`), SlipPY (frequency
 kernel), `numerical_solvers.richardson`, `studies/outputs` (`l000_axisforge/plots/bearing_loads.py::load_zone_sweep`
 with the new `filled_sources`, `l100_dry_contact/plots/contact.py::pressure_cut`). AxisForge `d34ec7f`, SlipPY
 `local-fixes` (read only); design-studies `layout/studies-levels` `103c045` + this case (uncommitted at the run).

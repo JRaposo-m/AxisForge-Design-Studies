@@ -27,7 +27,7 @@ Rows with the printed strings: `literature/published/hamrock_brewe_1983_t1_t5.cs
 - **Table 5:** the three contacts as printed (cm, N, `E'`) converted in `construction.py` (x 1e-2, x 1e4,
   `E = E'(1 - nu^2)` with `nu = 0.3`; only `E'` enters Hertz). The ball on the outer ring has body 2 concave in
   both directions (`R_x = -38.9 mm`, `R_y = -6.6 mm`).
-- SlipPY BEM through `slippy_bridge.contact.solve` on a principal grid (`Grid.around(..., angle="principal")`:
+- SlipPY BEM through `studies.methods.l100_dry_contact.solve` on a principal grid (`Grid.around(..., angle="principal")`:
   the ellipse axes on the grid lines; the bodies' profiles are turned by their angles to the grid), spatial
   kernel, half-length 2 semi-axes, `b/h` 16 and 32 asked (v104's rule), interference control (J-7) at r02's
   approach for the nominal load.

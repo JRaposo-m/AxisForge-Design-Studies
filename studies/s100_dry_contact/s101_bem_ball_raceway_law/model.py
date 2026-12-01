@@ -24,7 +24,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
-from slippy_bridge.contact import Grid, hertz, solve
+from slippy_bridge.contact import hertz
+
+from studies.methods.l100_dry_contact import Grid, solve
 
 __all__ = ["BemLaw", "solve_at_approach", "fit_power_law", "fit_law", "bem_law"]
 
@@ -40,7 +42,7 @@ def solve_at_approach(contact, delta_m: float, results_dir, *, b_over_h: float =
 
     Returns
     -------
-    result : slippy_bridge StaticResult
+    result : StaticResult (``studies.methods.l100_dry_contact``)
         ``load_found`` [N], ``a``, ``b`` [m], ``p0`` [Pa], ``converged``, ``edge_clear``; ``result.contact`` is the
         contact at ``Q_H(delta)`` (its ``load`` is the Hertz load at this approach).
     hertz_at_Q_H : bridge HertzResult

@@ -2,8 +2,9 @@
 import math
 
 import pytest
-from slippy_bridge.contact import Grid, hertz, solve
+from slippy_bridge.contact import hertz
 
+from studies.methods.l100_dry_contact import Grid, solve
 from studies.references.v_numerical.v100_dry_contact.v102_hertz_ellipses import check, crossed_cylinders, literature, table5
 from studies.references.v_numerical.v100_dry_contact.v102_hertz_ellipses.check import half_unit
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import reference

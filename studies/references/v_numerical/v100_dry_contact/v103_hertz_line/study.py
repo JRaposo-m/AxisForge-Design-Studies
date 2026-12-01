@@ -9,8 +9,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from axisforge.outputs._format import write_records_csv
-from slippy_bridge.contact import Grid, hertz, solve
+from slippy_bridge.contact import hertz
 
+from studies.methods.l100_dry_contact import Grid, solve
 from studies.outputs.l100_dry_contact.plots import contact as plots
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import pressure_cuts
 

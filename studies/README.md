@@ -17,6 +17,7 @@ studies/
       v000_axisforge/  v100_dry_contact/  ...
   s000_axisforge/  s100_dry_contact/  ...   s cases, by level
   outputs/                        plot and report models (to come at run O1)
+  methods/                        function library of the v and s cases: how SlipPY is driven (methods/README.md)
 ```
 A level folder exists only when it holds a case.
 

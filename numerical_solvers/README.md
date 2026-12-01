@@ -107,7 +107,8 @@ doubling). A failed solve returns NaN, which makes its triples "invalid".
 
 ```python
 import math
-from slippy_bridge.contact import Grid, hertz, solve
+from slippy_bridge.contact import hertz
+from studies.methods.l100_dry_contact import Grid, solve
 from numerical_solvers import RichardsonOptions, richardson
 
 contact = ball_on_flat()                       # the case's construction, unsolved, load control

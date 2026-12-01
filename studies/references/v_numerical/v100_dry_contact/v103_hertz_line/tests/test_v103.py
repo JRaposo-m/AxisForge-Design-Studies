@@ -1,8 +1,9 @@
 """Fast tests of v103: the system, one line solve through check, the literature rows."""
 import math
 
-from slippy_bridge.contact import Grid, hertz, solve
+from slippy_bridge.contact import hertz
 
+from studies.methods.l100_dry_contact import Grid, solve
 from studies.references.v_numerical.v100_dry_contact.v103_hertz_line import check, literature, rollers
 
 

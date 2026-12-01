@@ -2,8 +2,9 @@
 import math
 
 import pytest
-from slippy_bridge.contact import Grid, hertz, solve
+from slippy_bridge.contact import hertz
 
+from studies.methods.l100_dry_contact import Grid, solve
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import ball_on_flat, check, literature, reference
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point.study import KERNELS
 

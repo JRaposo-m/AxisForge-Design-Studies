@@ -1,6 +1,6 @@
 """Comparator of v101: a solved BEM point contact against r02 Hertz and Johnson's constants (README 6).
 
-:func:`check` takes any solved point contact (a ``slippy_bridge.contact.StaticResult``: the system
+:func:`check` takes any solved point contact (a ``studies.methods.l100_dry_contact.StaticResult``: the system
 after ``construction -> solve``, from this case's literature or from a study) and returns one
 comparison record per quantity. The reference is r02 :func:`hertz` of the same two bodies, as
 given (radii, E, nu, angle), at the load the BEM carries: the nominal load under load control, the
@@ -33,7 +33,8 @@ def reference(contact, load: float):
                  line=c.line)
 
 
-# OPEN R2-04: the bridge applies the same rule for StaticResult.hertz (solvers/static.py:160-166); a bridge
+# OPEN R2-04: the library applies the same rule for StaticResult.hertz (``solve`` in
+# studies/methods/l100_dry_contact/static.py); a
 # property (StaticResult.reference_load) would keep it in one place
 def bem_load(result) -> float:
     """The load the BEM carries [N] (a line: [N/m]): ``contact.load`` under load control, the load
@@ -69,7 +70,7 @@ def check(result, *, case: str = "v101") -> list[dict]:
 
     Parameters
     ----------
-    result : slippy_bridge.contact.StaticResult
+    result : studies.methods.l100_dry_contact.StaticResult
         A solved point contact (``contact.line`` False).
     case : str, optional
         Case id written in the records (an s passes its own).

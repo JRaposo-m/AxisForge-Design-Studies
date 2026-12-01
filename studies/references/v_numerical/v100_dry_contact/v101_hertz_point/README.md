@@ -18,7 +18,7 @@ the tag). Library notes: `06_Library/contact/Johnson1985.md` (scanned book), `Po
 
 ## 3. Model
 Two smooth, frictionless, linear elastic half-spaces with their exact profiles (`SweptCircleBody`); SlipPY
-`StaticStep` through `slippy_bridge.contact.solve` on a `Grid.around` grid (h a power of two in metres, rounded
+`StaticStep` through `studies.methods.l100_dry_contact.solve` on a `Grid.around` grid (h a power of two in metres, rounded
 down from the `a/h` asked, so the grid has `a/h` in [asked, 2 x asked)). r02 and the bridge's own Hertz both
 run SlipPY `hertz_full`: the comparison is the BEM against SlipPY's Hertz (verified by José, rule 13).
 Kernel: spatial (`use_frequency_domain=False`; this case's choice, the bridge default is True; SQ-19, Q-06
@@ -84,7 +84,7 @@ vault's `studies_structure_review/r_catalogue.md`), load found +1.4 % under inte
 `a/h` 36 (does not converge below its image error).
 
 ## 9. Depends on
-r02 (`407273d`), `slippy_bridge.contact` (`solve`, `Grid`, `hertz` to size the grid), `studies/outputs`
+r02 (`407273d`), `studies.methods.l100_dry_contact` (`solve`, `Grid`), `slippy_bridge.contact` (`hertz` to size the grid), `studies/outputs`
 (`l100_dry_contact/plots/contact.py`). AxisForge `feature/newton-solver` `d34ec7f`, SlipPY `local-fixes`
 `df5916c` (read only). Not covered: subsurface stresses (Johnson Table 4.1; SlipPY `SubsurfaceStress`
 defects of the old case, v108 blocked by Q-03). Reviews: `80_Inbox/2026-10-28/r2_report_v_cases/_evidence/v101_*`.

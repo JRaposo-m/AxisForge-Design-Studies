@@ -18,6 +18,9 @@ from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.con
 from axisforge.solvers.machine_elements.gears.contact import contact_inputs, load_sharing  # noqa: E402
 
 from cases import ball_6210 as case_6210, fzg_gears  # noqa: E402  (tests/ is on the pytest pythonpath)
+from cases.contacts import (MM, STEEL, _6210_contacts, _ANGLE, _angular, _BALL, _bearing,  # noqa: E402, F401
+                            _FLAT, _gear_pair, _hertz, _Line, _point, _Point, _T1, _T2, _TEST_STEEL, c40_k9,
+                            fzg_c40, fzg_h501, h501_C, roller_10)
 from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import hertz_point  # noqa: E402
 
 from slippy_bridge.contact.core.contact import Body, Contact, SweptCircleBody  # noqa: E402
@@ -25,25 +28,8 @@ from slippy_bridge.contact.core.machine_elements.bearings import (AngularContact
                                                                   BearingContact, CylindricalRollerContact,
                                                                   DeepGrooveBallContact)
 from slippy_bridge.contact.core.machine_elements.gears import CylindricalGearContact, InvoluteFlank  # noqa: E402
-from slippy_bridge.contact.mesh.grid import SPAN_X_0, Grid  # noqa: E402
-from slippy_bridge.contact.results.hertz import HertzResult  # noqa: E402
-from slippy_bridge.contact.results.static import StaticResult  # noqa: E402
 from slippy_bridge.contact.solvers.hertz import hertz  # noqa: E402
-from slippy_bridge.contact.solvers.static import _measure, solve  # noqa: E402
-from slippy_bridge.contact.solvers.surfaces import surface_pair  # noqa: E402
 from slippy.contact import hertz_full  # noqa: E402
-
-STEEL = dict(E=210e9, nu=0.3)                      # [Pa], [-]
-MM = 1e-3                                          # [m/mm]
-
-
-class _Point(Contact):
-    line = False
-
-
-class _Line(Contact):
-    line = True
-
 
 # ---- Body.profile against the closed forms ----------------------------------------------------
 
@@ -149,9 +135,6 @@ def test_crossed_cylinders_at_45_deg(sign):
 
 
 # two convex tori at 0.3 rad, both more curved along x_b than across (outside the SlipPY R-534 domain)
-_T1, _T2, _ANGLE = (5 * MM, 20 * MM), (8 * MM, 30 * MM), 0.3
-
-
 def test_two_tori_at_an_angle_match_johnson():
     """Johnson 1985 Eqs. (4.4)-(4.5), p. 85: A + B and |B - A| from the body radii and alpha; kappa = 2A, 2B.
     psi: the eigenvector of the largest eigenvalue of K = sum R diag(1/r_x, 1/r_y) R^T (numpy eigh)."""
@@ -233,9 +216,6 @@ def test_E_star():
 
 # ---- input checks (D-0034 item 6) ---------------------------------------------------------------
 
-_BALL, _FLAT = dict(r=5 * MM, **STEEL), dict(r=math.inf, **STEEL)
-
-
 @pytest.mark.parametrize("body", [
     dict(r=0.0, **STEEL),
     dict(r=(math.nan, 5 * MM), **STEEL),
@@ -308,17 +288,6 @@ def test_profiles_turn_body_2_only():
 
 # ---- bearings: AxisForge bearing -> BearingContact (core/machine_elements/bearings.py) ------------
 
-CONTACT = dict(e1=210000.0, e2=210000.0, nu1=0.3, nu2=0.3)          # AxisForge steel [MPa], [-]
-
-
-def _bearing(family, arrangement, contact: bool = True, catalog=dict(d=20.0, D=42.0, b=12.0), **geometry):
-    """Assembled AxisForge bearing; ``contact`` adds the ISO/TS 16281 contact constants (steel)."""
-    catalog = af_c.BearingCatalog(**catalog, designation="test", position=0.0, arrangement=arrangement, label="b")
-    if contact:
-        geometry = {**geometry, "contact": af_c.ContactAnalysis.ISO16281, **CONTACT}
-    return af_c.Bearing.assemble(family=family, catalog=catalog, geometry=geometry)
-
-
 @pytest.fixture(scope="module")
 def ball():
     return _bearing(af_c.DeepGrooveBallFamily(), "locating", Dw=7.0, Dpw=31.0, Z=9, s=0.010)
@@ -336,13 +305,6 @@ def ball_6210(request):
 def roller():
     return _bearing(af_c.CylindricalRollerFamily(), "non-locating",
                     Dwe=5.0, Lwe=5.0, Dpw=31.0, Z=14, n_s=50, s=0.010)
-
-
-@pytest.fixture(scope="module")
-def roller_10():
-    """Cylindrical roller 10 x 10 mm on Dpw 70 mm (BR1 section 5)."""
-    return _bearing(af_c.CylindricalRollerFamily(), "non-locating", catalog=dict(d=50.0, D=90.0, b=20.0),
-                    Dwe=10.0, Lwe=10.0, Dpw=70.0, Z=14, n_s=50, s=0.010)
 
 
 @pytest.fixture(scope="module")
@@ -375,11 +337,6 @@ def _key(c):
     """Everything a bearing contact holds, for comparing two lists of contacts."""
     return (type(c), c.label, c.load, c.body1.r, c.body2.r, c.body1.E, c.body2.nu, c.race, c.alpha_rad, c.row,
             c.j, c.phi_rad, c.phi_global_rad)
-
-
-def _6210_contacts(**kw):
-    """Contacts of the 6210 of ``tests/cases/ball_6210`` at s = 0 (alpha_0 = 0), Q 1000 N given by hand."""
-    return DeepGrooveBallContact.from_bearing(case_6210.build_bearing(0.0), load=1000.0, **kw)
 
 
 def test_6210_hand_check():
@@ -854,12 +811,6 @@ def test_ball_contact_checks_its_bodies(ball, cls):
 
 # ---- AngularContactBallContact (AxisForge AngularContactFamily) -------------------------------------
 
-def _angular(alpha_0_deg=25.0, **kw):
-    """Angular contact ball bearing Dw 12.7, Dpw 70 mm (grooves 0.52 Dw, as the true-raceway checks), Z 15."""
-    return _bearing(af_c.AngularContactFamily(), "locating", catalog=dict(d=50.0, D=90.0, b=20.0), Dw=12.7, Dpw=70.0,
-                    Z=15, alpha_0_deg=alpha_0_deg, **kw)
-
-
 @pytest.mark.parametrize("alpha_0_deg", [25.0, 40.0])
 def test_angular_contact_raceways_are_the_true_raceways(alpha_0_deg):
     """from_bearing at alpha_0 builds the true raceways of the checks above (Dw 12.7, Dpw 70, 0.52 Dw): the same
@@ -912,157 +863,7 @@ def test_angular_contact_class_refuses_two_rows():
         AngularContactBallContact.from_bearing(_angular(i=2), load=100.0)
 
 
-# ---- mesh: Grid around a contact and the step arguments (mesh/grid.py) ----------------------------
-
-def _ellipse(a_mm, b_mm, psi=0.0):
-    """A HertzResult with only the ellipse that sizes the grid set (mm -> m; a = inf for a line); the other
-    values are placeholders, Grid.around does not read them."""
-    line = math.isinf(a_mm)
-    return HertzResult(p0=1.0, a=a_mm * MM, b=b_mm * MM, psi=psi, delta=math.nan, b_over_a=0.0 if line else b_mm / a_mm,
-                       E_star=1.0, size_ratio=0.0, valid=True, line=line)
-
-
-@pytest.mark.parametrize("race, a_mm, b_mm, n_x, n_y", [("inner", 1.5307, 0.1666, 90, 264),
-                                                         ("outer", 1.4877, 0.2025, 110, 256)])
-def test_grid_of_the_6210_contacts(race, a_mm, b_mm, n_x, n_y):
-    """BR3 section 5: 6210, Q 1000 N; h = b/10 rounded down to 2^-16 m, n = 2 ceil(span s / h) + 2."""
-    (c,) = _6210_contacts(races=(race,))
-    grid = Grid.around(c, _ellipse(a_mm, b_mm))
-    assert grid.h == 2.0**-16 and grid.X.shape == (n_x, n_y)
-    assert grid.step_args(c) == {"normal_load": 1000.0}
-
-
-def test_grid_origin_on_the_centre_node():
-    """The contact centre is node (n_x//2, n_y//2); the +x side is the short one and still reaches span_x b."""
-    (c,) = _6210_contacts(races=("inner",))
-    grid = Grid.around(c, _ellipse(1.5307, 0.1666))
-    n_x, n_y = grid.X.shape
-    assert grid.X[n_x // 2, 0] == 0.0 and grid.Y[0, n_y // 2] == 0.0
-    assert grid.X.max() >= SPAN_X_0 * 0.1666 * MM and -grid.X.min() > grid.X.max()
-
-
-def test_grid_of_a_roller_line_contact(roller_10):
-    """BR3 section 5: roller line contact b 0.0688 mm -> h 2^-18 m, n_x 148, n_y 16; period 16 h = 61.04 um;
-    load on the strip 100 000 N/m x period = 6.10 N."""
-    (c,) = CylindricalRollerContact.from_bearing(roller_10, load=1000.0, races=("inner",))
-    grid = Grid.around(c, _ellipse(math.inf, 0.0688))
-    assert grid.h == 2.0**-18 and grid.X.shape == (148, 16)
-    assert grid.length_y_m == 16 * 2.0**-18
-    assert grid.step_args(c, max_it=50) == {"normal_load": pytest.approx(1e5 * 16 * 2.0**-18, rel=1e-12),
-                                            "periodic_geometry": True, "periodic_axes": (False, True),
-                                            "max_it": 50}
-
-
-def test_grid_of_the_fzg_h501_line_contact():
-    """BR2: FZG H501 at C, b 0.08519 mm -> h 2^-17, n_x 92, n_y 16; 75 697.52 N/m on 16 h = 9.24 N."""
-    c = _Line(body1=SweptCircleBody(r=(14.20546 * MM, math.inf), **STEEL),
-              body2=SweptCircleBody(r=(21.30819 * MM, math.inf), **STEEL),
-              load=75697.52)
-    grid = Grid.around(c, _ellipse(math.inf, 0.08519))
-    assert grid.h == 2.0**-17 and grid.X.shape == (92, 16)
-    assert grid.step_args(c)["normal_load"] == pytest.approx(75697.52 * 16 * 2.0**-17, rel=1e-12)
-
-
-def test_grid_covers_a_rotated_ellipse():
-    """Two equal crossed cylinders at 0.8 rad: psi = 0.4 (the bisector). The domain covers the bounding box of
-    the ellipse (b along psi, a across it), found here by sampling its boundary."""
-    cyl = SweptCircleBody(r=(10 * MM, math.inf), **STEEL)
-    c = _Point(body1=cyl, body2=cyl, load=1.0, angle=0.8)
-    assert c.psi == pytest.approx(0.4, rel=1e-12)
-    a, b = 1.0 * MM, 0.2 * MM
-    t = np.linspace(0.0, 2 * math.pi, 100001)
-    x = b * np.cos(t) * math.cos(c.psi) - a * np.sin(t) * math.sin(c.psi)
-    y = b * np.cos(t) * math.sin(c.psi) + a * np.sin(t) * math.cos(c.psi)
-    grid = Grid.around(c, _ellipse(a / MM, b / MM, psi=c.psi))
-    for coord, extent, span in ((grid.X, x.max(), SPAN_X_0), (grid.Y, y.max(), 1.3)):
-        assert coord.max() >= span * extent and coord.max() - grid.h < span * extent + 1e-12   # tight on +side
-    assert grid.X.max() > 2 * SPAN_X_0 * b                                    # wider than the unrotated b
-
-
-def test_grid_spacing_is_dyadic_and_never_coarser():
-    c = _Point(body1=SweptCircleBody(**_BALL), body2=SweptCircleBody(**_FLAT), load=1.0)
-    assert Grid.around(c, _ellipse(0.2, 0.1), h=3e-6).h == 2.0**-19          # 1.9 um <= 3 um
-    assert Grid.around(c, _ellipse(0.2, 0.1), h=2.0**-19).h == 2.0**-19
-
-
-@pytest.mark.parametrize("ellipse, h, match", [
-    (_ellipse(0.2, 0.0), None, "minor semi-axis b"),
-    (_ellipse(0.2, math.nan), None, "minor semi-axis b"),
-    (_ellipse(0.2, 0.1), -1e-6, "h must be positive"),
-    (_ellipse(0.2, 0.1), math.inf, "h must be positive"),
-    (_ellipse(math.inf, 0.1), None, "finite major semi-axis"),
-])
-def test_grid_around_refuses(ellipse, h, match):
-    c = _Point(body1=SweptCircleBody(**_BALL), body2=SweptCircleBody(**_FLAT), load=1.0)
-    with pytest.raises(ValueError, match=match):
-        Grid.around(c, ellipse, h=h)
-
-
-_h = 2.0**-20
-_x, _y = np.meshgrid(np.arange(4) * _h, np.arange(3) * _h, indexing="ij")
-
-
-@pytest.mark.parametrize("X, Y, h, match", [
-    (_x, _y[:, :2], _h, "same shape"),
-    (_x, _y, 0.0, "h must be positive"),
-    (_x / _h * 1e-6, _y / _h * 1e-6, 1e-6, "power of two"),                    # consistent but not dyadic
-    (_x.T, _y.T, _h, "X must vary only along axis 0"),                         # axes swapped
-    (_x, _y, 2 * _h, "step of X"),
-    (_x, 2 * _y, _h, "step of Y"),
-])
-def test_hand_built_grid_is_checked(X, Y, h, match):
-    with pytest.raises(ValueError, match=match):
-        Grid(X=X, Y=Y, h=h)
-
-
-@pytest.mark.parametrize("contrary", [{"periodic_geometry": False}, {"periodic_axes": (False, False)},
-                                      {"periodic_axes": True}])
-def test_step_args_refuses_a_non_periodic_line(roller_10, contrary):
-    (c,) = CylindricalRollerContact.from_bearing(roller_10, load=1000.0, races=("inner",))
-    grid = Grid.around(c, _ellipse(math.inf, 0.0688))
-    with pytest.raises(ValueError, match="a line contact needs"):
-        grid.step_args(c, **contrary)
-
-
-def test_step_args_refuses_another_load():
-    """The load of the bridge is contact.load (one source): normal_load from the caller is refused (C11)."""
-    c = _Point(body1=SweptCircleBody(**_BALL), body2=SweptCircleBody(**_FLAT), load=1.0)
-    with pytest.raises(ValueError, match="normal_load not accepted"):
-        Grid.around(c, _ellipse(0.2, 0.1)).step_args(c, normal_load=1.0)
-
-
-@pytest.mark.parametrize("kwargs", [{"interference": 1e-6}, {"mean_gap": 2e-6, "method": "rey"},
-                                    {"off_set_x": 3e-6}, {"off_set_y": -3e-6}],
-                         ids=["interference", "mean_gap", "off_set_x", "off_set_y"])
-def test_step_args_passes_slippy_options_through(kwargs):
-    """C11 (José, 2026-10-27): the SlipPY options reach StaticStep unchanged; with interference or mean_gap the load
-    is an output, so no normal_load; with only an offset the load is still contact.load (SlipPY StaticStep,
-    static_step.py:140-142: exactly one of normal_load, interference, mean_gap)."""
-    c = _Point(body1=SweptCircleBody(**_BALL), body2=SweptCircleBody(**_FLAT), load=7.0)
-    args = Grid.around(c, _ellipse(0.2, 0.1)).step_args(c, **kwargs)
-    displacement = "interference" in kwargs or "mean_gap" in kwargs
-    assert args == (kwargs if displacement else {"normal_load": 7.0, **kwargs})
-
-
-def test_step_args_line_with_interference_keeps_the_periodic_flags(roller_10):
-    """A line contact under interference control: the line-contact flags stay (they define the contact), no load."""
-    (c,) = CylindricalRollerContact.from_bearing(roller_10, load=1000.0, races=("inner",))
-    args = Grid.around(c, _ellipse(math.inf, 0.0688)).step_args(c, interference=1e-6)
-    assert args == {"interference": 1e-6, "periodic_geometry": True, "periodic_axes": (False, True)}
-
-
-def test_step_args_point_with_periodic_flags_keeps_the_full_load():
-    c = _Point(body1=SweptCircleBody(**_BALL), body2=SweptCircleBody(**_FLAT), load=7.0)
-    args = Grid.around(c, _ellipse(0.2, 0.1)).step_args(c, periodic_geometry=True, periodic_axes=(True, True))
-    assert args == {"normal_load": 7.0, "periodic_geometry": True, "periodic_axes": (True, True)}
-
-
-# ---- results: HertzResult and StaticResult, data only (results/) ---------------------------------
-
-def _hertz(a, b, psi=0.0, line=False, p0=1e9):
-    return HertzResult(p0=p0, a=a, b=b, psi=psi, delta=math.nan if line else 1e-6, b_over_a=0.0 if line else b / a,
-                       E_star=115e9, size_ratio=0.05, valid=True, line=line)
-
+# ---- results: HertzResult, data only (results/hertz.py) -----------------------------------------
 
 def test_hertz_pressure_on_a_rotated_ellipse():
     """Johnson 1985 p. 95 (elliptical pressure, from Eq. (3.58)): p0 at the centre, 0 at b along psi and at a across it, p0 sqrt(3)/2 at b/2."""
@@ -1106,52 +907,6 @@ def test_hertz_record_keys():
                                                         "E_star_Pa", "size_ratio", "valid", "line", "reason"]
     assert list(_hertz(1.0 * MM, 0.2 * MM).record("_ref"))[:5] == ["p0_ref_Pa", "a_ref_m", "b_ref_m", "psi_ref_rad",
                                                                    "delta_ref_m"]
-
-
-def _static_result(contact, grid, hz):
-    """A StaticResult filled by hand (the solver fills it in C6): Hertz pressure as the 'solution'."""
-    z1, z2 = contact.profiles(grid)
-    p = hz.pressure(grid.X, grid.Y)
-    return StaticResult(contact=contact, grid=grid, z1=z1, z2=z2, gap0=-(z1 + z2), load_applied=contact.load,
-                        period=math.nan, load_control="normal_load", load_found=contact.load,
-                        interference=math.nan, mean_gap=math.nan, off_set_x=math.nan, off_set_y=math.nan,
-                        use_frequency_domain=True, method="pk", tolerance=1e-9, converged=True,
-                        solve_time=0.1, p=p, delta=hz.delta, p0=float(p.max()), a=hz.a, b=hz.b,
-                        load=float(p.sum() * grid.h**2), apex_offset_nodes=0.0, hertz=hz, err_p0=0.0, err_a=0.0,
-                        err_b=0.0, err_delta=0.0, err_load=0.0, load_ok=True, edge_clear=True, margin_ok=True,
-                        resolution_ok=True, within_reference=True,
-                        commits={"axisforge": "abc", "slippy": "def"})
-
-
-def test_static_record_of_a_6210_contact():
-    """record(): every scalar, no arrays; identification from the contact's own fields; R_x = 1/kappa_max =
-    5.198 mm (BR1 section 5), R_y 165.1 mm; the Hertz values with _ref; missing commits 'unknown'."""
-    (c,) = _6210_contacts(races=("inner",))
-    hz = _hertz(1.5307 * MM, 0.1666 * MM, p0=1.88e9)
-    rec = _static_result(c, Grid.around(c, hz), hz).record()
-    assert all(v is None or isinstance(v, (bool, int, float, str)) for v in rec.values())
-    assert (rec["contact"], rec["label"], rec["line"], rec["race"], rec["alpha_rad"], rec["j"]) == (
-        "DeepGrooveBallContact", "6210_inner", False, "inner", 0.0, None)
-    assert rec["R_x_m"] / MM == pytest.approx(5.198, abs=0.0005) and rec["R_y_m"] / MM == pytest.approx(165.1, abs=0.05)
-    assert rec["r2_x_m"] == pytest.approx(28.65 * MM) and rec["r2_y_m"] == pytest.approx(-6.604 * MM)
-    assert rec["E1_Pa"] == 210e9 and rec["Q_N"] == 1000.0 and math.isnan(rec["w_N_per_m"])
-    assert math.isnan(rec["period_m"]) and rec["hertz_valid"] is True
-    assert (rec["n_x"], rec["n_y"], rec["h_m"]) == (90, 264, 2.0**-16)
-    assert rec["span_x"] >= SPAN_X_0 and rec["span_y"] >= 1.3
-    assert rec["p0_ref_Pa"] == 1.88e9 and rec["b_ref_m"] == 0.1666 * MM and rec["p0_Pa"] == pytest.approx(1.88e9)
-    assert (rec["commit_axisforge"], rec["commit_slippy"], rec["commit_design_studies"]) == ("abc", "def", "unknown")
-    for key in ("body1", "body2", "kappa_max", "p", "z1", "grid", "hertz", "psi_ref_rad", "E_star_ref_Pa",
-                "line_ref", "valid_ref", "load_contact"):
-        assert key not in rec
-
-
-def test_static_record_of_a_line_contact(roller_10):
-    (c,) = CylindricalRollerContact.from_bearing(roller_10, load=1000.0, races=("inner",))
-    hz = _hertz(math.inf, 0.0688 * MM, line=True)
-    rec = _static_result(c, Grid.around(c, hz), hz).record()
-    assert rec["R_y_m"] == math.inf and math.isnan(rec["span_y"]) and rec["span_x"] >= SPAN_X_0
-    assert rec["k"] is None and rec["x_mm"] is None and rec["contact"] == "CylindricalRollerContact"
-    assert rec["w_N_per_m"] == pytest.approx(1e5) and math.isnan(rec["Q_N"])
 
 
 # ---- solvers: Hertz from SlipPY hertz_full on the bridge axes (solvers/hertz.py) --------------------
@@ -1202,386 +957,11 @@ def test_hertz_of_the_6210_inner_integrates_to_Q():
     assert hz.pressure(X, Y).sum() * h**2 == pytest.approx(1000.0, rel=1e-3)
 
 
-# ---- solvers: surfaces and the static BEM solve (solvers/surfaces.py, solvers/static.py) ---------------
-
-def _bem(contact, tmp_path, *, use_frequency_domain=True, solve_kwargs=None, **around):
-    """Hertz once, the grid around it, and the static BEM solve with that Hertz (SlipPY files to tmp_path)."""
-    pytest.importorskip("pyfftw", reason="SlipPY plan_convolve needs pyfftw (R-128)")
-    hz = hertz(contact)
-    return solve(contact, Grid.around(contact, hz, **around), tmp_path, hertz_result=hz,
-                 use_frequency_domain=use_frequency_domain, **(solve_kwargs or {}))
-
-
-def _all_checks(res):
-    return all((res.converged, res.load_ok, res.edge_clear, res.margin_ok, res.resolution_ok, res.within_reference,
-                res.hertz_valid))
-
-
-@pytest.fixture
-def inner_6210():
-    """Ball on the 6210 inner raceway, Q 1000 N (BR1 section 5)."""
-    return _6210_contacts(races=("inner",))[0]
-
-
-def _tori():
-    """Two convex tori at 0.3 rad (psi = 0.113 rad), 100 N."""
-    return _Point(body1=SweptCircleBody(r=_T1, **STEEL),
-                  body2=SweptCircleBody(r=_T2, **STEEL), load=100.0, angle=_ANGLE, label="tori")
-
-
-def test_bem_of_the_6210_inner_contact(inner_6210, tmp_path):
-    """End to end on the default (frequency-domain) kernel: p0 within 1 %, b, a and the approach within 3 % of
-    Hertz; every check passes; the record carries the commits. The approach holds at the default span_y 1.3
-    only: the image error of the frequency kernel is not monotonic in the domain (R-046, R-509; span_y 2.0
-    gives +4.7 %)."""
-    res = _bem(inner_6210, tmp_path)
-    assert abs(res.err_p0) <= 0.01
-    for err in (res.err_b, res.err_a, res.err_delta):
-        assert abs(err) <= 0.03
-    assert _all_checks(res) and res.total_displacement_z.shape == res.grid.X.shape
-    rec = res.record()
-    assert all(isinstance(rec[f"commit_{k}"], str) for k in ("axisforge", "slippy", "design_studies"))
-
-
-def test_bem_of_the_true_raceway_against_the_local_torus(tmp_path):
-    """6210 inner at alpha 40 deg (given), Q 1000 N: BEM on the true raceway within 3 % of Hertz (p0 1 %), and within
-    0.1 % of the BEM on the local torus of the same radii (p0, approach, load). The odd x^2 y term of the true
-    raceway shifts and skews the pressure in y but changes p0 and the approach only to second order (C10b
-    physics-reviewer; slippy-expert measured +0.184 / +0.176 % p0 error, +0.958 % approach for both)."""
-    (true,) = _6210_contacts(alpha=math.radians(40.0), races=("inner",))
-    torus = _Point(body1=SweptCircleBody(r=true.body1.r, **STEEL), body2=SweptCircleBody(r=true.body2.r, **STEEL),
-                   load=1000.0)
-    res, ref = _bem(true, tmp_path / "true"), _bem(torus, tmp_path / "torus")
-    assert abs(res.err_p0) <= 0.01 and all(abs(e) <= 0.03 for e in (res.err_a, res.err_b, res.err_delta))
-    assert res.converged and res.load_ok and res.edge_clear
-    for key in ("p0", "delta", "load"):
-        assert getattr(res, key) == pytest.approx(getattr(ref, key), rel=1e-3)
-    rec = res.record()
-    assert (rec["body1_class"], rec["body2_class"]) == ("Ball", "Raceway")
-
-
-def test_bem_of_an_angular_contact(tmp_path):
-    """25 deg bearing, Fr = Fa = 5 kN, most loaded ball, inner (a/r_g 0.27): every check on the default grid; a is
-    about 2.2 % below Hertz, a physical conformity effect (the y^4 term of sphere and groove; slippy-expert C10c:
-    -2.18 %, falling as a^2 with the load), within the 3 % of rtol_reference."""
-    bearing = _angular()
-    result = ISO16281BallSolver().solve_contact(bearing, Fr_xz=5000.0, Fr_xy=0.0, Fa=5000.0, delta_r_init=0.0,
-                                                delta_a_init=0.0, psi=0.0, phi_Fr=0.0)
-    (c,) = AngularContactBallContact.from_bearing(bearing, result, elements="max", races=("inner",))
-    res = _bem(c, tmp_path)
-    assert _all_checks(res) and abs(res.err_p0) <= 0.01 and -0.03 <= res.err_a <= -0.015
-
-
-@pytest.mark.parametrize("make", ["inner_6210", "tori"])
-def test_bem_of_a_point_contact_on_the_spatial_kernel(make, inner_6210, tmp_path):
-    """The spatial (Boussinesq) kernel has no images, so the approach does not depend on the domain: p0 within
-    1 %, b, a and the approach within 3 % of Hertz."""
-    c = inner_6210 if make == "inner_6210" else _tori()
-    res = _bem(c, tmp_path, use_frequency_domain=False)
-    assert abs(res.err_p0) <= 0.01
-    for err in (res.err_b, res.err_a, res.err_delta):
-        assert abs(err) <= 0.03
-    assert _all_checks(res) and not res.use_frequency_domain
-
-
-def test_bem_of_a_roller_line_contact(roller_10, tmp_path):
-    """Roller 10 x 10 on Dpw 70, Q 1000 N inner (periodic strip): p0 within 1 %, b within 3 % of Hertz."""
-    res = _bem(CylindricalRollerContact.from_bearing(roller_10, load=1000.0, races=("inner",))[0], tmp_path)
-    assert abs(res.err_p0) <= 0.01 and abs(res.err_b) <= 0.03 and _all_checks(res)
-    assert math.isnan(res.delta) and res.a == math.inf and res.period == res.grid.length_y_m
-    assert res.load_applied == pytest.approx(1e5 * res.period, rel=1e-12)
-
-
-def test_bem_of_the_fzg_h501_tooth_contact(h501_C, tmp_path):
-    """FZG H501 at C (CylindricalGearContact from AxisForge, the two involute flanks, BR2 section 6): p0 within
-    1 %, b within 3 % of Hertz."""
-    res = _bem(h501_C, tmp_path)
-    assert abs(res.err_p0) <= 0.01 and abs(res.err_b) <= 0.03 and _all_checks(res)
-
-
-def test_bem_of_a_turned_point_contact(tmp_path):
-    """Two tori at 0.3 rad: the measured b along psi and a across it, p0 and the approach against Hertz (default
-    kernel and span_y; see the 6210 test for the approach)."""
-    res = _bem(_tori(), tmp_path)
-    assert abs(res.err_p0) <= 0.01
-    for err in (res.err_b, res.err_a, res.err_delta):
-        assert abs(err) <= 0.03
-    assert _all_checks(res)
-
-
-@pytest.mark.parametrize("angle", [0.3, -1.2, 0.8])
-def test_measure_on_the_hertz_field_along_psi(angle):
-    """Closed form: the measurement on the exact Hertz pressure of two tori turned by ``angle`` (psi != 0,
-    b/h >= 10) gives p0, b along psi and a across it within 1 %."""
-    c = _Point(body1=SweptCircleBody(r=_T1, **STEEL), body2=SweptCircleBody(r=_T2, **STEEL), load=100.0, angle=angle)
-    hz = hertz(c)
-    grid = Grid.around(c, hz)
-    assert hz.b / grid.h >= 10 and c.psi != 0.0
-    p0, b, a, _ = _measure(hz.pressure(grid.X, grid.Y), grid.h, c.psi, False)
-    assert p0 == pytest.approx(hz.p0, rel=0.01) and b == pytest.approx(hz.b, rel=0.01)
-    assert a == pytest.approx(hz.a, rel=0.01)
-
-
-def test_short_domain_is_flagged(inner_6210, tmp_path):
-    """span_x = 2 (half the default): margin_ok is False."""
-    assert not _bem(inner_6210, tmp_path, span_x=2.0).margin_ok
-
-
-def test_narrow_domain_is_flagged(inner_6210, tmp_path):
-    """span_y = 0.8: the contact is cut across rolling, pressure on the boundary: edge_clear is False."""
-    assert not _bem(inner_6210, tmp_path, span_y=0.8).edge_clear
-
-
-def test_tight_reference_tolerance_is_flagged(inner_6210, tmp_path):
-    assert not _bem(inner_6210, tmp_path, solve_kwargs={"rtol_reference": 1e-6}).within_reference
-
-
-def test_offset_of_the_surfaces_reaches_slippy(tmp_path):
-    """An offset is SlipPY's (C11): with periodic_geometry=True the field keeps the grid, the record carries the
-    offset and the peak leaves the centre node (to the minimum of the shifted gap: crossed cylinders at 45 deg on the
-    principal grid, off_set_x = s = 4 h along kappa_max: x* = (K1 + K2)^-1 K2 s = (4.83, 2.00) h, |x*| = 5.23 h, the
-    nearest node at 5.39, physics-reviewer C11a). Without periodic geometry SlipPY keeps only the overlap of the
-    surfaces (slippy/contact/_model_utils.py:137-150) and the smaller field is refused by solve."""
-    c = _crossed(math.pi / 4)
-    hz = hertz(c)
-    grid = Grid.around(c, hz, angle="principal")
-    res = _bem(c, tmp_path, angle="principal", solve_kwargs={"off_set_x": 4 * grid.h, "periodic_geometry": True})
-    rec = res.record()
-    assert rec["off_set_x_m"] == 4 * grid.h and math.isnan(rec["off_set_y_m"]) and rec["load_control"] == "normal_load"
-    assert abs(res.apex_offset_nodes - 5.23) <= 1.0 and res.load_ok and res.converged
-    with pytest.raises(ValueError, match="pressure field of shape"):
-        _bem(c, tmp_path, angle="principal", solve_kwargs={"off_set_x": 4 * grid.h})
-
-
-@pytest.mark.parametrize("use_frequency_domain", [True, False])
-def test_interference_control_gives_back_the_load(use_frequency_domain, tmp_path):
-    """C11 test 2: crossed cylinders at 45 deg (R 10 mm, 100 N, principal grid) solved by pk at Q, then by SlipPY's
-    BCCG at the approach found (StaticStep(interference=...), _step_utils.py:437): the load found is Q within 1 %,
-    p0 and b equal within 1 %, the control recorded, the Hertz reference at the found load. Measured (C11a): load
-    100 N -> 99.99999998 N (frequency kernel), 100.00000002 N (spatial); p0 and b equal to 1e-9. pk and BCCG on the
-    same operator: a self-consistency test, not of the kernel's accuracy; delta is the input echoed by SlipPY
-    (_step_utils.py:442)."""
-    kw = dict(angle="principal", use_frequency_domain=use_frequency_domain)
-    c = _crossed(math.pi / 4)
-    ref = _bem(c, tmp_path, **kw)
-    res = _bem(c, tmp_path, solve_kwargs={"interference": ref.delta}, **kw)
-    assert ref.load_control == "normal_load" and ref.load_found == pytest.approx(100.0, rel=1e-3)
-    assert res.load_found == pytest.approx(100.0, rel=0.01)
-    assert res.p0 == pytest.approx(ref.p0, rel=0.01) and res.b == pytest.approx(ref.b, rel=0.01)
-    assert res.delta == ref.delta and res.converged and _all_checks(res)
-    rec = res.record()
-    assert (rec["load_control"], rec["interference_m"], rec["load_found_N"]) == ("interference", ref.delta,
-                                                                                 res.load_found)
-    assert math.isnan(rec["load_applied_N"]) and math.isnan(rec["err_load"]) and math.isnan(rec["mean_gap_m"])
-    assert rec["Q_N"] == 100.0                                  # the contact's nominal load keeps its meaning
-    assert res.hertz.p0 == pytest.approx(hertz(replace(c, load=res.load_found)).p0, rel=1e-12)
-    assert res.err_p0 == pytest.approx(res.p0 / res.hertz.p0 - 1.0, rel=1e-12)
-
-
-def test_interference_control_of_a_line_contact(tmp_path):
-    """C11 test 3: two parallel cylinders R 10 / 20 mm, 1e5 N/m. The approach of the pk solve (SlipPY's definition,
-    the mean of gap0 + displacement over the loaded nodes, _step_utils.py:406) given back as interference: the load
-    per unit length is load_found / period and the Hertz reference is at that load. Self-consistency on one grid: the
-    approach of a line is a number of its grid and kernel (Johnson 1985, 4.2(c))."""
-    c = _Line(body1=SweptCircleBody(r=(10 * MM, math.inf), **STEEL), body2=SweptCircleBody(r=(20 * MM, math.inf),
-                                                                                           **STEEL),
-              load=1e5, label="line")
-    ref = _bem(c, tmp_path)
-    loaded = ref.p > 0
-    approach = float(np.mean((ref.gap0 + ref.total_displacement_z)[loaded]))
-    res = _bem(c, tmp_path, solve_kwargs={"interference": approach})
-    w_found = res.load_found / res.period
-    assert w_found == pytest.approx(1e5, rel=0.01) and res.load_control == "interference"
-    assert res.hertz.p0 == pytest.approx(hertz(replace(c, load=w_found)).p0, rel=1e-12)
-    assert res.hertz.b == pytest.approx(hertz(replace(c, load=w_found)).b, rel=1e-12)
-    assert abs(res.err_p0) <= 0.01 and abs(res.err_b) <= 0.03 and res.converged
-
-
-def test_an_option_slippy_refuses_raises_slippys_error(inner_6210, tmp_path):
-    """C11 test 4: mean_gap with method "pk" reaches SlipPY, which refuses it (StaticStep, static_step.py:143-145);
-    the bridge adds no check of its own."""
-    with pytest.raises(ValueError, match="pk and double methods don't support mean gap"):
-        _bem(inner_6210, tmp_path, solve_kwargs={"mean_gap": 1e-6, "method": "pk"})
-
-
-@pytest.mark.parametrize("flag", [True, False])
-def test_kernel_flag_reaches_both_materials(inner_6210, flag):
-    s1, s2 = surface_pair(inner_6210, Grid.around(inner_6210, hertz(inner_6210)), name=f"kernel_{flag}",
-                          use_frequency_domain=flag)
-    assert s1.material.use_frequency is flag and s2.material.use_frequency is flag
-    assert s1.profile.shape == s2.profile.shape and s1.grid_spacing == 2.0**-16
-
-
-def test_line_contact_refuses_the_spatial_kernel(roller_10):
-    (c,) = CylindricalRollerContact.from_bearing(roller_10, load=1000.0, races=("inner",))
-    with pytest.raises(ValueError, match="finite strip"):
-        surface_pair(c, Grid.around(c, hertz(c)), name="line_spatial", use_frequency_domain=False)
-
-
-# ---- grid angle: a grid turned by gamma from the bridge axes (mesh/grid.py, C9) -------------------------------
-
-_R_CYL = 10 * MM                                   # [m] crossed cylinders, Johnson 1985 p. 86
-
-
-def _crossed(angle):
-    """Two equal steel cylinders R = 10 mm (axes along y), body 2 at ``angle``, 100 N: b/h = 14.8 on the default
-    grid, size_ratio 0.019."""
-    cyl = SweptCircleBody(r=(_R_CYL, math.inf), **STEEL)
-    return _Point(body1=cyl, body2=cyl, load=100.0, angle=angle, label="crossed")
-
-
-@pytest.mark.parametrize("use_frequency_domain", [True, False])
-def test_crossed_cylinders_at_45_deg_on_the_bridge_and_principal_grids(use_frequency_domain, tmp_path):
-    """Two equal cylinders crossed at 45 deg: kappa_max,min = (1 +- sqrt(2)/2)/R (Johnson 1985 p. 86: A, B =
-    (1 -+ 1/sqrt 2)/2R, kappa = 2A, 2B); psi = 22.5 deg, the bisector of the cylinder axes, derived from Eqs.
-    (4.1)-(4.3) with K = (1/R) [[3/2, 1/2], [1/2, 1/2]] (Mohr circle) and Fig. 4.1, p. 86.
-
-    Solved on the bridge grid (gamma = 0, measured on interpolated cuts at psi) and on the principal grid
-    (gamma = psi, measured on grid lines): p0, a, b and the load agree within 1 % between the two and each is
-    within 3 % of Hertz; psi (from bridge x) is recorded the same, only grid_angle_rad differs. The 1 % is a
-    discretisation bound at b/h 14.8 (b: 0.73 % frequency kernel, 0.44 % spatial, C9 review); with the frequency
-    kernel it also holds the images, whose lattice turns with the grid (R-509). A wrong rotation shows as tens of %.
-    The approach is global and insensitive to the edge: the same on both grids within 1e-3 on the spatial kernel."""
-    c = _crossed(math.pi / 4)
-    assert c.kappa_max == pytest.approx((1 + math.sqrt(2) / 2) / _R_CYL, rel=1e-12)
-    assert c.kappa_min == pytest.approx((1 - math.sqrt(2) / 2) / _R_CYL, rel=1e-12)
-    assert c.psi == pytest.approx(math.radians(22.5), rel=1e-12)
-    bridge, principal = (_bem(c, tmp_path / str(k), use_frequency_domain=use_frequency_domain, angle=angle)
-                         for k, angle in enumerate((0.0, "principal")))
-    assert (bridge.grid.angle, principal.grid.angle) == (0.0, c.psi)
-    assert bridge.hertz.b / bridge.grid.h >= 10 and principal.grid.h == bridge.grid.h
-    for key in ("p0", "a", "b", "load"):
-        assert getattr(principal, key) == pytest.approx(getattr(bridge, key), rel=0.01), key
-    if not use_frequency_domain:
-        assert principal.delta == pytest.approx(bridge.delta, rel=1e-3)
-    for res in (bridge, principal):
-        assert all(abs(err) <= 0.03 for err in (res.err_p0, res.err_a, res.err_b)) and _all_checks(res)
-    rec_b, rec_p = bridge.record(), principal.record()
-    assert rec_b["psi_rad"] == rec_p["psi_rad"] == c.psi
-    assert (rec_b["grid_angle_rad"], rec_p["grid_angle_rad"]) == (0.0, c.psi)
-
-
-def test_crossed_cylinders_at_minus_45_deg(tmp_path):
-    """Body 2 at -45 deg gives Kxy < 0, psi = -22.5 deg. The sign of psi is the bridge convention (positive from x
-    toward y, as Contact.angle); Johnson Eq. (4.5) holds only cos 2 alpha and does not fix it. The solve on the
-    principal grid at -22.5 deg checks that Contact.psi and Body.profile agree: a mismatch would put the cuts 45 deg
-    off the ellipse."""
-    c = _crossed(-math.pi / 4)
-    assert c.psi == pytest.approx(math.radians(-22.5), rel=1e-12)
-    res = _bem(c, tmp_path, use_frequency_domain=False, angle="principal")
-    assert res.grid.angle == c.psi
-    assert all(abs(err) <= 0.03 for err in (res.err_p0, res.err_a, res.err_b)) and _all_checks(res)
-
-
-def test_principal_grid_of_the_6210_inner_contact_is_the_bridge_grid(inner_6210, tmp_path):
-    """psi = 0 (bearing): angle="principal" gives gamma = 0, the same grid and the same solution (rel 1e-12: two
-    SlipPY solves, pyfftw may plan them differently)."""
-    bridge, principal = (_bem(inner_6210, tmp_path / str(k), angle=angle)
-                         for k, angle in enumerate((0.0, "principal")))
-    assert principal.grid.angle == 0.0
-    np.testing.assert_array_equal(principal.grid.X, bridge.grid.X)
-    np.testing.assert_allclose(principal.p, bridge.p, rtol=1e-12, atol=0.0)
-    for key in ("p0", "a", "b", "delta"):
-        assert getattr(principal, key) == pytest.approx(getattr(bridge, key), rel=1e-12, abs=0.0), key
-
-
-@pytest.mark.parametrize("gamma", [0.5, -1.2, math.pi / 2])
-def test_profiles_and_hertz_on_a_turned_grid(gamma):
-    """A node at grid coordinates (Xg, Yg) lies at bridge (Xg cos g - Yg sin g, Xg sin g + Yg cos g): there each
-    body's profile is Body.profile at its own angle on the bridge axes, and the Hertz pressure is the bridge one
-    (rel 1e-12)."""
-    c = _tori()
-    hz = hertz(c)
-    grid = Grid.around(c, hz, angle=gamma)
-    cg, sg = math.cos(gamma), math.sin(gamma)
-    X_b, Y_b = grid.X * cg - grid.Y * sg, grid.X * sg + grid.Y * cg
-    z1, z2 = c.profiles(grid)
-    np.testing.assert_allclose(z1, c.body1.profile(X_b, Y_b), rtol=1e-12, atol=1e-24)
-    np.testing.assert_allclose(z2, c.body2.profile(X_b, Y_b, c.angle), rtol=1e-12, atol=1e-24)
-    np.testing.assert_allclose(hz.pressure(grid.X, grid.Y, grid.angle), hz.pressure(X_b, Y_b), rtol=1e-12, atol=1e-6)
-
-
 def test_principal_grid_half_extents_are_the_semi_axes():
     assert _hertz(1.0 * MM, 0.2 * MM, psi=0.4).half_extents(0.4) == (0.2 * MM, 1.0 * MM)
 
 
-def test_line_contact_on_a_turned_grid_is_refused(roller_10):
-    """The strip of a line contact is periodic along grid y: its line must lie there (gamma = psi = 0)."""
-    (c,) = CylindricalRollerContact.from_bearing(roller_10, load=1000.0, races=("inner",))
-    hz = hertz(c)
-    assert Grid.around(c, hz, angle="principal").angle == 0.0
-    with pytest.raises(ValueError, match="line along grid y"):
-        Grid.around(c, hz, angle=0.1).step_args(c)
-
-
-@pytest.mark.parametrize("angle", [-math.pi / 2, 2.0])
-def test_grid_angle_is_checked(angle):
-    g = Grid.around(_tori(), hertz(_tori()))
-    with pytest.raises(ValueError, match="angle must be in"):
-        Grid(X=g.X, Y=g.Y, h=g.h, angle=angle)
-
-
-def test_grid_around_refuses_an_unknown_angle_name():
-    with pytest.raises(ValueError, match="'principal'"):
-        Grid.around(_tori(), hertz(_tori()), angle="major")
-
-
 # ---- gears: AxisForge cylindrical pair -> CylindricalGearContact (core/machine_elements/gears.py, C12b) -----
-
-_TEST_STEEL = "test_steel_206GPa"     # an AxisForge material registered for the gear tests
-
-
-def _register_test_steel():
-    """Register ``_TEST_STEEL`` (E 206 000 MPa, nu 0.3) once per process (AxisForge has no unregister)."""
-    from axisforge.core.materials import IsotropicElastic, Material, available_materials, register
-    if _TEST_STEEL not in available_materials():
-        register(Material(material_id=_TEST_STEEL, density=7.85e3,
-                          elastic=IsotropicElastic(E=206000.0, poisson_ratio=0.3)))
-
-
-def _gear_pair(material_id=_TEST_STEEL, z2=40):
-    """A 20/z2 spur pair, module 2 mm, face width 20 mm (z2 < 0: an internal ring); ``_TEST_STEEL`` is
-    registered, other ids are not."""
-    _register_test_steel()
-    from axisforge.core.machine_elements.gears import CylindricalFamily, CylindricalGearData, Gear, GearPair
-    family = CylindricalFamily()
-    z1 = 20 if z2 > 0 else 24
-    return GearPair.assemble(
-        family, gear1=Gear.assemble(family, CylindricalGearData(2.0, z1, b=20.0, material_id=material_id)),
-        gear2=Gear.assemble(family, CylindricalGearData(2.0, z2, b=20.0, material_id=material_id)),
-        label="internal" if z2 < 0 else "")
-
-
-def _point(contacts, label):
-    (c,) = [c for c in contacts if c.point == label]
-    return c
-
-
-@pytest.fixture
-def fzg_h501():
-    """FZG H501 pair of ``tests/cases/fzg_gears``, T1 60.75 N m: (case, pair, F_bn [N])."""
-    cc = fzg_gears
-    pair = cc.build_pair("H501")
-    return cc, pair, cc.FAMILY.mesh_forces(pair, 60.75, rot1=+1).F_bn_N
-
-
-@pytest.fixture
-def h501_C(fzg_h501):
-    """The H501 contact at the pitch point C, gear 1 driving, E 206 000 MPa, nu 0.3 (the case's)."""
-    cc, pair, F_bn_N = fzg_h501
-    return _point(CylindricalGearContact.from_pair(pair, driver="gear1", F_bn_N=F_bn_N, E=cc.GEAR_E_MPA,
-                                                   nu=cc.GEAR_NU), "C")
-
-
-@pytest.fixture
-def c40_k9(fzg_c40):
-    """C40 at K9 (wheel torque 323.27 N m, T1 = 215.51 N m, R-124), the case's driver (gear 1): (case, pair,
-    F_bn [N], the contacts A..E)."""
-    cc, pair = fzg_c40
-    F_bn_N = cc.FAMILY.mesh_forces(pair, cc.WHEEL_TORQUE_NM["K9"] * pair.gear1.z / pair.gear2.z, rot1=+1).F_bn_N
-    return cc, pair, F_bn_N, CylindricalGearContact.from_pair(pair, driver=cc.DRIVER, F_bn_N=F_bn_N,
-                                                               E=cc.GEAR_E_MPA, nu=cc.GEAR_NU)
-
 
 def test_fzg_h501_at_C_against_the_hand_check(fzg_h501, h501_C):
     """BR2 section 6, independent hand check (ISO 21771 geometry, ISO 6336-2 forces, Johnson 1985 Eq. (4.43),
@@ -1829,48 +1209,6 @@ def test_hertz_of_a_gear_contact_reports_the_flank_ends(c40_k9):
     assert "d_end_tip_1_over_b" in hertz(cs[4]).reason
 
 
-def test_bem_of_the_fzg_c40_gear_contact_at_C(c40_k9, tmp_path):
-    """C12b test 5: C40 at C, K9, solved with pk: the two involute flanks give p0 and b of the two equivalent
-    cylinders (the old ToothContact: same radii, load and grid) within 0.5 % (the prompt), here within 1e-4.
-    Measured: p0 829.883 / 829.865 MPa, b 0.1223587 / 0.1223564 mm (+0.002 %, +0.002 %): the gap error of the flanks
-    (+0.5 % at -b, -0.4 % at +b) is odd, so p0 and b change only at its second order (physics-reviewer C12b). Its
-    sign shows in the pressure centroid: +9.5e-4 b, toward the smaller gap (+x), against 0 for the cylinders.
-    Every check passes; the record carries the new fields."""
-    *_, cs = c40_k9
-    c = cs[2]
-    cylinders = _Line(body1=SweptCircleBody(r=c.body1.r, E=c.body1.E, nu=c.body1.nu),
-                      body2=SweptCircleBody(r=c.body2.r, E=c.body2.E, nu=c.body2.nu), load=c.load, label="cyl_C")
-    res, ref = _bem(c, tmp_path / "flank"), _bem(cylinders, tmp_path / "cyl")
-    assert res.p0 == pytest.approx(ref.p0, rel=1e-4) and res.b == pytest.approx(ref.b, rel=1e-4)
-    centroid = [(r.p[:, 0] * r.grid.X[:, 0]).sum() / r.p[:, 0].sum() / r.hertz.b for r in (res, ref)]
-    assert 5e-4 < centroid[0] < 2e-3 and abs(centroid[1]) < 1e-9
-    assert _all_checks(res)
-    rec = res.record()
-    assert (rec["contact"], rec["body1_class"], rec["body2_class"]) == ("CylindricalGearContact", "InvoluteFlank",
-                                                                        "InvoluteFlank")
-    assert rec["entrainment_sign_x"] == -1 and math.isnan(rec["ue_m_per_s"]) and rec["hertz_reason"] == ""
-    assert rec["d_end_tip_1_over_b_ref"] == pytest.approx(43.644, abs=5e-3)
-    assert rec["d_end_tip_1_m"] == c.d_end_tip_1_m and rec["zeta1"] == c.zeta1
-
-
-def test_bem_of_a_gear_contact_at_the_tip_edge(c40_k9, tmp_path):
-    """C12b test 6: C40 at K9, a point past A by half the Hertz half-width at A along the path (d_end_tip_2 / b =
-    0.30): it solves; the Hertz reference is not valid (the reason recorded) and the pressure peak lies on the side
-    of the tip of gear 2 (-x). Measured: peak at x = -0.262 b (the tip at -0.301 b), p0 3.08 GPa against Hertz 0.87
-    GPa (edge contact, mesh-dependent: 4.16 / 5.87 GPa at h/2, h/4 (slippy-expert C12b); every check of the solve
-    passes, only hertz_valid says it, SB-70; no value asserted beyond the side)."""
-    cc, pair, F_bn_N, cs = c40_k9
-    g_y = cs[0].g_y_mm + 0.5 * hertz(cs[0]).b / MM
-    (c,) = CylindricalGearContact.from_pair(pair, points={"A+": 2.0 * math.hypot(pair.T1C + g_y, pair.gear1.rb)},
-                                            driver=cc.DRIVER, F_bn_N=F_bn_N, E=cc.GEAR_E_MPA, nu=cc.GEAR_NU)
-    res = _bem(c, tmp_path)
-    rec = res.record()
-    assert res.converged and not res.hertz_valid and "d_end_tip_2_over_b" in rec["hertz_reason"]
-    assert rec["d_end_tip_2_over_b_ref"] < 1
-    x_peak = res.grid.X[np.unravel_index(np.argmax(res.p), res.p.shape)]
-    assert -c.d_end_tip_2_m <= x_peak < 0
-
-
 # ---- gears: the involute flank as a body (InvoluteFlank, C12a) --------------------------------------
 
 def _involute_frame(rb, t, u):
@@ -2055,14 +1393,6 @@ def test_involute_flank_refuses(change, match):
 
 # ---- FZG C40 on the bridge (tests/cases/fzg_gears) -------------------------------------
 
-@pytest.fixture
-def fzg_c40():
-    """The FZG C40 pair of the case; E 206 000 MPa and nu 0.3 are the case's assumption (``GEAR_E_MPA``,
-    ``GEAR_NU``: ISO 6336-2:2006 Table 1 generic steel, R-118 open), given to the bridge."""
-    cc = fzg_gears
-    return cc, cc.build_pair("C40")
-
-
 def _fzg_p_H_MPa(cc, pair, stage, points):
     """Hertz p_H [MPa] of C40 at ``points`` for FZG ``stage``: wheel torque (R-124), the case's driver. "B+" is
     the one-sided point DELTA_S_MM past B toward D (single contact for a spur pair)."""
@@ -2148,18 +1478,19 @@ def test_layer_order_of_the_contact_package():
             if level != "solvers":                              # the level that computes with SlipPY
                 assert name.split(".")[0] != "slippy", f"{module} imports SlipPY ({name})"
         checked += 1
-    assert checked == len(files) >= 14
+    assert checked == len(files) >= 11          # 11 since the grid, surfaces and static step left (G1)
 
 
 def test_public_names_import_from_the_package():
     import slippy_bridge.contact as pkg
     for name in ("Body", "SweptCircleBody", "Contact", "Kinematics", "BearingContact", "DeepGrooveBallContact",
                  "AngularContactBallContact", "CylindricalRollerContact", "InvoluteFlank", "GearContact",
-                 "CylindricalGearContact", "Grid",
-                 "SPAN_X_0", "HertzResult", "StaticResult", "hertz", "surface_pair", "solve"):
+                 "CylindricalGearContact", "HertzResult", "hertz"):
         assert name in pkg.__all__ and getattr(pkg, name) is not None
-    assert pkg.solve is solve and pkg.CylindricalGearContact is CylindricalGearContact
-    for name in ("ToothContact", "gear_contacts", "path_diameters"):      # removed in C12b (no dispatcher)
+    assert pkg.CylindricalGearContact is CylindricalGearContact
+    # removed in C12b (no dispatcher); moved to studies/methods/l100_dry_contact in G1 (no re-export)
+    for name in ("ToothContact", "gear_contacts", "path_diameters", "Grid", "SPAN_X_0", "StaticResult", "solve",
+                 "surface_pair"):
         assert not hasattr(pkg, name)
 
 

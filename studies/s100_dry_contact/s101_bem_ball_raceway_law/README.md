@@ -103,7 +103,7 @@ Tables and figures are copied to the vault, `80_Inbox/2026-10-28/r5_studies/s101
 ## 10. Depends on
 - s001 (`deep_groove`, `angular_contact`, `load_node`, `solve_bearing`); v003 (`r02_bodies`, for r_g); v105
   (`check`); v101 (`pressure_cuts`).
-- `slippy_bridge.contact` (`Grid`, `hertz`, `solve`, `DeepGrooveBallContact`, `AngularContactBallContact`);
+- `studies.methods.l100_dry_contact` (`Grid`, `solve`), `slippy_bridge.contact` (`hertz`, `DeepGrooveBallContact`, `AngularContactBallContact`);
   `numerical_solvers.richardson`; `studies/outputs/l100_dry_contact/plots/contact.py`.
 - AxisForge `d34ec7f`, SlipPY `local-fixes` `df5916c` (read only); design-studies `60ea589` plus the working tree.
 - OPEN: R5-90 (osculation and angle sweep, and the dense s102 table, not in this run); R5-91 (Q_ref of the 7210 is its

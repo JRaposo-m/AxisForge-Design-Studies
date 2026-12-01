@@ -24,10 +24,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ..core.contact import DC
+from slippy_bridge.contact.core.contact import DC
 
 if TYPE_CHECKING:
-    from ..core.contact import Contact
+    from slippy_bridge.contact.core.contact import Contact
 
 __all__ = ["Grid", "SPAN_X_0"]
 

@@ -1,6 +1,6 @@
 """The two SlipPY surfaces of a contact on its grid: each body's exact profile with its material.
 
-Rough surfaces: SlipPY's surface classes are used as they are, by the study (``contact/README_rough_surfaces.md``).
+Rough surfaces: SlipPY's surface classes are used as they are, by the study (``studies/methods/README.md`` section 3).
 
 References
 ----------
@@ -15,8 +15,9 @@ import slippy.contact as c
 import slippy.surface as s
 
 if TYPE_CHECKING:
-    from ..core.contact import Contact
-    from ..mesh.grid import Grid
+    from slippy_bridge.contact.core.contact import Contact
+
+    from .grid import Grid
 
 __all__ = ["surface_pair"]
 
