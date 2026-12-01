@@ -2,9 +2,8 @@
 import math
 
 import pytest
-from slippy_bridge.contact import hertz
 
-from studies.methods.l100_dry_contact import Grid, solve
+from studies.methods.l100_dry_contact import Grid, hertz, solve
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import ball_on_flat, check, literature, reference
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point.study import KERNELS
 
@@ -13,12 +12,12 @@ from studies.references.v_numerical.v100_dry_contact.v101_hertz_point.study impo
 def solved(tmp_path_factory):
     """Johnson's system at a/h >= 16 (spatial kernel, interference control) and at a/h >= 8."""
     contact = ball_on_flat()
-    hz = hertz(contact)
+    hz = hertz(contact, contact.load, (contact.body1, contact.body2))
     delta = reference(contact, contact.load).delta_m
     _, span = KERNELS["spatial"]
     out = {}
     for aoh in (8.0, 16.0):
-        grid = Grid.around(contact, hz, h=hz.a / aoh, span_x=span, span_y=span)
+        grid = Grid.around(contact, hz, h=hz.a_m / aoh, span_x=span, span_y=span)
         out[aoh] = solve(contact, grid, tmp_path_factory.mktemp("slippy"), hertz_result=hz,
                          use_frequency_domain=False, interference=delta)
     return out

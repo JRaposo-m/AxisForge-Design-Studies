@@ -9,8 +9,7 @@ import pytest
 
 from cases.contacts import _bem, _crossed
 from slippy_bridge.contact.core.machine_elements.bearings import CylindricalRollerContact
-from slippy_bridge.contact.solvers.hertz import hertz
-from studies.methods.l100_dry_contact import Grid, surface_pair
+from studies.methods.l100_dry_contact import Grid, hertz, surface_pair
 
 
 def test_offset_of_the_surfaces_reaches_slippy(tmp_path):
@@ -20,7 +19,7 @@ def test_offset_of_the_surfaces_reaches_slippy(tmp_path):
     nearest node at 5.39, physics-reviewer C11a). Without periodic geometry SlipPY keeps only the overlap of the
     surfaces (slippy/contact/_model_utils.py:137-150) and the smaller field is refused by solve."""
     c = _crossed(math.pi / 4)
-    hz = hertz(c)
+    hz = hertz(c, c.load, (c.body1, c.body2))
     grid = Grid.around(c, hz, angle="principal")
     res = _bem(c, tmp_path, angle="principal", solve_kwargs={"off_set_x": 4 * grid.h, "periodic_geometry": True})
     rec = res.record()
@@ -32,7 +31,7 @@ def test_offset_of_the_surfaces_reaches_slippy(tmp_path):
 
 @pytest.mark.parametrize("flag", [True, False])
 def test_kernel_flag_reaches_both_materials(inner_6210, flag):
-    s1, s2 = surface_pair(inner_6210, Grid.around(inner_6210, hertz(inner_6210)), name=f"kernel_{flag}",
+    s1, s2 = surface_pair(inner_6210, Grid.around(inner_6210, hertz(inner_6210, inner_6210.load, (inner_6210.body1, inner_6210.body2))), name=f"kernel_{flag}",
                           use_frequency_domain=flag)
     assert s1.material.use_frequency is flag and s2.material.use_frequency is flag
     assert s1.profile.shape == s2.profile.shape and s1.grid_spacing == 2.0**-16
@@ -41,4 +40,4 @@ def test_kernel_flag_reaches_both_materials(inner_6210, flag):
 def test_line_contact_refuses_the_spatial_kernel(roller_10):
     (c,) = CylindricalRollerContact.from_bearing(roller_10, load=1000.0, races=("inner",))
     with pytest.raises(ValueError, match="finite strip"):
-        surface_pair(c, Grid.around(c, hertz(c)), name="line_spatial", use_frequency_domain=False)
+        surface_pair(c, Grid.around(c, hertz(c, c.load, (c.body1, c.body2))), name="line_spatial", use_frequency_domain=False)

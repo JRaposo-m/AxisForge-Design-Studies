@@ -10,7 +10,7 @@ judges of the contact geometry are Hamrock's printed radii (``study.literature_s
 
 * C0 the element's load ``Q``, local azimuth ``phi`` and angle ``alpha`` of the bridge contact against the
   AxisForge result's ``Q_j``, ``phi_j``, ``alpha_j`` (AxisForge's ``element_records``): exact.
-* C1-C4 ``a``, ``b``, ``p0``, ``delta`` of the bridge's Hertz (``slippy_bridge.contact.solvers.hertz``, on the
+* C1-C4 ``a``, ``b``, ``p0``, ``delta`` of the bridge's Hertz (since G3 the library wrapper ``studies.methods.l100_dry_contact.hertz``, on the
   bridge's own bodies) against r02 ``hertz`` of the ball and the groove from AxisForge's own attributes (v003
   ``r02_bodies``, radii at ``alpha_0``) at AxisForge's ``Q_j``. r02 runs at ``root_error`` 1e-12, the bridge at
   SlipPY's 1e-6, which leaves up to 6.5e-8 (OPEN RC-01): tolerance 1e-7. Judged whenever the element runs at
@@ -31,8 +31,8 @@ from __future__ import annotations
 import math
 
 from axisforge.outputs.solvers.bearings.load_distribution.load_distribution_results import element_records
-from slippy_bridge.contact.solvers.hertz import hertz as bridge_hertz
 
+from studies.methods.l100_dry_contact import hertz as contact_hertz
 from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import hertz
 # OPEN R5-80 (R2-02 pattern): v003's r02 inputs and Hertz series of a bearing's ball, imported, not duplicated
 from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import hertz_series_cp, r02_bodies
@@ -74,7 +74,7 @@ def check(contacts, bearing, result, *, case: str = "v105", label: str = "") -> 
         e = af[c.j]
         body = r02_bodies(bearing, c.race)
         ref = hertz(body["r1_m"], body["r2_m"], body["E_Pa"], body["nu"], e["Q_N"])
-        got = bridge_hertz(c)
+        got = contact_hertz(c, c.load, (c.body1, c.body2))
         same = abs(c.alpha_rad - bearing.alpha_0) <= _ANGLE_SAME
         note = "" if same else (f"element at alpha_j {math.degrees(c.alpha_rad):.3f} deg, AxisForge radii at alpha_0 "
                                 f"{math.degrees(bearing.alpha_0):.3f} deg (SB-48)")
@@ -90,9 +90,9 @@ def check(contacts, bearing, result, *, case: str = "v105", label: str = "") -> 
             rows.append({**common, "id": "C0", "quantity": f"{quantity} of the element", "unit": unit, "measured": m,
                          "reference": r, "rel_err": diff / r if r else diff, "tol": 0.0,
                          "verdict": "PASS" if diff == 0.0 else "MISS", "note": "bridge vs AxisForge element record"})
-        for cid, quantity, unit, m, r in (("C1", "a", "m", got.a, ref.a_m), ("C2", "b", "m", got.b, ref.b_m),
-                                          ("C3", "p0", "Pa", got.p0, ref.p0_Pa),
-                                          ("C4", "delta", "m", got.delta, ref.delta_m)):
+        for cid, quantity, unit, m, r in (("C1", "a", "m", got.a_m, ref.a_m), ("C2", "b", "m", got.b_m, ref.b_m),
+                                          ("C3", "p0", "Pa", got.p0_Pa, ref.p0_Pa),
+                                          ("C4", "delta", "m", got.delta_m, ref.delta_m)):
             err = m / r - 1.0
             rows.append({**common, "id": cid, "quantity": quantity, "unit": unit, "measured": m, "reference": r,
                          "rel_err": err, "tol": TOL_IDENTITY,
@@ -123,7 +123,7 @@ def series_records(contacts, bearing, *, case: str = "v105", label: str = "") ->
         if set(pair) != {"inner", "outer"}:
             continue
         Q = pair["inner"].load
-        delta_n = bridge_hertz(pair["inner"]).delta + bridge_hertz(pair["outer"]).delta
+        delta_n = sum(contact_hertz(c, c.load, (c.body1, c.body2)).delta_m for c in (pair["inner"], pair["outer"]))
         K_n = Q / delta_n ** 1.5 * MM ** 1.5                     # [N/m^1.5] -> [N/mm^1.5]
         same = abs(pair["inner"].alpha_rad - bearing.alpha_0) <= _ANGLE_SAME
         common = {"case": case, "label": label or bearing.label, "contact": f"element {j}", "race": "both", "j": j,

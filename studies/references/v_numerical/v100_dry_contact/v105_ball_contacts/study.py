@@ -12,8 +12,8 @@ from pathlib import Path
 
 from axisforge.outputs._format import write_records_csv
 from slippy_bridge.contact.core.machine_elements.bearings import DeepGrooveBallContact
-from slippy_bridge.contact.solvers.hertz import hertz as bridge_hertz
 
+from studies.methods.l100_dry_contact import hertz as contact_hertz
 from studies.outputs.l000_axisforge.plots.bearing_loads import load_zone_sweep
 from studies.outputs.l100_dry_contact.plots.contact import relative_errors
 # OPEN R5-80: the one-bearing AxisForge solve of v003
@@ -73,15 +73,15 @@ def literature_series() -> list[dict]:
         s = "i" if c.race == "inner" else "o"
         assert c.psi == 0.0, "the minor axis must lie along rolling to read R_x = 1/kappa_max"
         R_x, R_y = 1.0 / c.kappa_max, 1.0 / c.kappa_min          # the minor axis is along rolling (psi = 0)
-        h = bridge_hertz(c)                                       # exact Hertz at Hamrock's geometry (alpha = 0)
+        h = contact_hertz(c, c.load, (c.body1, c.body2))         # exact Hertz at Hamrock's geometry (alpha = 0)
         n = 1 if s == "i" else 2
         row(f"L{n}", f"R_x {c.race} (bridge)", "m", R_x, f"R_x_{s}", True)
         row(f"L{n + 2}", f"R_y {c.race} (bridge)", "m", R_y, f"R_y_{s}", True)
         row(f"L{n + 4}", f"1/R_x + 1/R_y {c.race}", "1/m", 1.0 / R_x + 1.0 / R_y, f"inv_R_{s}", False)
         row(f"L{n + 6}", f"R_y/R_x {c.race}", "-", R_y / R_x, f"alpha_r_{s}", False)
-        row(f"L{n + 8}", f"k = a/b {c.race} (bridge Hertz, exact) vs Hamrock's alpha^(2/pi) fit", "-", h.a / h.b,
+        row(f"L{n + 8}", f"k = a/b {c.race} (bridge Hertz, exact) vs Hamrock's alpha^(2/pi) fit", "-", h.a_m / h.b_m,
             f"k_{s}", False)
-        row(f"L{n + 10}", f"delta {c.race} at F_max (bridge Hertz) vs Hamrock's fits", "m", h.delta, f"delta_{s}",
+        row(f"L{n + 10}", f"delta {c.race} at F_max (bridge Hertz) vs Hamrock's fits", "m", h.delta_m, f"delta_{s}",
             False)
     return sorted(out, key=lambda r: int(r["id"][1:]))
 

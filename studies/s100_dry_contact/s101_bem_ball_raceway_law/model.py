@@ -24,9 +24,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
-from slippy_bridge.contact import hertz
 
-from studies.methods.l100_dry_contact import Grid, solve
+from studies.methods.l100_dry_contact import Grid, hertz, solve
 
 __all__ = ["BemLaw", "solve_at_approach", "fit_power_law", "fit_law", "bem_law"]
 
@@ -45,16 +44,16 @@ def solve_at_approach(contact, delta_m: float, results_dir, *, b_over_h: float =
     result : StaticResult (``studies.methods.l100_dry_contact``)
         ``load_found`` [N], ``a``, ``b`` [m], ``p0`` [Pa], ``converged``, ``edge_clear``; ``result.contact`` is the
         contact at ``Q_H(delta)`` (its ``load`` is the Hertz load at this approach).
-    hertz_at_Q_H : bridge HertzResult
-        The Hertz contact at ``Q_H(delta)`` (its ``delta`` equals ``delta_m``).
+    hertz_at_Q_H : ContactHertz (``studies.methods.l100_dry_contact.hertz``)
+        The Hertz contact at ``Q_H(delta)`` (its ``delta_m`` equals ``delta_m``).
     seconds : float
         Wall time of the solve [s].
     """
-    hertz_ref = hertz(contact)
-    Q_H = contact.load * (delta_m / hertz_ref.delta) ** 1.5     # Hertz load at this approach (Johnson Eq. (4.31))
+    hertz_ref = hertz(contact, contact.load, (contact.body1, contact.body2))
+    Q_H = contact.load * (delta_m / hertz_ref.delta_m) ** 1.5     # Hertz load at this approach (Johnson Eq. (4.31))
     contact_at_Q_H = replace(contact, load=Q_H)
-    hertz_at_Q_H = hertz(contact_at_Q_H)
-    grid = Grid.around(contact_at_Q_H, hertz_at_Q_H, h=h_m if h_m is not None else hertz_at_Q_H.b / b_over_h,
+    hertz_at_Q_H = hertz(contact_at_Q_H, Q_H, (contact_at_Q_H.body1, contact_at_Q_H.body2))
+    grid = Grid.around(contact_at_Q_H, hertz_at_Q_H, h=h_m if h_m is not None else hertz_at_Q_H.b_m / b_over_h,
                        span_x=span, span_y=span)
     t = time.perf_counter()
     result = solve(contact_at_Q_H, grid, Path(results_dir) / "slippy", hertz_result=hertz_at_Q_H,
@@ -141,8 +140,8 @@ def bem_law(name: str, contact, deltas_m, results_dir, *, b_over_h: float = 16.0
     solves = [(d, *solve_at_approach(contact, d, results_dir, b_over_h=b_over_h, span=span)) for d in deltas_m]
     delta_m, Q_N = (np.array(v) for v in zip(*[(d, r.load_found) for d, r, _, _ in solves
                                                 if r.converged and r.edge_clear]))
-    hertz_ref = hertz(contact)
-    K_H = contact.load / hertz_ref.delta ** 1.5
+    hertz_ref = hertz(contact, contact.load, (contact.body1, contact.body2))
+    K_H = contact.load / hertz_ref.delta_m ** 1.5
     c, rms = fit_law(delta_m, Q_N, K_H)
     return BemLaw(name=name, delta_m=tuple(delta_m), Q_N=tuple(Q_N), K_hertz_N_per_m1_5=K_H, c_per_m=c,
                   fit_rms=rms), solves

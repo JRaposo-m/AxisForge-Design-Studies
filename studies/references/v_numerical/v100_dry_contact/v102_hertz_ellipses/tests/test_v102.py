@@ -2,9 +2,8 @@
 import math
 
 import pytest
-from slippy_bridge.contact import hertz
 
-from studies.methods.l100_dry_contact import Grid, solve
+from studies.methods.l100_dry_contact import Grid, hertz, solve
 from studies.references.v_numerical.v100_dry_contact.v102_hertz_ellipses import check, crossed_cylinders, literature, table5
 from studies.references.v_numerical.v100_dry_contact.v102_hertz_ellipses.check import half_unit
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import reference
@@ -33,8 +32,8 @@ def test_half_unit_of_the_printed_digit():
 
 def test_check_of_one_ellipse_passes(tmp_path):
     c = crossed_cylinders(10.0)
-    hz = hertz(c)
-    grid = Grid.around(c, hz, h=hz.b / 16.0, span_x=2.0, span_y=2.0, angle="principal")
+    hz = hertz(c, c.load, (c.body1, c.body2))
+    grid = Grid.around(c, hz, h=hz.b_m / 16.0, span_x=2.0, span_y=2.0, angle="principal")
     r = solve(c, grid, tmp_path, hertz_result=hz, use_frequency_domain=False)
     rows = {row["id"] + row["quantity"]: row for row in check(r)}
     for key in ("C1delta", "C3p0", "C4b", "E1k = a/b", "E2orientation of a"):
@@ -91,8 +90,8 @@ def _solve_case(name, tmp_path):
     """One literature case solved as study.run does (b/h 16, principal grid, interference at r02's approach)."""
     case = next(c for c in literature.cases() if c.name == name)
     c = case.build()
-    hz = hertz(c)
-    grid = Grid.around(c, hz, h=hz.b / 16.0, span_x=2.0, span_y=2.0, angle="principal")
+    hz = hertz(c, c.load, (c.body1, c.body2))
+    grid = Grid.around(c, hz, h=hz.b_m / 16.0, span_x=2.0, span_y=2.0, angle="principal")
     r = solve(c, grid, tmp_path, hertz_result=hz, use_frequency_domain=False,
               interference=reference(c, c.load).delta_m)
     return check(r, published=case.published)

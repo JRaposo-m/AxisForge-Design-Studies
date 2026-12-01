@@ -9,9 +9,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from axisforge.outputs._format import write_records_csv
-from slippy_bridge.contact import hertz
 
-from studies.methods.l100_dry_contact import Grid, solve
+from studies.methods.l100_dry_contact import Grid, hertz, solve
 from studies.outputs.l100_dry_contact.plots import contact as plots
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import pressure_cuts
 
@@ -29,10 +28,10 @@ def run(results=RESULTS) -> dict:
     """Both sweeps; write and return the records."""
     (case,) = literature.cases()
     contact = case.build()
-    hz = hertz(contact)                                         # bridge Hertz: sizes the grid only
+    hz = hertz(contact, contact.load, (contact.body1, contact.body2))     # library Hertz: sizes the grid only
     bem, checks, cuts = [], [], []
     for sweep, boh, span in [("h", b, SPAN_H) for b in B_OVER_H] + [("span", B_OVER_H_SPAN, s) for s in SPANS]:
-        grid = Grid.around(contact, hz, h=hz.b / boh, span_x=span, n_y_line=N_Y)
+        grid = Grid.around(contact, hz, h=hz.b_m / boh, span_x=span, n_y_line=N_Y)
         r = solve(contact, grid, results / "slippy", hertz_result=hz, use_frequency_domain=True)
         bem.append({"sweep": sweep, **r.record()})
         checks += [{"sweep": sweep, **row} for row in check(r)]

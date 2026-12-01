@@ -4,8 +4,8 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from slippy_bridge.contact import hertz
 
+from studies.methods.l100_dry_contact import hertz
 from studies.s100_dry_contact.s104_tip_edge_zone import (contact_at, contacts_near_end, edge_of, fzg_c40, grid_series,
                                                          hertz_measures, measures)
 
@@ -19,7 +19,7 @@ def _hertz_field(b, h, p0=1e9):
     x = np.arange(-4 * b, 4 * b, h) + h / 2
     p = p0 * np.sqrt(np.clip(1.0 - (x / b) ** 2, 0.0, None))
     grid = SimpleNamespace(X=np.repeat(x[:, None], 4, axis=1), h=h)
-    return SimpleNamespace(grid=grid, p=np.repeat(p[:, None], 4, axis=1), hertz=SimpleNamespace(p0=p0))
+    return SimpleNamespace(grid=grid, p=np.repeat(p[:, None], 4, axis=1), hertz=SimpleNamespace(p0_Pa=p0))
 
 
 def test_measures_of_a_hertz_field_are_the_hertz_values():
@@ -40,7 +40,7 @@ def test_measures_on_a_flat_punch_field():
     a, h = 1e-4, 1e-4 / 20000
     x = np.arange(-2 * a, 2 * a, h) + h / 2
     p = np.where(np.abs(x) < a, 1.0 / np.sqrt(np.clip(a * a - x * x, 1e-300, None)), 0.0)
-    r = SimpleNamespace(grid=SimpleNamespace(X=x[:, None], h=h), p=p[:, None], hertz=SimpleNamespace(p0=1.0))
+    r = SimpleNamespace(grid=SimpleNamespace(X=x[:, None], h=h), p=p[:, None], hertz=SimpleNamespace(p0_Pa=1.0))
     m = measures(r, -2 * a, a)
     assert m["x_c_over_b"] == pytest.approx(0.0, abs=1e-6)
     assert m["b_eq_over_b"] == pytest.approx(math.sqrt(2.0), rel=5e-3)
@@ -51,7 +51,7 @@ def test_points_near_the_ends(system):
     for end, sign in (("A", -1.0), ("E", 1.0)):
         for target, _, c in contacts_near_end(system, end, targets=(0.0, 0.5, 2.0)):
             e = edge_of(c, end)
-            assert e["d_end_m"] / hertz(c).b == pytest.approx(target, abs=1e-6)
+            assert e["d_end_m"] / hertz(c, c.load, (c.body1, c.body2)).b_m == pytest.approx(target, abs=1e-6)
             assert math.copysign(1.0, e["x_edge_m"]) == sign
 
 

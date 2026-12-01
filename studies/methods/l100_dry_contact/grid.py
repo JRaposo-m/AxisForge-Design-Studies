@@ -14,7 +14,8 @@ Conventions fixed here, because SlipPY does not check them:
   unit length [N/m] becomes the load on the period [N] here. The other options of the step
   (``interference``, ``mean_gap``, offsets, method) are SlipPY's and passed through.
 
-Imports nothing from SlipPY; the Hertz ellipse that sizes the grid is given by the caller.
+Imports nothing from SlipPY; the Hertz ellipse that sizes the grid is given by the caller
+(``hertz_tools.hertz``).
 """
 from __future__ import annotations
 
@@ -25,6 +26,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from slippy_bridge.contact.core.contact import DC
+
+from .hertz_tools import half_extents
 
 if TYPE_CHECKING:
     from slippy_bridge.contact.core.contact import Contact
@@ -51,7 +54,7 @@ class Grid:
     ``x_b = X cos(gamma) - Y sin(gamma)``, ``y_b = X sin(gamma) + Y cos(gamma)``.
     ``gamma = contact.psi`` (``around(..., angle="principal")``) puts the axes of the contact
     ellipse on the grid lines. The contact keeps its quantities on the bridge axes
-    (``Contact.psi``, ``HertzResult.psi``); only the node coordinates are in the grid frame. A line
+    (``Contact.psi``, the ``psi`` of its Hertz result); only the node coordinates are in the grid frame. A line
     contact needs its line along grid y, the periodic axis: ``gamma = psi = 0`` (refused otherwise
     by :meth:`step_args`). The dry static solve has no in-plane direction, so a turned grid changes
     it only through discretisation and through where the domain and the images of the frequency
@@ -126,7 +129,7 @@ class Grid:
         """Grid around the contact centre, sized on the Hertz contact ellipse.
 
         The domain covers the bounding box of the Hertz ellipse on the grid axes, half-extents
-        ``(X_half, Y_half) = hertz.half_extents(angle)``, the ellipse turned by ``psi - angle``
+        ``(X_half, Y_half) = half_extents(hertz, hertz.psi, angle)``, the ellipse turned by ``psi - angle``
         (``b`` along x and ``a`` along y when ``psi - angle = 0``: the bearing case at
         ``angle = 0``, any point contact at ``angle="principal"``). A line contact (its line along
         y) has ``X_half = b`` and ``n_y_line`` nodes along its periodic axis.
@@ -135,9 +138,9 @@ class Grid:
         ----------
         contact : Contact
             Read for ``line`` and ``psi``.
-        hertz : object with ``b`` and ``half_extents(frame_angle)``
-            The Hertz ellipse of ``contact`` (``solvers.hertz(contact)``, a ``HertzResult``, whose
-            ``psi`` is ``contact.psi`` by construction): minor semi-axis ``b`` [m].
+        hertz : object with ``a_m``, ``b_m`` and ``psi``
+            The Hertz ellipse of ``contact`` (``hertz_tools.hertz`` of it, a ``ContactHertz``, whose
+            ``psi`` is ``contact.psi`` by construction): minor semi-axis ``b_m`` [m].
         h : float, optional
             Grid spacing [m]; rounded down to a power of two (never coarser). Default ``b / 10``.
         span_x : float
@@ -168,14 +171,14 @@ class Grid:
             if angle != "principal":
                 raise ValueError(f"Grid.around: angle must be a number [rad] or 'principal', got {angle!r}")
             angle = contact.psi
-        b = hertz.b
+        b = hertz.b_m
         if not (b > 0 and math.isfinite(b)):
             raise ValueError(f"Grid.around: the minor semi-axis b must be positive and finite, got {b}")
         if h is not None and not (h > 0 and math.isfinite(h)):
             raise ValueError(f"Grid.around: h must be positive and finite, got {h}")
-        X_half, Y_half = hertz.half_extents(angle)
+        X_half, Y_half = half_extents(hertz, hertz.psi, angle)
         if not contact.line and not math.isfinite(Y_half):
-            raise ValueError(f"Grid.around: a point contact needs a finite major semi-axis a, got {hertz.a}")
+            raise ValueError(f"Grid.around: a point contact needs a finite major semi-axis a, got {hertz.a_m}")
         h = 2.0 ** math.floor(math.log2(b / 10.0 if h is None else h))   # dyadic, never coarser than asked
 
         # Node count: the contact centre is the origin and sits on node n//2, because
@@ -193,11 +196,11 @@ class Grid:
 
     def spans(self, hertz) -> tuple[float, float]:
         """Shorter side of the domain from the contact centre, in half-extents of the Hertz ellipse
-        on the grid axes (``hertz.half_extents(self.angle)``), ``(span_x, span_y)`` [-]: the ``span_x``,
+        on the grid axes (``half_extents(hertz, hertz.psi, self.angle)``), ``(span_x, span_y)`` [-]: the ``span_x``,
         ``span_y`` that :meth:`around` was given (at least). ``span_y`` is nan for a line
         (``hertz.line``; y is periodic).
         """
-        X_half, Y_half = hertz.half_extents(self.angle)
+        X_half, Y_half = half_extents(hertz, hertz.psi, self.angle)
         x, y = self.X[:, 0], self.Y[0, :]
         span_x = min(-x.min(), x.max()) / X_half
         return span_x, math.nan if hertz.line else min(-y.min(), y.max()) / Y_half

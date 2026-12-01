@@ -41,7 +41,9 @@ import math
 
 import numpy as np
 from scipy.optimize import brentq
-from slippy_bridge.contact import CylindricalGearContact, hertz
+from slippy_bridge.contact import CylindricalGearContact
+
+from studies.methods.l100_dry_contact import hertz
 
 from .construction import DRIVER, E_MPA, FAMILY, NU, PAIRS, as_cut, split_pair, x_sum
 
@@ -160,10 +162,10 @@ def split_point(pair, wheel_torque_Nm: float) -> tuple[dict, list[dict]]:
                                                      E=E, nu=nu)
     points = []
     for c in contacts:
-        h = hertz(c)
+        h = hertz(c, c.load, (c.body1, c.body2))
         points.append({"point": c.point, "g_y_mm": c.g_y_mm, "rho1_t_mm": c.body1.rho_t * 1e3,
                        "rho2_t_mm": c.body2.rho_t * 1e3, "zeta1": c.zeta1, "zeta2": c.zeta2, "share": c.share,
-                       "w_N_per_mm": c.load * 1e-3, "p0_MPa": h.p0 * 1e-6, "b_H_mm": h.b * 1e3,
+                       "w_N_per_mm": c.load * 1e-3, "p0_MPa": h.p0_Pa * 1e-6, "b_H_mm": h.b_m * 1e3,
                        "hertz_valid": h.valid, "hertz_reason": h.reason})
     # largest p0 over the points where Hertz holds (A and E sit on a tip edge: s104's question, flagged by hertz)
     top = max((r for r in points if r["hertz_valid"]), key=lambda r: r["p0_MPa"],

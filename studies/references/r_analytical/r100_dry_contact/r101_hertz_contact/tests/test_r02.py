@@ -10,8 +10,7 @@ from scipy.integrate import dblquad
 from scipy.optimize import brentq
 from scipy.special import ellipe, ellipk, elliprd
 
-from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import (Validity, hamrock_brewe_fit, hertz,
-                                                                 hertz_point)
+from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import Validity, hamrock_brewe_fit, hertz
 
 PUBLISHED = Path(__file__).resolve().parents[1] / "published" / "hamrock_brewe_1983_t1_t2.csv"
 CM, N_PER_CM2 = 1e-2, 1e4                       # table units -> m, Pa
@@ -398,13 +397,6 @@ def test_concave_radius_is_negative():
     assert (r.a_m, r.b_m, r.p0_Pa, r.delta_m) == pytest.approx((eq.a_m, eq.b_m, eq.p0_Pa, eq.delta_m), rel=1e-14)
     inner = _ball(INNER, STEEL, 1000.0)
     assert r.b_m > inner.b_m and r.p0_Pa < inner.p0_Pa
-
-
-def test_hertz_point_is_hertz_at_angle_0():
-    """The pre-R1d call kept for tests/test_slippy_bridge.py."""
-    (E1, E2), (nu1, nu2) = MIXED
-    r, s = hertz_point(R_BALL, R_BALL, *OUTER, E1, nu1, E2, nu2, 800.0), _ball(OUTER, MIXED, 800.0)
-    assert (r.a_m, r.b_m, r.p0_Pa, r.delta_m) == (s.a_m, s.b_m, s.p0_Pa, s.delta_m)
 
 
 @pytest.mark.parametrize("angle", [0.0, 0.5, 1.2])

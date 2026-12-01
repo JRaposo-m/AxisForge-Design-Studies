@@ -8,8 +8,8 @@ relative errors, the checks and the commits of the three repositories.
 measured, Hertz reference, errors, checks, provenance), and :meth:`StaticResult.record`, one flat dict of every
 scalar for a CSV row (written through ``axisforge.outputs._format``, D-0008).
 
-Until the later groups of the no-bridge change, the contact (``Contact``, ``DC``), ``Kinematics`` (G5) and Hertz
-(``hertz``, ``HertzResult``; G3) are imported from ``slippy_bridge.contact``.
+Until G5 of the no-bridge change, the contact (``Contact``, ``DC``) and ``Kinematics`` are imported from
+``slippy_bridge.contact``; the load and the two materials given to :func:`hertz_tools.hertz` are the contact's.
 """
 from __future__ import annotations
 
@@ -29,10 +29,9 @@ import slippy.contact as c
 from scipy.ndimage import map_coordinates
 from slippy_bridge.contact.core.contact import DC
 from slippy_bridge.contact.core.submodels import Kinematics
-from slippy_bridge.contact.results.hertz import HertzResult
-from slippy_bridge.contact.solvers.hertz import hertz
 
 from .grid import SPAN_X_0
+from .hertz_tools import ContactHertz, hertz
 from .surfaces import surface_pair
 
 if TYPE_CHECKING:
@@ -120,7 +119,7 @@ class StaticResult:
         Distance of the pressure maximum from the grid centre node [nodes]: a node-level
         indicator (on a flat top the maximum may fall one node off, e.g. on a true raceway whose
         pressure centre moves a fraction of a node), not a measured shift.
-    hertz : HertzResult
+    hertz : ContactHertz
         Hertz reference of the contact, at ``contact.load`` under ``normal_load`` control and at the
         load found (``load_found``, a line: over ``period``) under ``interference`` or ``mean_gap``.
     err_p0, err_a, err_b, err_delta, err_load : float
@@ -171,7 +170,7 @@ class StaticResult:
     load: float
     apex_offset_nodes: float
     # Hertz reference
-    hertz: HertzResult
+    hertz: ContactHertz
     # errors
     err_p0: float
     err_a: float
@@ -222,10 +221,10 @@ class StaticResult:
         * solver: ``use_frequency_domain``, ``method``, ``tolerance``, ``converged``,
           ``solve_time_s``;
         * measured: ``p0_Pa``, ``a_m``, ``b_m``, ``load_N``, ``apex_offset_nodes``, ``delta_m``;
-        * Hertz reference: :meth:`HertzResult.record` with ``tag="_ref"`` (``p0_ref_Pa``, ``a_ref_m``,
-          ``b_ref_m``, ``delta_ref_m``, ``b_over_a_ref``, ``size_ratio_ref``, the flank ends
-          ``d_end_<...>_over_b_ref``), without the copies of the contact (psi, E_star, line), ``valid``
-          and ``reason`` (the check ``hertz_valid`` and ``hertz_reason``). When ``hertz_reason``
+        * Hertz reference, from the ``ContactHertz`` under the names the records have always had:
+          ``p0_ref_Pa``, ``a_ref_m``, ``b_ref_m``, ``delta_ref_m``, ``b_over_a_ref`` (``b/a``, 0 for a line),
+          ``size_ratio_ref``, the flank ends ``d_end_<...>_over_b_ref``; ``valid`` and ``reason`` are the
+          check ``hertz_valid`` and ``hertz_reason``. When ``hertz_reason``
           names an end (``d_end_*_over_b < 1``) the measured ``p0_Pa``, ``b_m``, ``delta_m`` and the
           ``err_*`` belong to an edge contact and the mesh (OPEN SB-70: no check of the solve
           flags it);
@@ -256,8 +255,9 @@ class StaticResult:
                 "x_min_m": float(x.min()), "x_max_m": float(x.max()),
                 "y_min_m": float(y.min()), "y_max_m": float(y.max()),
                 "span_x": span_x, "span_y": span_y}
-        ref = {k: v for k, v in hz.record("_ref").items()
-               if k not in ("psi_ref_rad", "E_star_ref_Pa", "line_ref", "valid_ref", "reason_ref")}
+        ref = {"p0_ref_Pa": hz.p0_Pa, "a_ref_m": hz.a_m, "b_ref_m": hz.b_m, "delta_ref_m": hz.delta_m,
+               "b_over_a_ref": hz.b_m / hz.a_m, "size_ratio_ref": hz.size_ratio,
+               **{f"{key}_ref": value for key, value in hz.ends_over_b.items()}}
         return {**ident, **geometry, **grid, "build": "two_profiles",
                 "Q_N": math.nan if c.line else c.load, "w_N_per_m": c.load if c.line else math.nan,
                 "load_applied_N": self.load_applied, "period_m": self.period,
@@ -279,7 +279,7 @@ class StaticResult:
 
 # OPEN SB-09: span_x_min, min_nodes, rtol_reference kept because the checks need them
 # OPEN SB-18: solve takes the HertzResult the grid was built with, so Hertz runs once per contact
-def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: HertzResult | None = None,
+def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: ContactHertz | None = None,
           use_frequency_domain: bool = True, method: str = "pk", tolerance: float = 1e-9,
           span_x_min: float = SPAN_X_0, min_nodes: float = 8.0, rtol_reference: float = 0.03,
           **step_kwargs) -> StaticResult:
@@ -323,7 +323,7 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: HertzResult
     output_dir : path
         Where SlipPY writes its .sar/.sdb/.log files; created if missing. SlipPY's global
         ``OUTPUT_DIR`` is restored after the solve.
-    hertz_result : HertzResult, optional
+    hertz_result : ContactHertz, optional
         The Hertz solution the grid was built with (``Grid.around``), used as is; computed with
         :func:`hertz` when None.
     use_frequency_domain : bool, optional
@@ -363,7 +363,7 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: HertzResult
           of the measured edge); a line: only the two ends along grid x (y is periodic).
           Necessary, not sufficient;
         * ``margin_ok``, ``resolution_ok``, ``within_reference`` - see the parameters;
-        * ``hertz_valid`` - Hertz validity of the reference (``HertzResult.valid``).
+        * ``hertz_valid`` - Hertz validity of the reference (``ContactHertz.valid``).
 
     Raises
     ------
@@ -399,11 +399,13 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: HertzResult
         raise ValueError(f"SlipPY returned a pressure field of shape {p.shape}, the grid is {grid.X.shape}")
     load_found = float(sol["total_normal_load"])                 # [N], the step's total (_step_utils.py:226)
     if control == "normal_load":
-        hz = hertz(contact) if hertz_result is None else hertz_result
+        hz = hertz_result
+        if hz is None:
+            hz = hertz(contact, contact.load, (contact.body1, contact.body2))
     else:
         # OPEN SB-56: the Hertz reference at the found load; the contact keeps its nominal load
         found = load_found / grid.length_y_m if contact.line else load_found      # [N/m] (line) or [N]
-        hz = hertz(dataclasses.replace(contact, load=found))
+        hz = hertz(contact, found, (contact.body1, contact.body2))
     h = grid.h
     # psi is from bridge x; the cuts are on the grid, at psi - gamma from grid x (a, b stay intrinsic)
     p0, b, a, apex_offset = _measure(p, h, contact.psi - grid.angle, contact.line)
@@ -415,9 +417,9 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: HertzResult
     displacements = {k: np.asarray(sol[k], dtype=float)
                      for k in ("total_displacement_z", "surface_1_displacement_z", "surface_2_displacement_z")}
 
-    err = {"err_p0": _rel_err(p0, hz.p0), "err_a": _rel_err(a, hz.a), "err_b": _rel_err(b, hz.b),
-           "err_delta": _rel_err(delta, hz.delta), "err_load": _rel_err(load, load_applied)}
-    refs = {"err_p0": hz.p0, "err_a": hz.a, "err_b": hz.b, "err_delta": hz.delta}
+    err = {"err_p0": _rel_err(p0, hz.p0_Pa), "err_a": _rel_err(a, hz.a_m), "err_b": _rel_err(b, hz.b_m),
+           "err_delta": _rel_err(delta, hz.delta_m), "err_load": _rel_err(load, load_applied)}
+    refs = {"err_p0": hz.p0_Pa, "err_a": hz.a_m, "err_b": hz.b_m, "err_delta": hz.delta_m}
     edge = np.concatenate([p[0, :], p[-1, :]] + ([] if contact.line else [p[:, 0], p[:, -1]]))
     span_x, _ = grid.spans(hz)
     checks = {
@@ -425,7 +427,7 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: HertzResult
         "load_ok": control != "normal_load" or abs(err["err_load"]) <= 1e-3,
         "edge_clear": bool(edge.max(initial=0.0) <= _EDGE * p0),
         "margin_ok": bool(span_x >= span_x_min),
-        "resolution_ok": bool(hz.b / h >= min_nodes),
+        "resolution_ok": bool(hz.b_m / h >= min_nodes),
         # a missing measurement fails a finite reference; an infinite or nan reference is skipped
         "within_reference": all(math.isfinite(err[k]) and abs(err[k]) <= rtol_reference
                                                    for k, ref in refs.items() if math.isfinite(ref)),

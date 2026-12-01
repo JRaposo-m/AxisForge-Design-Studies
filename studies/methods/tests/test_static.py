@@ -4,7 +4,6 @@ Moved unchanged from ``tests/test_slippy_bridge.py`` (G1 of the no-bridge change
 SlipPY globals (README section 7, G7 and G8); the contacts and builders are those of ``tests/cases/contacts.py``.
 """
 import math
-from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -16,20 +15,20 @@ from cases.contacts import (
 from slippy_bridge.contact.core.contact import SweptCircleBody
 from slippy_bridge.contact.core.machine_elements.bearings import AngularContactBallContact, CylindricalRollerContact
 from slippy_bridge.contact.core.machine_elements.gears import CylindricalGearContact
-from slippy_bridge.contact.solvers.hertz import hertz
-from studies.methods.l100_dry_contact import Grid, SPAN_X_0, StaticResult
+from studies.methods.l100_dry_contact import Grid, hertz, SPAN_X_0, StaticResult
+from studies.methods.l100_dry_contact.hertz_tools import pressure_field
 from studies.methods.l100_dry_contact.static import _measure
 
 
 def _static_result(contact, grid, hz):
     """A StaticResult filled by hand (the solver fills it in C6): Hertz pressure as the 'solution'."""
     z1, z2 = contact.profiles(grid)
-    p = hz.pressure(grid.X, grid.Y)
+    p = pressure_field(hz, hz.psi, grid.X, grid.Y)
     return StaticResult(contact=contact, grid=grid, z1=z1, z2=z2, gap0=-(z1 + z2), load_applied=contact.load,
                         period=math.nan, load_control="normal_load", load_found=contact.load,
                         interference=math.nan, mean_gap=math.nan, off_set_x=math.nan, off_set_y=math.nan,
                         use_frequency_domain=True, method="pk", tolerance=1e-9, converged=True,
-                        solve_time=0.1, p=p, delta=hz.delta, p0=float(p.max()), a=hz.a, b=hz.b,
+                        solve_time=0.1, p=p, delta=hz.delta_m, p0=float(p.max()), a=hz.a_m, b=hz.b_m,
                         load=float(p.sum() * grid.h**2), apex_offset_nodes=0.0, hertz=hz, err_p0=0.0, err_a=0.0,
                         err_b=0.0, err_delta=0.0, err_load=0.0, load_ok=True, edge_clear=True, margin_ok=True,
                         resolution_ok=True, within_reference=True,
@@ -53,6 +52,10 @@ def test_static_record_of_a_6210_contact():
     assert rec["span_x"] >= SPAN_X_0 and rec["span_y"] >= 1.3
     assert rec["p0_ref_Pa"] == 1.88e9 and rec["b_ref_m"] == 0.1666 * MM and rec["p0_Pa"] == pytest.approx(1.88e9)
     assert (rec["commit_axisforge"], rec["commit_slippy"], rec["commit_design_studies"]) == ("abc", "def", "unknown")
+    # the Hertz reference columns keep their names and order (Q5), built from the r101 result
+    assert [k for k in rec if k.endswith("_ref") or "_ref_" in k] == [
+        "p0_ref_Pa", "a_ref_m", "b_ref_m", "delta_ref_m", "b_over_a_ref", "size_ratio_ref"]
+    assert rec["b_over_a_ref"] == 0.1666 / 1.5307 and rec["size_ratio_ref"] == 0.05
     for key in ("body1", "body2", "kappa_max", "p", "z1", "grid", "hertz", "psi_ref_rad", "E_star_ref_Pa",
                 "line_ref", "valid_ref", "load_contact"):
         assert key not in rec
@@ -63,6 +66,7 @@ def test_static_record_of_a_line_contact(roller_10):
     hz = _hertz(math.inf, 0.0688 * MM, line=True)
     rec = _static_result(c, Grid.around(c, hz), hz).record()
     assert rec["R_y_m"] == math.inf and math.isnan(rec["span_y"]) and rec["span_x"] >= SPAN_X_0
+    assert rec["a_ref_m"] == math.inf and rec["b_over_a_ref"] == 0.0 and math.isnan(rec["delta_ref_m"])
     assert rec["k"] is None and rec["x_mm"] is None and rec["contact"] == "CylindricalRollerContact"
     assert rec["w_N_per_m"] == pytest.approx(1e5) and math.isnan(rec["Q_N"])
 
@@ -152,12 +156,12 @@ def test_measure_on_the_hertz_field_along_psi(angle):
     """Closed form: the measurement on the exact Hertz pressure of two tori turned by ``angle`` (psi != 0,
     b/h >= 10) gives p0, b along psi and a across it within 1 %."""
     c = _Point(body1=SweptCircleBody(r=_T1, **STEEL), body2=SweptCircleBody(r=_T2, **STEEL), load=100.0, angle=angle)
-    hz = hertz(c)
+    hz = hertz(c, c.load, (c.body1, c.body2))
     grid = Grid.around(c, hz)
-    assert hz.b / grid.h >= 10 and c.psi != 0.0
-    p0, b, a, _ = _measure(hz.pressure(grid.X, grid.Y), grid.h, c.psi, False)
-    assert p0 == pytest.approx(hz.p0, rel=0.01) and b == pytest.approx(hz.b, rel=0.01)
-    assert a == pytest.approx(hz.a, rel=0.01)
+    assert hz.b_m / grid.h >= 10 and c.psi != 0.0
+    p0, b, a, _ = _measure(pressure_field(hz, hz.psi, grid.X, grid.Y), grid.h, c.psi, False)
+    assert p0 == pytest.approx(hz.p0_Pa, rel=0.01) and b == pytest.approx(hz.b_m, rel=0.01)
+    assert a == pytest.approx(hz.a_m, rel=0.01)
 
 
 def test_short_domain_is_flagged(inner_6210, tmp_path):
@@ -195,8 +199,8 @@ def test_interference_control_gives_back_the_load(use_frequency_domain, tmp_path
                                                                                  res.load_found)
     assert math.isnan(rec["load_applied_N"]) and math.isnan(rec["err_load"]) and math.isnan(rec["mean_gap_m"])
     assert rec["Q_N"] == 100.0                                  # the contact's nominal load keeps its meaning
-    assert res.hertz.p0 == pytest.approx(hertz(replace(c, load=res.load_found)).p0, rel=1e-12)
-    assert res.err_p0 == pytest.approx(res.p0 / res.hertz.p0 - 1.0, rel=1e-12)
+    assert res.hertz.p0_Pa == pytest.approx(hertz(c, res.load_found, (c.body1, c.body2)).p0_Pa, rel=1e-12)
+    assert res.err_p0 == pytest.approx(res.p0 / res.hertz.p0_Pa - 1.0, rel=1e-12)
 
 
 def test_interference_control_of_a_line_contact(tmp_path):
@@ -213,8 +217,8 @@ def test_interference_control_of_a_line_contact(tmp_path):
     res = _bem(c, tmp_path, solve_kwargs={"interference": approach})
     w_found = res.load_found / res.period
     assert w_found == pytest.approx(1e5, rel=0.01) and res.load_control == "interference"
-    assert res.hertz.p0 == pytest.approx(hertz(replace(c, load=w_found)).p0, rel=1e-12)
-    assert res.hertz.b == pytest.approx(hertz(replace(c, load=w_found)).b, rel=1e-12)
+    assert res.hertz.p0_Pa == pytest.approx(hertz(c, w_found, (c.body1, c.body2)).p0_Pa, rel=1e-12)
+    assert res.hertz.b_m == pytest.approx(hertz(c, w_found, (c.body1, c.body2)).b_m, rel=1e-12)
     assert abs(res.err_p0) <= 0.01 and abs(res.err_b) <= 0.03 and res.converged
 
 
@@ -238,7 +242,7 @@ def test_bem_of_the_fzg_c40_gear_contact_at_C(c40_k9, tmp_path):
                       body2=SweptCircleBody(r=c.body2.r, E=c.body2.E, nu=c.body2.nu), load=c.load, label="cyl_C")
     res, ref = _bem(c, tmp_path / "flank"), _bem(cylinders, tmp_path / "cyl")
     assert res.p0 == pytest.approx(ref.p0, rel=1e-4) and res.b == pytest.approx(ref.b, rel=1e-4)
-    centroid = [(r.p[:, 0] * r.grid.X[:, 0]).sum() / r.p[:, 0].sum() / r.hertz.b for r in (res, ref)]
+    centroid = [(r.p[:, 0] * r.grid.X[:, 0]).sum() / r.p[:, 0].sum() / r.hertz.b_m for r in (res, ref)]
     assert 5e-4 < centroid[0] < 2e-3 and abs(centroid[1]) < 1e-9
     assert _all_checks(res)
     rec = res.record()
@@ -256,7 +260,8 @@ def test_bem_of_a_gear_contact_at_the_tip_edge(c40_k9, tmp_path):
     GPa (edge contact, mesh-dependent: 4.16 / 5.87 GPa at h/2, h/4 (slippy-expert C12b); every check of the solve
     passes, only hertz_valid says it, SB-70; no value asserted beyond the side)."""
     cc, pair, F_bn_N, cs = c40_k9
-    g_y = cs[0].g_y_mm + 0.5 * hertz(cs[0]).b / MM
+    A = cs[0]
+    g_y = A.g_y_mm + 0.5 * hertz(A, A.load, (A.body1, A.body2)).b_m / MM
     (c,) = CylindricalGearContact.from_pair(pair, points={"A+": 2.0 * math.hypot(pair.T1C + g_y, pair.gear1.rb)},
                                             driver=cc.DRIVER, F_bn_N=F_bn_N, E=cc.GEAR_E_MPA, nu=cc.GEAR_NU)
     res = _bem(c, tmp_path)

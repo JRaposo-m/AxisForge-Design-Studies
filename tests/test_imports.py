@@ -10,8 +10,8 @@ Every case package imports, and the layer law holds where an import test can see
   case. The case tests may import the case package itself.
 - ``slippy_bridge`` imports nothing from ``studies``.
 - ``studies/methods`` (the function library, D2) imports no case, except r101 from
-  ``l100_dry_contact/hertz_tools.py`` (D6: the one wrapper ``hertz(contact, load, materials)``, so no s case needs
-  ``S_USES_R`` for Hertz). An r imports no ``methods`` (rule 13 above). v and s cases may import it.
+  ``l100_dry_contact/hertz_tools.py`` (D6: the one wrapper ``hertz(contact, load, materials)``, so no further s
+  case needs ``S_USES_R`` for Hertz). An r imports no ``methods`` (rule 13 above). v and s cases may import it.
 - ``numerical_solvers`` imports only NumPy, SciPy, the standard library and, relatively, its own subpackage
   (its tests also pytest and ``numerical_solvers``); its public names are unique, none a subpackage name;
   never ``studies``, ``slippy_bridge``, SlipPY or AxisForge (the port cross-checks reach AxisForge through

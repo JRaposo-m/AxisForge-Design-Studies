@@ -12,8 +12,8 @@ from cases.contacts import (
     _6210_contacts, _all_checks, _BALL, _bem, _crossed, _ellipse, _FLAT, _Line, _Point, _R_CYL, _tori, MM, STEEL)
 from slippy_bridge.contact.core.contact import SweptCircleBody
 from slippy_bridge.contact.core.machine_elements.bearings import CylindricalRollerContact
-from slippy_bridge.contact.solvers.hertz import hertz
-from studies.methods.l100_dry_contact import Grid, SPAN_X_0
+from studies.methods.l100_dry_contact import Grid, hertz, SPAN_X_0
+from studies.methods.l100_dry_contact.hertz_tools import pressure_field
 
 
 @pytest.mark.parametrize("race, a_mm, b_mm, n_x, n_y", [("inner", 1.5307, 0.1666, 90, 264),
@@ -172,7 +172,7 @@ def test_crossed_cylinders_at_45_deg_on_the_bridge_and_principal_grids(use_frequ
     bridge, principal = (_bem(c, tmp_path / str(k), use_frequency_domain=use_frequency_domain, angle=angle)
                          for k, angle in enumerate((0.0, "principal")))
     assert (bridge.grid.angle, principal.grid.angle) == (0.0, c.psi)
-    assert bridge.hertz.b / bridge.grid.h >= 10 and principal.grid.h == bridge.grid.h
+    assert bridge.hertz.b_m / bridge.grid.h >= 10 and principal.grid.h == bridge.grid.h
     for key in ("p0", "a", "b", "load"):
         assert getattr(principal, key) == pytest.approx(getattr(bridge, key), rel=0.01), key
     if not use_frequency_domain:
@@ -214,20 +214,20 @@ def test_profiles_and_hertz_on_a_turned_grid(gamma):
     body's profile is Body.profile at its own angle on the bridge axes, and the Hertz pressure is the bridge one
     (rel 1e-12)."""
     c = _tori()
-    hz = hertz(c)
+    hz = hertz(c, c.load, (c.body1, c.body2))
     grid = Grid.around(c, hz, angle=gamma)
     cg, sg = math.cos(gamma), math.sin(gamma)
     X_b, Y_b = grid.X * cg - grid.Y * sg, grid.X * sg + grid.Y * cg
     z1, z2 = c.profiles(grid)
     np.testing.assert_allclose(z1, c.body1.profile(X_b, Y_b), rtol=1e-12, atol=1e-24)
     np.testing.assert_allclose(z2, c.body2.profile(X_b, Y_b, c.angle), rtol=1e-12, atol=1e-24)
-    np.testing.assert_allclose(hz.pressure(grid.X, grid.Y, grid.angle), hz.pressure(X_b, Y_b), rtol=1e-12, atol=1e-6)
+    np.testing.assert_allclose(pressure_field(hz, hz.psi, grid.X, grid.Y, grid.angle), pressure_field(hz, hz.psi, X_b, Y_b), rtol=1e-12, atol=1e-6)
 
 
 def test_line_contact_on_a_turned_grid_is_refused(roller_10):
     """The strip of a line contact is periodic along grid y: its line must lie there (gamma = psi = 0)."""
     (c,) = CylindricalRollerContact.from_bearing(roller_10, load=1000.0, races=("inner",))
-    hz = hertz(c)
+    hz = hertz(c, c.load, (c.body1, c.body2))
     assert Grid.around(c, hz, angle="principal").angle == 0.0
     with pytest.raises(ValueError, match="line along grid y"):
         Grid.around(c, hz, angle=0.1).step_args(c)
@@ -235,11 +235,13 @@ def test_line_contact_on_a_turned_grid_is_refused(roller_10):
 
 @pytest.mark.parametrize("angle", [-math.pi / 2, 2.0])
 def test_grid_angle_is_checked(angle):
-    g = Grid.around(_tori(), hertz(_tori()))
+    c = _tori()
+    g = Grid.around(c, hertz(c, c.load, (c.body1, c.body2)))
     with pytest.raises(ValueError, match="angle must be in"):
         Grid(X=g.X, Y=g.Y, h=g.h, angle=angle)
 
 
 def test_grid_around_refuses_an_unknown_angle_name():
+    c = _tori()
     with pytest.raises(ValueError, match="'principal'"):
-        Grid.around(_tori(), hertz(_tori()), angle="major")
+        Grid.around(c, hertz(c, c.load, (c.body1, c.body2)), angle="major")

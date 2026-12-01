@@ -24,7 +24,7 @@ from scipy.optimize import minimize, minimize_scalar
 
 from slippy.contact.hertz import hertz_full
 
-__all__ = ["Validity", "HertzResult", "hertz", "hertz_point", "hamrock_brewe_fit", "SIZE_RATIO_MAX",
+__all__ = ["Validity", "HertzResult", "hertz", "hamrock_brewe_fit", "SIZE_RATIO_MAX",
            "ALPHA_FIT_MAX", "line_stresses", "sphere_axis_stresses", "sphere_surface_stresses", "first_yield",
            "load_at_first_yield", "shakedown_limit"]
 
@@ -265,14 +265,6 @@ def hertz(r1_m, r2_m, E_Pa, nu, load, *, angle_rad: float = 0.0, line: bool = Fa
                        alpha_rad=float(sol["alpha"]) + turn, beta_rad=float(sol["beta"]) + turn,
                        k_n_N_per_m=1.5 * load / delta if point else None,
                        validity=_size_validity(a, b, (("r1", r1), ("r2", r2))), raw=sol)
-
-
-def hertz_point(R1x_m, R1y_m, R2x_m, R2y_m, E1_Pa, nu1, E2_Pa, nu2, F_N) -> HertzResult:
-    """Pre-R1d call kept for ``tests/test_slippy_bridge.py`` (RC-03): :func:`hertz` at ``angle_rad = 0``.
-
-    Note ``a_m >= b_m`` now (before R1d ``b`` lay along ``x``).
-    """
-    return hertz((R1x_m, R1y_m), (R2x_m, R2y_m), (E1_Pa, E2_Pa), (nu1, nu2), F_N)
 
 
 def hamrock_brewe_fit(alpha: float) -> dict:   # OPEN MG-04: dict as classes_and_workflow H.1, not a dataclass

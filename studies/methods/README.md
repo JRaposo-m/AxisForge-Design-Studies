@@ -6,21 +6,27 @@ thesis uses SlipPY; the code says the rest in its docstrings.
 
 ```
 studies/methods/
-    l100_dry_contact/    grid.py (Grid, SPAN_X_0), surfaces.py (surface_pair), static.py (solve, StaticResult)
+    l100_dry_contact/    hertz_tools.py (hertz, half_extents, pressure_field), grid.py (Grid, SPAN_X_0),
+                         surfaces.py (surface_pair), static.py (solve, StaticResult)
     tests/               tests of the library (builders shared with tests/test_slippy_bridge.py: tests/cases/contacts.py)
 ```
 `l300_lubrication/` and `common/` do not exist yet (lubrication plan run; `common/` when a second level needs a
 function of it).
 
 ## 1. What the library does and does not do
-- It does: the grid around a contact and the arguments of the SlipPY step (`Grid`), the two SlipPY surfaces of a
-  contact (`surface_pair`), one static BEM solve measured against Hertz (`solve`) and its flat record
-  (`StaticResult.record`, written to CSV by `axisforge.outputs._format`).
+- It does: Hertz of a contact (`hertz(contact, load, materials)`, the one wrapper over r101 `hertz`, with the
+  ellipse and its pressure on a turned frame), the grid around a contact and the arguments of the SlipPY step
+  (`Grid`), the two SlipPY surfaces of a contact (`surface_pair`), one static BEM solve measured against Hertz
+  (`solve`) and its flat record (`StaticResult.record`, written to CSV by `axisforge.outputs._format`).
 - It does not: build a contact (bodies, radii, loads from AxisForge: `slippy_bridge.contact` until the geometry
-  moves to AxisForge), compute Hertz (`slippy_bridge.contact.hertz` until the wrapper over r101 arrives), judge a
-  result (a case's `check.py`), draw (`studies/outputs`).
+  moves to AxisForge), judge a result (a case's `check.py`), draw (`studies/outputs`).
+- Hertz precision: the wrapper gives r101 `root_error = 1e-6` (SlipPY's default, `hertz_tools.ROOT_ERROR`), not
+  r101's own 1e-12: a, b, p0 and delta then carry up to 6.5e-8 relative (RC-01). Changing it is one line and
+  needs its own run (it moves every Hertz value of every case).
 - Layer law (`tests/test_imports.py`): the library imports AxisForge, SlipPY, `numerical_solvers`, `slippy_bridge`
-  and no case; v and s cases import it; an r case does not.
+  and no case, except r101 from `hertz_tools.py` (the one edge: the dry-contact v and s cases get Hertz from
+  the library; s001 keeps its ruled direct use of r101, `S_USES_R`); v and s cases import it; an r case does
+  not.
 - Units: SI (m, Pa, N; a line load in N/m). AxisForge mm and MPa are converted where the contact is built.
 
 ## 2. Axes and signs
@@ -142,8 +148,8 @@ A pitfall that a wrong call hits silently has a check in code; one that raises l
 | G8 | `slippy.OUTPUT_DIR` is a global set by `ContactModel(output_dir=)` (R-088, R-511) | yes | saved and restored in `solve`; `test_solve_restores_slippy_output_dir` |
 | G9 | an offset on a non-periodic geometry returns the overlap only | no: shape check | `solve` refuses the field; `test_offset_of_the_surfaces_reaches_slippy` |
 | G10 | `interference <= 0`: no node in contact, results never set (SB-62) | no: TypeError | text; `slippy/contact/_step_utils.py:190` |
-| G11 | `hertz_full` angle branch (R-534) | fixed in SlipPY 70790ac | text: an axisymmetric pair with `angle != 0` raises, pass 0; the bridge `hertz` passes the equivalent body at angle 0 (until G3) |
-| G12 | `pressure_f` of `hertz_full`: frame and mirror at `transform != 0` (R-827) | yes | own field: bridge `HertzResult.pressure` (until G3) |
+| G11 | `hertz_full` angle branch (R-534) | fixed in SlipPY 70790ac | text: an axisymmetric pair with `angle != 0` raises, pass 0; `hertz_tools.hertz` passes the equivalent body at angle 0 |
+| G12 | `pressure_f` of `hertz_full`: frame and mirror at `transform != 0` (R-827) | yes | own field: `hertz_tools.pressure_field`; `test_hertz_pressure_on_a_rotated_ellipse`, `test_profiles_and_hertz_on_a_turned_grid` |
 | G13 | `hertz_full` fails below `kappa_min/kappa_max = 1.3e-5` | no: raises | bridge `Contact` (until G5) |
 | G14 | `nu = 0.5` not checked by `Elastic` | yes | bridge `Body` (until G5) |
 | G15 | frequency-domain kernel: images of the load (R-509), error not monotonic in the domain | yes | `margin_ok` of `solve` (grid x only); `test_short_domain_is_flagged`; section 4 |

@@ -107,13 +107,12 @@ doubling). A failed solve returns NaN, which makes its triples "invalid".
 
 ```python
 import math
-from slippy_bridge.contact import hertz
-from studies.methods.l100_dry_contact import Grid, solve
+from studies.methods.l100_dry_contact import Grid, hertz, solve
 from numerical_solvers import RichardsonOptions, richardson
 
 contact = ball_on_flat()                       # the case's construction, unsolved, load control
-hz = hertz(contact)
-h0 = 2.0 ** math.floor(math.log2(hz.b / 8))    # [m]
+hz = hertz(contact, contact.load, (contact.body1, contact.body2))
+h0 = 2.0 ** math.floor(math.log2(hz.b_m / 8))  # [m]
 
 def evaluate(h):                               # h [m], the BEM grid spacing
     grid = Grid.around(contact, hz, h=h, span_x=2.0, span_y=2.0)

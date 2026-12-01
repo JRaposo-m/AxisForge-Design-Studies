@@ -8,9 +8,10 @@ function an r may import, analytical formulas José verified against Johnson and
 2026-10-27; SQ-05 reversed for Hertz). The own exact solution of R1b (Carlson `R_D`, with its own
 curvature-tensor sum since R1d) is a helper of `tests/test_r02.py`, the check of `hertz_full`. Reference
 of v101, v102, v103 (`K_n` for v002) and of the AxisForge ISO/TS 16281 contact stiffness. The v101
-criterion "bridge hertz vs r02" is no longer a check: the bridge (`slippy_bridge.contact.solvers.hertz`)
-and r02 both run `hertz_full`. Not the same call: r02 passes `root_error = 1e-12`, the bridge keeps
-SlipPY's 1e-6, so the two differ by up to 6.5e-8 relative (OPEN RC-01); a v101 tolerance below about
+criterion "bridge hertz vs r02" is no longer a check: the Hertz the v and s cases size their grids with is
+this function, through the library wrapper `studies.methods.l100_dry_contact.hertz` (the bridge Hertz is
+gone). Not the same call: r02's default is `root_error = 1e-12`, the wrapper passes SlipPY's 1e-6 (the value
+the bridge used), so the two differ by up to 6.5e-8 relative (OPEN RC-01); a v101 tolerance below about
 1e-7 between them would test that setting, not Hertz.
 
 Since 2026-11-29 (code run `references_restructure_code`) r101 also gives the **subsurface stress fields** of
@@ -101,8 +102,6 @@ hertz(r1_m, r2_m, E_Pa, nu, load, *, angle_rad=0.0, line=False,
     # alpha_rad, beta_rad, k_n_N_per_m (= 3 F / (2 delta)), validity, raw (the hertz_full dict)
 hamrock_brewe_fit(alpha) -> dict      # k, E, F, validity (Eqs (29)-(32))
 Validity(in_range, governing, ratio, clamp_acted)   # frozen; dataclasses.asdict for records
-hertz_point(R1x_m, R1y_m, R2x_m, R2y_m, E1_Pa, nu1, E2_Pa, nu2, F_N)   # pre-R1d call, = hertz at angle 0;
-    # kept only for tests/test_slippy_bridge.py (RC-03)
 ```
 `hertz` passes its inputs to `hertz_full` as given (only the type, material and load checks of section 3)
 and maps the outputs; the mapping is in its docstring. Results are frozen dataclasses. `Validity` is defined

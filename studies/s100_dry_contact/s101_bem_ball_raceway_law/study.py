@@ -12,9 +12,9 @@ from pathlib import Path
 
 import numpy as np
 from axisforge.outputs._format import write_records_csv
-from slippy_bridge.contact import hertz
 
 from numerical_solvers import RichardsonOptions, richardson
+from studies.methods.l100_dry_contact import hertz
 from studies.outputs.l100_dry_contact.plots import contact as plots
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import pressure_cuts
 from studies.references.v_numerical.v000_axisforge.v003_iso16281_load_zone import r02_bodies
@@ -37,18 +37,18 @@ CAPTION = (f"most loaded ball of 6210 (alpha 0) / 7210 (alpha_0 40) at Fr {FR_N:
 def point_records(name, bearing, contact, solves) -> list[dict]:
     """One record per approach: BEM against Hertz at the same approach, the conformity, the grid."""
     r_g = r02_bodies(bearing, contact.race)["r_g_m"]
-    d_ref = hertz(contact).delta
+    d_ref = hertz(contact, contact.load, (contact.body1, contact.body2)).delta_m
     out = []
     for d, r, hz, secs in solves:
         accepted = bool(r.converged and r.edge_clear)
-        a_rg = hz.a / r_g
-        judged = accepted and a_rg <= CONFORMITY_JUDGED and hz.b / r.grid.h >= B_OVER_H
+        a_rg = hz.a_m / r_g
+        judged = accepted and a_rg <= CONFORMITY_JUDGED and hz.b_m / r.grid.h >= B_OVER_H
         Q_H = r.contact.load                         # the Hertz load at this approach (the grid was sized on it)
         ratio = r.load_found / Q_H
         out.append({"contact": name, "race": contact.race, "alpha_deg": math.degrees(contact.alpha_rad),
                     "delta_m": d, "delta_over_delta_H_ref": d / d_ref, "Q_bem_N": r.load_found, "Q_hertz_N": Q_H,
-                    "Q_ratio": ratio, "a_m": r.a, "a_hertz_m": hz.a, "b_m": r.b, "b_hertz_m": hz.b, "p0_Pa": r.p0,
-                    "p0_hertz_Pa": hz.p0, "a_over_r_g": a_rg, "r_g_m": r_g, "h_m": r.grid.h, "b_over_h": hz.b / r.grid.h,
+                    "Q_ratio": ratio, "a_m": r.a, "a_hertz_m": hz.a_m, "b_m": r.b, "b_hertz_m": hz.b_m, "p0_Pa": r.p0,
+                    "p0_hertz_Pa": hz.p0_Pa, "a_over_r_g": a_rg, "r_g_m": r_g, "h_m": r.grid.h, "b_over_h": hz.b_m / r.grid.h,
                     "n_x": r.grid.X.shape[0], "n_y": r.grid.X.shape[1], "converged": r.converged,
                     "edge_clear": r.edge_clear, "accepted": accepted, "seconds": secs,
                     "rel_err_Q": ratio - 1.0, "tol": TOL_Q,
@@ -58,17 +58,17 @@ def point_records(name, bearing, contact, solves) -> list[dict]:
 
 def convergence(name, contact, results) -> tuple[list[dict], dict]:
     """Richardson on the load found at delta_H(Q_ref) over three grids h, 2h, 4h (powers of two)."""
-    hz = hertz(contact)
-    hs = [2.0 ** math.floor(math.log2(hz.b / boh)) for boh in B_OVER_H_LEVELS]        # coarse to fine [m]
+    hz = hertz(contact, contact.load, (contact.body1, contact.body2))
+    hs = [2.0 ** math.floor(math.log2(hz.b_m / boh)) for boh in B_OVER_H_LEVELS]        # coarse to fine [m]
 
     def evaluate(h):
-        r, _, _ = solve_at_approach(contact, hz.delta, results, h_m=h, span=SPAN)
+        r, _, _ = solve_at_approach(contact, hz.delta_m, results, h_m=h, span=SPAN)
         return {"Q_N": r.load_found if (r.converged and r.edge_clear) else math.nan}
     # flat_atol = 0: never call a load series flat on an absolute scale (R3-10); max_p = 2, the formal order the
     # brief gives for the BEM load at fixed approach (R3-17)
     res = richardson(evaluate, hs, options=RichardsonOptions(kind="size", flat_atol=0.0, max_p=2.0,
                                                              stop_when_converged=False), name="s101_grid", label=name)
-    recs = [{**r, "contact": name, "b_over_h": hz.b / r["level"] if r.get("level") else math.nan} for r in res.records()]
+    recs = [{**r, "contact": name, "b_over_h": hz.b_m / r["level"] if r.get("level") else math.nan} for r in res.records()]
     return recs, {"contact": name, "status": res.final["Q_N"].status, "p": res.final["Q_N"].p,
                   "gci_fine_medium": res.final["Q_N"].gci_fine_medium, "Q_extrapolated_N": res.final["Q_N"].f_extrapolated,
                   "Q_hertz_N": contact.load}
@@ -133,7 +133,7 @@ def run(results=RESULTS) -> dict:
     points, laws, checks, conv_recs, conv, keep = [], [], [], [], [], {}
     built = contacts()
     for name, (bearing, ld, contact) in built.items():
-        d_ref = hertz(contact).delta
+        d_ref = hertz(contact, contact.load, (contact.body1, contact.body2)).delta_m
         law, solves = bem_law(name, contact, [f * d_ref for f in DELTA_FACTORS], results, b_over_h=B_OVER_H, span=SPAN)
         pts = point_records(name, bearing, contact, solves)
         points += pts

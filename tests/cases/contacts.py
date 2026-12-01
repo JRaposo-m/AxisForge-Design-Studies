@@ -12,11 +12,10 @@ import pytest
 from slippy_bridge.contact.core.contact import Contact, SweptCircleBody
 from slippy_bridge.contact.core.machine_elements.bearings import DeepGrooveBallContact
 from slippy_bridge.contact.core.machine_elements.gears import CylindricalGearContact
-from slippy_bridge.contact.results.hertz import HertzResult
-from slippy_bridge.contact.solvers.hertz import hertz
 
 from cases import ball_6210 as case_6210, fzg_gears
-from studies.methods.l100_dry_contact import Grid, solve
+from studies.methods.l100_dry_contact import Grid, hertz, solve
+from studies.methods.l100_dry_contact.hertz_tools import ContactHertz
 
 STEEL = dict(E=210e9, nu=0.3)                      # [Pa], [-]
 MM = 1e-3                                          # [m/mm]
@@ -34,6 +33,11 @@ _T1, _T2, _ANGLE = (5 * MM, 20 * MM), (8 * MM, 30 * MM), 0.3
 
 
 _BALL, _FLAT = dict(r=5 * MM, **STEEL), dict(r=math.inf, **STEEL)
+_INNER, _OUTER = (28.65 * MM, -6.604 * MM), (-41.35 * MM, -6.604 * MM)       # 6210 raceways (BR1 section 5)
+# pairs of body radii and the angle between them: the gap curvature cases
+_GAP_CASES = [((_T1, _T2), _ANGLE), ((_T1, _T2), -1.2), ((6.35 * MM, _INNER), 0.0),
+              (((10 * MM, math.inf), (10 * MM, math.inf)), math.pi / 4),
+              (((10 * MM, math.inf), (12 * MM, math.inf)), 0.3)]
 
 
 CONTACT = dict(e1=210000.0, e2=210000.0, nu1=0.3, nu2=0.3)          # AxisForge steel [MPa], [-]
@@ -65,23 +69,25 @@ def _angular(alpha_0_deg=25.0, **kw):
                     Z=15, alpha_0_deg=alpha_0_deg, **kw)
 
 
-def _ellipse(a_mm, b_mm, psi=0.0):
-    """A HertzResult with only the ellipse that sizes the grid set (mm -> m; a = inf for a line); the other
-    values are placeholders, Grid.around does not read them."""
-    line = math.isinf(a_mm)
-    return HertzResult(p0=1.0, a=a_mm * MM, b=b_mm * MM, psi=psi, delta=math.nan, b_over_a=0.0 if line else b_mm / a_mm,
-                       E_star=1.0, size_ratio=0.0, valid=True, line=line)
-
-
 def _hertz(a, b, psi=0.0, line=False, p0=1e9):
-    return HertzResult(p0=p0, a=a, b=b, psi=psi, delta=math.nan if line else 1e-6, b_over_a=0.0 if line else b / a,
-                       E_star=115e9, size_ratio=0.05, valid=True, line=line)
+    """A ContactHertz filled by hand: the ellipse (``a``, ``b`` [m], ``psi``), ``p0`` [Pa] and the validity are set;
+    the other r101 fields are placeholders that the grid, the record and the field functions do not read."""
+    return ContactHertz(shape="line" if line else "elliptical", a_m=a, b_m=b, p0_Pa=p0, pm_Pa=math.nan,
+                        delta_m=math.nan if line else 1e-6, area_m2=None, E_star_Pa=115e9, Rx_rel_m=math.nan,
+                        Ry_rel_m=math.nan, R_e_m=math.nan, alpha_rad=0.0, beta_rad=0.0, k_n_N_per_m=None,
+                        validity=None, raw={}, psi=psi, line=line, size_ratio=0.05, valid=True, reason="",
+                        ends_over_b={})
+
+
+def _ellipse(a_mm, b_mm, psi=0.0):
+    """The ellipse that sizes a grid, in mm (a = inf for a line): :func:`_hertz` with p0 = 1 Pa."""
+    return _hertz(a_mm * MM, b_mm * MM, psi, line=math.isinf(a_mm), p0=1.0)
 
 
 def _bem(contact, tmp_path, *, use_frequency_domain=True, solve_kwargs=None, **around):
     """Hertz once, the grid around it, and the static BEM solve with that Hertz (SlipPY files to tmp_path)."""
     pytest.importorskip("pyfftw", reason="SlipPY plan_convolve needs pyfftw (R-128)")
-    hz = hertz(contact)
+    hz = hertz(contact, contact.load, (contact.body1, contact.body2))
     return solve(contact, Grid.around(contact, hz, **around), tmp_path, hertz_result=hz,
                  use_frequency_domain=use_frequency_domain, **(solve_kwargs or {}))
 

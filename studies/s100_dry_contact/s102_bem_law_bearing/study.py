@@ -12,9 +12,9 @@ from pathlib import Path
 
 import numpy as np
 from axisforge.outputs._format import write_records_csv
-from slippy_bridge.contact import hertz
 from slippy_bridge.contact.core.machine_elements.bearings import DeepGrooveBallContact
 
+from studies.methods.l100_dry_contact import hertz
 from studies.outputs.common.plots import convergence
 from studies.outputs.l000_axisforge.plots import bearing_loads as plots
 from studies.s000_axisforge.s001_bearing_clearance_and_contact_angle import (load_node, loaded_zone, records,
@@ -36,12 +36,13 @@ def _bem_series(bearing, Q_max, alpha, key, results, law_rows):
     pair = {}
     for race in ("inner", "outer"):
         (c,) = DeepGrooveBallContact.from_bearing(bearing, load=Q_max, alpha=alpha, races=(race,))
-        law, solves = bem_law(f"{key} {race}", c, [f * hertz(c).delta for f in LAW_DELTA_FACTORS], results)
+        delta_H = hertz(c, c.load, (c.body1, c.body2)).delta_m
+        law, solves = bem_law(f"{key} {race}", c, [f * delta_H for f in LAW_DELTA_FACTORS], results)
         pair[race] = law
         law_rows += [{"law": key, "race": race, "alpha_deg": math.degrees(alpha), "delta_m": d, "Q_bem_N": r.load_found,
                       "Q_hertz_N": r.contact.load, "Q_ratio": r.load_found / r.contact.load,
                       "Q_law_N": float(law.Q(d)), "converged": r.converged, "edge_clear": r.edge_clear,
-                      "b_over_h": hz.b / r.grid.h, "c_per_m": law.c_per_m, "fit_rms": law.fit_rms}
+                      "b_over_h": hz.b_m / r.grid.h, "c_per_m": law.c_per_m, "fit_rms": law.fit_rms}
                      for d, r, hz, _ in solves]
     ball = series_law(key, pair["inner"], pair["outer"])
     law_rows.append({"law": key, "race": "ball series", "alpha_deg": math.degrees(alpha), "c_per_m": ball.c_per_m,

@@ -19,9 +19,9 @@ from __future__ import annotations
 import math
 
 from scipy.optimize import brentq
-from slippy_bridge.contact import hertz
 from slippy_bridge.contact.core.machine_elements.gears import CylindricalGearContact
 
+from studies.methods.l100_dry_contact import hertz
 # OPEN R5-110 (R2-02 pattern): the FZG pair, torque table and assumptions are v107's, imported
 from studies.references.v_numerical.v100_dry_contact.v107_fzg_contact_path.construction import (DRIVER, E_MPA, FAMILY, NU, PAIRS,
                                                                         WHEEL_TORQUE_NM, build_pair)
@@ -83,7 +83,7 @@ def contacts_near_end(system: dict, end: str, targets=TARGET_D_OVER_B) -> list:
 
     def ratio(offset_mm, target):
         c = contact_at(system, g_end + inward * offset_mm, "probe")
-        return edge_of(c, end)["d_end_m"] / hertz(c).b - target
+        return edge_of(c, end)["d_end_m"] / hertz(c, c.load, (c.body1, c.body2)).b_m - target
 
     out = []
     for t in targets:

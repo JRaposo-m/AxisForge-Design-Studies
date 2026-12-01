@@ -1,7 +1,8 @@
 """Fast tests of v104: the systems, one discretisation record, the domain independence of the spatial kernel."""
 import math
 
-from slippy_bridge.contact import hertz
+
+from studies.methods.l100_dry_contact import hertz
 
 from studies.references.v_numerical.v100_dry_contact.v104_bem_discretisation import check, literature, systems
 from studies.references.v_numerical.v100_dry_contact.v104_bem_discretisation.study import _solve
@@ -15,7 +16,8 @@ def test_the_systems_are_a_circle_and_an_ellipse_on_the_grid_lines():
 
 def test_one_record_and_the_spatial_kernel_does_not_see_the_domain(tmp_path):
     circle = systems()[0]
-    small, large = (check(_solve(circle, hertz(circle), 8.0, span, False, tmp_path)) for span in (1.25, 4.0))
+    hz = hertz(circle, circle.load, (circle.body1, circle.body2))
+    small, large = (check(_solve(circle, hz, 8.0, span, False, tmp_path)) for span in (1.25, 4.0))
     assert small["kernel"] == "spatial" and 8.0 <= small["b_over_h"] < 16.0
     for key in ("err_delta", "err_p0", "eps_r", "eps_p", "err_area_fit"):
         assert math.isfinite(small[key])

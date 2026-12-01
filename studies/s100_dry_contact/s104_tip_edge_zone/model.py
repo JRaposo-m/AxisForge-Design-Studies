@@ -27,9 +27,8 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from slippy_bridge.contact import hertz
 
-from studies.methods.l100_dry_contact import Grid, solve
+from studies.methods.l100_dry_contact import Grid, hertz, solve
 
 from numerical_solvers import RichardsonOptions, richardson
 
@@ -99,7 +98,7 @@ def measures(result, x_edge_m: float, b_m: float) -> dict:
     i_max = int(np.argmax(p))
     return {"w_N_per_m": w_N_per_m, "x_c_over_b": away * x_c_m / b_m, "b_eq_over_b": b_eq / b_m,
             "p_m_over_p_m_H": b_m / b_eq, "edge_share": float(p[near].sum() * h / w_N_per_m),
-            "p0_over_p0_H": float(p[i_max]) / result.hertz.p0,
+            "p0_over_p0_H": float(p[i_max]) / result.hertz.p0_Pa,
             "singular": bool(abs(x[i_max] - x_edge_m) <= 1.5 * h), "d_end_nodes": abs(x_edge_m) / h}
 
 
@@ -119,16 +118,16 @@ def grid_series(contact, x_edge_m: float, output_dir, *, b_over_h=B_OVER_H, span
     per-level records (measures, grid, solver flags), the Richardson summary per metric (status, observed order
     ``p``, extrapolated value, ``GCI_fine``, the fine - medium change) and the finest result.
     """
-    hertz_ref = hertz(contact)
-    span_x = span_for(hertz_ref.b, max(b_over_h)) if span_x is None else span_x
+    hertz_ref = hertz(contact, contact.load, (contact.body1, contact.body2))
+    span_x = span_for(hertz_ref.b_m, max(b_over_h)) if span_x is None else span_x
     levels, results = [], {}
     for b_over_h_asked in b_over_h:
-        grid = Grid.around(contact, hertz_ref, h=hertz_ref.b / b_over_h_asked, span_x=span_x, n_y_line=N_Y)
+        grid = Grid.around(contact, hertz_ref, h=hertz_ref.b_m / b_over_h_asked, span_x=span_x, n_y_line=N_Y)
         levels.append(grid.h)
         results[grid.h] = solve(contact, grid, output_dir, hertz_result=hertz_ref, use_frequency_domain=True)
 
     def evaluate(h):
-        return {k: measures(results[h], x_edge_m, hertz_ref.b)[k] for k in METRICS}
+        return {k: measures(results[h], x_edge_m, hertz_ref.b_m)[k] for k in METRICS}
 
     richardson_result = richardson(evaluate, levels, options=RichardsonOptions(kind="size", flat_atol=0.0,
                                                                                max_p=MAX_P, stop_when_converged=False),
@@ -136,11 +135,11 @@ def grid_series(contact, x_edge_m: float, output_dir, *, b_over_h=B_OVER_H, span
     rows = []
     for b_over_h_asked, h in zip(b_over_h, levels):
         r = results[h]
-        M = 2.0 * hertz_ref.b / h
-        rows.append({"label": label, "b_over_h_asked": b_over_h_asked, "h_m": h, "b_over_h": hertz_ref.b / h, "M": M,
+        M = 2.0 * hertz_ref.b_m / h
+        rows.append({"label": label, "b_over_h_asked": b_over_h_asked, "h_m": h, "b_over_h": hertz_ref.b_m / h, "M": M,
                      "n_x": r.grid.X.shape[0], "span_x": span_x, "span_rule_R2_08": 0.23 * M ** 0.75,
                      "converged": r.converged, "load_ok": r.load_ok, "edge_clear": r.edge_clear,
-                     "solve_time_s": r.solve_time, **measures(r, x_edge_m, hertz_ref.b)})
+                     "solve_time_s": r.solve_time, **measures(r, x_edge_m, hertz_ref.b_m)})
     fine, medium = rows[-1], rows[-2]
     summary = {}
     for k in METRICS:

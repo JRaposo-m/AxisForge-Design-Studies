@@ -9,9 +9,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from axisforge.outputs._format import write_records_csv
-from slippy_bridge.contact import hertz
 
-from studies.methods.l100_dry_contact import Grid, solve
+from studies.methods.l100_dry_contact import Grid, hertz, solve
 from studies.outputs.l100_dry_contact.plots import contact as plots
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import pressure_cuts, reference
 
@@ -29,10 +28,10 @@ def run(results=RESULTS, b_over_h=B_OVER_H) -> dict:
     bem, checks, cuts = [], [], []
     for case in literature.cases():
         contact = case.build()
-        hz = hertz(contact)                                    # bridge Hertz: sizes the grid only
+        hz = hertz(contact, contact.load, (contact.body1, contact.body2))     # library Hertz: sizes the grid only
         delta0 = reference(contact, contact.load).delta_m
         for boh in b_over_h:
-            grid = Grid.around(contact, hz, h=hz.b / boh, span_x=SPAN, span_y=SPAN, angle="principal")
+            grid = Grid.around(contact, hz, h=hz.b_m / boh, span_x=SPAN, span_y=SPAN, angle="principal")
             r = solve(contact, grid, results / "slippy", hertz_result=hz, use_frequency_domain=False,
                       interference=delta0)
             alpha = contact.kappa_max / contact.kappa_min

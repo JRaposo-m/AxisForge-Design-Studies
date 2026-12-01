@@ -3,8 +3,8 @@ import math
 
 import numpy as np
 import pytest
-from slippy_bridge.contact import hertz
 
+from studies.methods.l100_dry_contact import hertz
 from studies.s100_dry_contact.s101_bem_ball_raceway_law import (BemLaw, contacts, fit_law, fit_power_law,
                                                                solve_at_approach)
 
@@ -45,7 +45,7 @@ def test_fit_law_recovers_the_ratio_slope():
 def test_small_approach_meets_hertz_on_a_coarse_grid(built, tmp_path):
     """delta = 0.05 delta_H(Q_ref), a/r_g about 0.07, b/h asked 8 (fast): the load within 1 % of Hertz."""
     _, _, c = built["6210 outer"]
-    d = 0.05 * hertz(c).delta
+    d = 0.05 * hertz(c, c.load, (c.body1, c.body2)).delta_m
     r, hz, _ = solve_at_approach(c, d, tmp_path, b_over_h=8.0)
     assert r.converged and r.edge_clear
     assert r.load_found / r.contact.load == pytest.approx(1.0, abs=0.01)
