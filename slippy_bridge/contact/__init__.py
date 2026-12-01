@@ -3,10 +3,11 @@
     core       the problem, no SlipPY: Body (abstract), SweptCircleBody, Contact (checks, relative curvatures, psi, E*),
                Kinematics (sub-model data); machine_elements: bearings and gears (InvoluteFlank) from AxisForge
     results    data only: HertzResult
-    solvers    computation with SlipPY: hertz, subsurface_stress (a given pressure)
+    solvers    computation with SlipPY: hertz
 
 The grid, the SlipPY surfaces and the static solve with its record are in ``studies/methods/l100_dry_contact``
-(``Grid``, ``surface_pair``, ``solve``, ``StaticResult``; G1 of the no-bridge change, José 2026-12-01).
+(``Grid``, ``surface_pair``, ``solve``, ``StaticResult``; G1 of the no-bridge change, José 2026-12-01). The
+subsurface stress of a given pressure is ``slippy.jose.stresses.subsurface_stress`` (G2).
 
 Rough surfaces: no bridge code; SlipPY's surface classes are used as they are (``studies/methods/README.md``
 section 3, José 2026-11-29).
@@ -23,9 +24,8 @@ from .core.machine_elements.gears import CylindricalGearContact, GearContact, In
 from .core.submodels import Kinematics
 from .results.hertz import HertzResult
 from .solvers.hertz import hertz
-from .solvers.static import STRESS_COMPONENTS, subsurface_stress
 
 __all__ = ["Body", "SweptCircleBody", "Contact", "Kinematics",
            "BearingContact", "DeepGrooveBallContact", "AngularContactBallContact", "CylindricalRollerContact",
            "InvoluteFlank", "GearContact", "CylindricalGearContact",
-           "HertzResult", "hertz", "subsurface_stress", "STRESS_COMPONENTS"]
+           "HertzResult", "hertz"]

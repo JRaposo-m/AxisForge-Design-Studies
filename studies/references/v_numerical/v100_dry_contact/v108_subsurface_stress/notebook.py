@@ -16,7 +16,7 @@
 # # v108 subsurface stress: numerical superposition against the closed forms
 #
 # **Question.** Does the subsurface stress field computed from a surface pressure on a grid (SlipPY's Love kernels,
-# one convolution per depth, `slippy_bridge.contact.subsurface_stress`) reproduce the closed forms: Love's uniform
+# one convolution per depth, `slippy.jose.stresses.subsurface_stress`) reproduce the closed forms: Love's uniform
 # rectangle (r102), the Hertz circle axis and line field (r101, Johnson 1985), Love's uniform circle (Love 1929)?
 #
 # **Systems.** Prescribed pressures (not solved): one loaded cell; the exact Hertz pressure of a 12.7 mm steel ball

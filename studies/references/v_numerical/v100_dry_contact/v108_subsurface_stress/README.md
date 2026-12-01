@@ -2,9 +2,9 @@
 
 ## 1. Question
 Does the subsurface stress field computed from a surface pressure given on a grid reproduce the closed forms?
-The numerical path is `slippy_bridge.contact.solvers.static.subsurface_stress`: SlipPY's Love 1929 kernels for a
+The numerical path is `slippy.jose.stresses.subsurface_stress` (SlipPY axis names; v108 keeps its own, `check.SLIPPY_COMPONENT`): SlipPY's Love 1929 kernels for a
 uniform pressure on one cell (`normal_conv_kernels`), one zero-padded convolution per depth, the six components
-on the bridge axes, principal stresses, `tau_max = (s1 - s3)/2`, von Mises. One validation: **numerical
+on v108's axes (x = array axis 0, rolling), principal stresses, `tau_max = (s1 - s3)/2`, von Mises. One validation: **numerical
 superposition vs the analytical stress references r101 (Hertz fields) and r102 (Love patch)** (José 2026-11-29;
 plan `80_Inbox/2026-11-29/references_restructure_plan/boussinesq_spec.md`). v108 is the number the catalogue gave
 subsurface (`studies_proposals_2026-10-27`, its judge then called "r08": now r101 and r102). Normal pressure only:
@@ -22,7 +22,7 @@ Rows: `literature/published/love1929_test_data.csv` (copied unchanged from the v
 
 ## 3. Model
 Prescribed pressures, not BEM solves (v101-v104 test the contact solve; v108 the stress superposition only),
-`construction.py`, SI units, bridge axes (x = array axis 0, rolling):
+`construction.py`, SI units, v108's axes (x = array axis 0, rolling):
 - **one cell**: p = 1 on the centre cell of a 9 x 9 grid, `d0 = d1` (K1) and `d0/d1` = 2, 0.5 (K2);
 - **Hertz circle**: 12.7 mm steel ball on a steel flat, 500 N (E 210 GPa, nu 0.3; r101 `hertz`: a 0.2743 mm,
   p0 3.173 GPa), the exact `p0 sqrt(1 - r^2/a^2)` on the nodes (a node on the axis), `a/d` 8, 16, 32, 64 (H1, S1);
@@ -98,7 +98,7 @@ equal to the 3-D one on the axis (9.83e8 Pa vs 9.82e8 Pa); tau_xz is odd in x in
 
 ## 9. Depends on
 r101 (`hertz`, `line_stresses`, `sphere_axis_stresses`), r102 (`patch_stresses`), v101 (`LiteratureCase`),
-`slippy_bridge.contact.subsurface_stress` (SlipPY `normal_conv_kernels`), `numerical_solvers.richardson_triple`,
+`slippy.jose.stresses.subsurface_stress` (SlipPY `normal_conv_kernels`), `numerical_solvers.richardson_triple`,
 `studies/outputs` (`relative_errors`, `stress_section`). SlipPY `review-fixes-sr1` e68f95d (read only).
 Not covered: tangential traction (T1), Hamilton 1983 off-axis circle (H3), BEM pressures (a solved contact; a
 study passes `StaticResult.p` to `subsurface_stress`).

@@ -12,11 +12,10 @@ import numpy as np
 
 from axisforge.outputs._format import write_records_csv
 from numerical_solvers import richardson_triple
-from slippy_bridge.contact import subsurface_stress
 from studies.outputs.l100_dry_contact.plots import contact as plots
 from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import line_stresses
 
-from .check import A_OVER_D_JUDGED, check
+from .check import A_OVER_D_JUDGED, check, numerical_field
 from .construction import hertz_circle, hertz_line, one_cell, uniform_circle
 
 RESULTS = Path(__file__).resolve().parent / "results"
@@ -30,7 +29,7 @@ def section_records(b_over_d: float = A_OVER_D_JUDGED) -> dict[str, list[dict]]:
     """Line section at mid-length, |x| <= 2 b, z <= 2 b: closed form and numerical, per component / p0."""
     s = hertz_line(b_over_d)
     z = np.linspace(0.02, 2.0, 60) * s.a
-    f = subsurface_stress(s.p, s.d0, s.d1, z, s.nu, components=("tau_max", "xz"), section=(1, s.c1))
+    f = numerical_field(s, z, ("tau_max", "xz"), section=(1, s.c1))
     X, Z = np.meshgrid(s.x(), z)
     ref = line_stresses(s.hertz, X, Z, s.nu)
     return {k: [{"x_over_a": float(X[i, j] / s.a), "z_over_a": float(Z[i, j] / s.a),

@@ -80,7 +80,7 @@ contact area from `contact_nodes`, not from `loads_z > 0`.
 - A step with a sub-model: SRF-06 makes the data check raise; use `model.solve(skip_data_check=True)` and say so.
 - Set `NUMBA_CACHE_DIR` before importing slippy if the SlipPY tree must stay clean (SR1b-O5).
 - Do not use the `SubsurfaceStress` sub-model (R-727, Q-03); subsurface fields come from
-  `slippy_bridge.contact.solvers.static.subsurface_stress` (verified by v108).
+  `slippy.jose.stresses.subsurface_stress` (verified by v108).
 - Record the SlipPY commit of every run (`review-fixes-sr1` is not merged into `local-fixes` yet).
 
 ### SlipPY pitfalls on `review-fixes-sr1` (e68f95d)
@@ -147,8 +147,8 @@ A pitfall that a wrong call hits silently has a check in code; one that raises l
 | G13 | `hertz_full` fails below `kappa_min/kappa_max = 1.3e-5` | no: raises | bridge `Contact` (until G5) |
 | G14 | `nu = 0.5` not checked by `Elastic` | yes | bridge `Body` (until G5) |
 | G15 | frequency-domain kernel: images of the load (R-509), error not monotonic in the domain | yes | `margin_ok` of `solve` (grid x only); `test_short_domain_is_flagged`; section 4 |
-| G16 | `SubsurfaceStress` sub-model: `dx = dy`, holds every depth (R-727) | partly | not used: bridge `subsurface_stress` (until G2) |
-| G17 | stress axis map (SlipPY `'x'` = array axis 1) | yes | bridge `subsurface_stress`, `_SLIPPY_KEY` (until G2) |
+| G16 | `SubsurfaceStress` sub-model: `dx = dy`, holds every depth (R-727) | partly | not used: `slippy.jose.stresses.subsurface_stress` (`slippy/jose/README.md`; verified by v108) |
+| G17 | stress axis map (SlipPY `'x'` = array axis 1) | yes | `slippy.jose.stresses` uses SlipPY names; a case with other axes maps them in one named place (v108 `check.SLIPPY_COMPONENT`) |
 | G18 | threshold of a loaded node in the measures (R-889) | - | `THRESHOLD_REL` in `static.py`; `test_measure_on_the_hertz_field_along_psi` |
 | E1-E13 | EHL: spacing not compared, `p_h` / `eta_0` consistency, `converged` flag, axis-1 periodicity, edge P = 0 domain, stale defaults, `nd_interference` | mostly yes | not yet: no `l300` code (lubrication plan run) |
 
