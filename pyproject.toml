@@ -20,10 +20,10 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest", "jupytext"]
 
-# The bridge, the numerical solvers and the studies are packages: a case is imported as
+# The numerical solvers and the studies are packages: a case is imported as
 # studies.<level>.<case> (D-0036).
 [tool.setuptools.packages.find]
-include = ["numerical_solvers*", "slippy_bridge*", "studies*"]
+include = ["numerical_solvers*", "studies*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "numerical_solvers", "studies"]

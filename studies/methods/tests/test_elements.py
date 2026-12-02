@@ -387,6 +387,13 @@ def test_gear_contacts_refuses_another_family():
         gear_contacts(pair, driver="gear1", load=1e5)
 
 
+def test_bearing_contacts_refuses_another_family():
+    """A bearing family the library has no element contact for (thrust, self-aligning, multi-row) is refused by name."""
+    bearing = SimpleNamespace(family=SimpleNamespace(), label="other", designation=None)
+    with pytest.raises(TypeError, match="takes a deep groove"):
+        bearing_contacts(bearing, load=1.0)
+
+
 # ---- FZG C40 load ratios (Hertz of the library contacts) -------------------------------------------------------
 
 def _fzg_p_H_MPa(cc, pair, stage, points):

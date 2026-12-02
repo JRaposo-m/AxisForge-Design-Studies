@@ -8,20 +8,21 @@ Every case package imports, and the layer law holds where an import test can see
   outputs) and only NumPy, SciPy and the standard library, plus the library functions of ``R_VERIFIED``:
   analytical formulas José verified, one entry per function with the date. Relative imports only inside the
   case. The case tests may import the case package itself.
-- ``slippy_bridge`` imports nothing from ``studies``.
+- ``slippy_bridge`` no longer exists (removed in G5 of the no-bridge change): nothing imports it.
 - ``studies/methods`` (the function library, D2) imports no case, except r101 from
   ``l100_dry_contact/hertz_tools.py`` (D6: the one wrapper ``hertz(contact, load, materials)``, so no further s
   case needs ``S_USES_R`` for Hertz). An r imports no ``methods`` (rule 13 above). v and s cases may import it.
 - ``numerical_solvers`` imports only NumPy, SciPy, the standard library and, relatively, its own subpackage
   (its tests also pytest and ``numerical_solvers``); its public names are unique, none a subpackage name;
-  never ``studies``, ``slippy_bridge``, SlipPY or AxisForge (the port cross-checks reach AxisForge through
-  ``pytest.importorskip``, not an import statement). ``studies`` and ``slippy_bridge`` may import it; an r
+  never ``studies``, SlipPY or AxisForge (the port cross-checks reach AxisForge through
+  ``pytest.importorskip``, not an import statement). ``studies`` may import it; an r
   may not (rule 13: ``numerical_solvers`` is neither in ``ALLOWED_IN_R`` nor in ``R_VERIFIED``).
 """
 from __future__ import annotations
 
 import ast
 import importlib
+import importlib.util
 import pathlib
 import sys
 
@@ -32,7 +33,7 @@ STUDIES = ROOT / "studies"
 R_LEVEL = STUDIES / "references" / "r_analytical"
 V_LEVEL = STUDIES / "references" / "v_numerical"
 ALLOWED_IN_R = {"numpy", "scipy", "__future__"} | set(sys.stdlib_module_names)
-LIBRARIES = {"axisforge", "slippy", "slippy_bridge"}
+LIBRARIES = {"axisforge", "slippy"}
 METHODS = STUDIES / "methods"
 # D6 (José 2026-12-01 00:45): the one methods -> r edge, keyed by the module path below studies/methods
 METHODS_USES_R = {"l100_dry_contact/hertz_tools.py": {"r101_hertz_contact"}}
@@ -158,7 +159,11 @@ def test_numerical_solvers_public_names_unique_and_not_subpackage_names():
         f"numerical_solvers.__all__ {names}: names unique and none equal to a subpackage {sorted(subs)}")
 
 
-def test_the_bridge_imports_nothing_from_studies():
-    bad = [f"{p.relative_to(ROOT).as_posix()}:{line}" for p in sorted((ROOT / "slippy_bridge").rglob("*.py"))
-           for name, _, line, _ in _imports(p) if name == "studies"]
-    assert not bad
+def test_the_bridge_is_gone():
+    """G5: the AxisForge -> SlipPY link is ``studies/methods`` plus AxisForge's own contact geometry; no package
+    ``slippy_bridge`` is importable and no module of the repository imports one."""
+    assert importlib.util.find_spec("slippy_bridge") is None
+    bad = [f"{p.relative_to(ROOT).as_posix()}:{line}"
+           for top in ("studies", "numerical_solvers", "tests") for p in sorted((ROOT / top).rglob("*.py"))
+           for name, _, line, _ in _imports(p) if name == "slippy_bridge"]
+    assert not bad, bad

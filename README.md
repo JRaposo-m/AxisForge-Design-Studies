@@ -14,8 +14,7 @@ layer between the reader and the library being proven.
 
 ```
 references/     closed-form solutions — the independent judges (beams; Hertz, planned)
-slippy_bridge/  the only AxisForge -> SlipPY link: contact cases from AxisForge bearings, surfaces
-    contact/README_rough_surfaces.md: no rough-surface code; SlipPY surfaces used as they are.
+studies/methods/ the AxisForge -> SlipPY function library (no `slippy_bridge`: removed in the no-bridge change, G5)
 validation/     AxisForge vs a known answer, criteria fixed before running
     _support/     reports, figures, convergence adapters — for the validation cases only
     shafts/  bearings/  gears/
@@ -41,10 +40,9 @@ never shared between folders.
 | Folder | May import from this repository |
 |---|---|
 | `references` | nothing |
-| `slippy_bridge` | nothing from this repository (imports axisforge and slippy) |
-| `validation/<case>` | `references`, `validation._support`, `slippy_bridge`, its own files |
-| `examples/<topic>` | `references`, `slippy_bridge`, its own files |
-| `studies/<study>` | `references`, `slippy_bridge`, its own files |
+| `validation/<case>` | `references`, `validation._support`, its own files |
+| `examples/<topic>` | `references`, its own files |
+| `studies/<study>` | `references`, `studies.methods`, its own files |
 
 No case or study imports another. Checked on every vault sync
 (`tools/vault_sync.py`) in the `axisforge-design-studies` vault.
@@ -92,7 +90,7 @@ jupytext keeps them in sync. The `.py` is the one to review in diffs.
 
 ## History
 
-- 2026-09-18/19 — repository created with two bridges (`axisforge_bridge`, `slippy_bridge`).
+- 2026-09-18/19 — repository created with two bridges (`axisforge_bridge`, `slippy_bridge`; both gone, `slippy_bridge` removed 2026-12-02).
 - 2026-10-06 (morning) — bridges reorganised (`common/`, shared construction helpers).
 - 2026-10-06 (evening) — bridges removed: a repository of validation cases,
   examples and studies, each building its own system. Reasoning in the project

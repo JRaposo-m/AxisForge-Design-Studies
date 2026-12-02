@@ -8,10 +8,10 @@ Work on `main` (secondary was fast-forwarded into it on 2026-10-10). One branch 
 
 ## Where things go
 - `references/` closed-form judges (imports nothing from this repo).
-- `slippy_bridge/` the ONLY place that joins AxisForge to SlipPY (D-0019): `contact/` (base, elements/
-  bearings|gears, reference, smooth, rough, static_step, outputs), `lubrication/` later. Studies and
-  validation cases import SlipPY things from here and only give inputs. Rolling = array axis 0;
-  AxisForge radii are converted here (outer raceway sign), AxisForge itself is not changed.
+- `studies/methods/` the function library that joins AxisForge to SlipPY (`l100_dry_contact`: elements,
+  hertz_tools, grid, surfaces, static; no-bridge change, G5; `slippy_bridge/` is gone). Contact geometry is
+  AxisForge's own (`contact_surfaces`, `flank_surfaces`, `Contact`, mm); the one SI conversion is `MM` in
+  the library. Studies and cases import from here and only give inputs. Rolling = array axis 0.
 - `validation/<case>/` known answer, criteria fixed before running; may use `references`,
   `validation._support`, its own files.
 - `studies/<family>/<study>/` open questions; may use `references`, its own files and the family's
@@ -25,9 +25,9 @@ Work on `main` (secondary was fast-forwarded into it on 2026-10-10). One branch 
 This repository builds on two libraries; most helpers already exist there.
 - Records, tables, CSV: `axisforge.outputs._format` (`write_records_csv`, `read_records_csv`,
   `format_table`, `format_key_values`, `union_fields`) and `axisforge.outputs.construction|solvers`.
-- Contact geometry, surfaces, static step, Hertz on bridge axes: `slippy_bridge.contact`.
+- Contact elements, surfaces, static step, Hertz: `studies.methods.l100_dry_contact`.
 - Hertz reference: `slippy.contact.hertz.hertz_full` (local fixes in SlipPY `local-fixes`), through
-  `slippy_bridge.contact.reference`.
+  `studies.methods.l100_dry_contact.hertz`.
 - Figure appearance: `style/axisforge.mplstyle` via `plt.style.use(...)`; no hand-written styling
   functions.
 - Solving: call AxisForge solvers directly; a study does not wrap them in its own solver layer.

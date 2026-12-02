@@ -65,10 +65,10 @@ dirty tree never fills it).
 | from \ to | r | v | s (lower number or lower level) | `studies/outputs` | libraries |
 |---|---|---|---|---|---|
 | r | never another case | never | never | never | only functions in `R_VERIFIED` (today r101 -> `slippy.contact.hertz.hertz_full`, verified 2026-10-27 (size, pressure) and 2026-11-29 (stress closures)); NumPy, SciPy, stdlib; an r is a leaf: any v or s level may use it (amendment 2026-11-29 (c)) |
-| v | yes (its `check` calls the matching r) | no other v | no | `common` + `l<M>` for M <= its level | AxisForge, SlipPY, `slippy_bridge` |
+| v | yes (its `check` calls the matching r) | no other v | no | `common` + `l<M>` for M <= its level | AxisForge, SlipPY |
 | s | **no**, except an r that is the model studied, listed in `S_USES_R` with reason and date (today s001 -> r101, r002, 2026-11-27) | public API (`__init__`) of any v | public API of a lower-numbered s, own or lower level | same as v | same as v |
 - Never the `study.py`, tests or results of another case; no cycles (D-0036 item 4).
-- `slippy_bridge` and `numerical_solvers` import nothing from `studies` (`tests/test_imports.py`).
+- `numerical_solvers` imports nothing from `studies` (`tests/test_imports.py`); `slippy_bridge` no longer exists.
 - The exception (option C of `80_Inbox/2026-11-27/s001_restructure_plan/layer_law.md`) needs: an `S_USES_R` entry, the
   reason in the case README section "Depends on", José's date. Option B (the judge through v003) is a later phase.
   The amendments of D-0036 item 4 and amendment item 6 are still to be written (D-0043 update item 7): **open as
