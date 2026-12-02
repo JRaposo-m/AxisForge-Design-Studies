@@ -22,9 +22,7 @@ import math
 from pathlib import Path
 
 from axisforge.outputs._format import read_records_csv
-from slippy_bridge.contact import SweptCircleBody
-
-from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import PointContact
+from studies.methods.l100_dry_contact import ElementContact, contact_of
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point.construction import E_STEEL, NU_STEEL
 
 __all__ = ["crossed_cylinders", "table5", "published_rows", "ALPHAS", "R_CYLINDER", "LOAD_CYLINDERS", "PUBLISHED",
@@ -41,16 +39,15 @@ CM, N_PER_CM2 = 1e-2, 1e4                            # cm -> m, N/cm^2 -> Pa (th
 _NU_HB = 0.3             # Poisson's ratio taken for Table 5 (only E' printed)
 
 
-def crossed_cylinders(alpha: float, *, R: float = R_CYLINDER, load: float = LOAD_CYLINDERS) -> PointContact:
+def crossed_cylinders(alpha: float, *, R: float = R_CYLINDER, load: float = LOAD_CYLINDERS) -> ElementContact:
     """Two steel cylinders of radius ``R`` [m] crossed so that ``R_y/R_x = alpha``, unsolved.
 
     Body 1 is curved along bridge x (axis along y); body 2 the same cylinder turned by
     ``theta = arccos((alpha - 1)/(alpha + 1))`` (90 deg at alpha 1: a sphere of radius R on a flat).
     """
     theta = math.acos((alpha - 1.0) / (alpha + 1.0))
-    body = {"r": (R, math.inf), "E": E_STEEL, "nu": NU_STEEL}
-    return PointContact(body1=SweptCircleBody(**body), body2=SweptCircleBody(**body), load=load, angle=theta,
-                        label=f"crossed_cylinders_alpha{alpha:g}")
+    return contact_of((R, math.inf), (R, math.inf), load, E=E_STEEL, nu=NU_STEEL, angle=theta,
+                      label=f"crossed_cylinders_alpha{alpha:g}")
 
 
 def published_rows(source: str = "HamrockBrewe1983") -> list[dict]:
@@ -65,7 +62,7 @@ def published_rows(source: str = "HamrockBrewe1983") -> list[dict]:
     return read_records_csv(_WORKED[source][0], text_fields=("value",))
 
 
-def table5(source: str = "HamrockBrewe1983") -> dict[str, PointContact]:
+def table5(source: str = "HamrockBrewe1983") -> dict[str, ElementContact]:
     """The three worked contacts by application name, unsolved (an empty radius is printed infinity).
 
     Parameters
@@ -77,7 +74,7 @@ def table5(source: str = "HamrockBrewe1983") -> dict[str, PointContact]:
 
     Returns
     -------
-    dict of str to PointContact
+    dict of str to ElementContact
         ``"wheel on rail"``, ``"ball on plane"``, ``"ball-outer-ring contact"``: SI (m, N, Pa).
     """
     rows = [r for r in published_rows(source) if r["location"] == _WORKED[source][1]]
@@ -91,7 +88,6 @@ def table5(source: str = "HamrockBrewe1983") -> dict[str, PointContact]:
         def radius(symbol):
             return math.inf if mine[symbol] == "" else float(mine[symbol]) * CM
 
-        out[app] = PointContact(body1=SweptCircleBody(r=(radius("r_ax"), radius("r_ay")), E=E, nu=_NU_HB),
-                                body2=SweptCircleBody(r=(radius("r_bx"), radius("r_by")), E=E, nu=_NU_HB),
-                                load=float(mine["F"]), label=app.replace(" ", "_").replace("-", "_"))
+        out[app] = contact_of((radius("r_ax"), radius("r_ay")), (radius("r_bx"), radius("r_by")), float(mine["F"]),
+                              E=E, nu=_NU_HB, label=app.replace(" ", "_").replace("-", "_"))
     return out

@@ -18,7 +18,7 @@ from axisforge.solvers.machine_elements.bearings.load_distribution.iso_16281.con
 from axisforge.solvers.machine_elements.gears.contact import contact_inputs, load_sharing  # noqa: E402
 
 from cases import ball_6210 as case_6210, fzg_gears  # noqa: E402  (tests/ is on the pytest pythonpath)
-from cases.contacts import (MM, STEEL, _6210_contacts, _ANGLE, _GAP_CASES, _INNER, _OUTER,  # noqa: E402, F401
+from cases.bridge_contacts import (MM, STEEL, _6210_contacts, _ANGLE, _GAP_CASES, _INNER, _OUTER,  # noqa: E402, F401
                             _angular, _BALL, _bearing, _FLAT, _gear_pair, _Line, _point, _Point, _T1, _T2,
                             _TEST_STEEL, fzg_c40, fzg_h501, h501_C, roller_10)
 
@@ -27,7 +27,16 @@ from slippy_bridge.contact.core.machine_elements.bearings import (AngularContact
                                                                   BearingContact, CylindricalRollerContact,
                                                                   DeepGrooveBallContact)
 from slippy_bridge.contact.core.machine_elements.gears import CylindricalGearContact, InvoluteFlank  # noqa: E402
-from studies.methods.l100_dry_contact import hertz  # noqa: E402
+from studies.methods.l100_dry_contact import hertz as _library_hertz  # noqa: E402
+
+
+def hertz(c, load, bodies):
+    """The library's Hertz of a bridge contact (G5a: the library reads AxisForge geometry in mm; the bridge's is in m)."""
+    geometry = SimpleNamespace(kappa_max=c.kappa_max * MM, kappa_min=c.kappa_min * MM, psi=c.psi, line=c.line,
+                               end_distances=lambda: {k.removesuffix("_m") + "_mm": d / MM
+                                                      for k, d in c.end_distances().items()})
+    return _library_hertz(geometry, load, bodies)
+
 
 # ---- Body.profile against the closed forms ----------------------------------------------------
 

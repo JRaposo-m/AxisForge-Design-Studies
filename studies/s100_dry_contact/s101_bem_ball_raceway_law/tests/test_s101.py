@@ -17,9 +17,9 @@ def built():
 def test_contacts_are_the_most_loaded_balls(built):
     assert set(built) == {"6210 inner", "6210 outer", "7210 a40 inner", "7210 a40 outer"}
     _, _, c = built["6210 inner"]
-    assert c.load == pytest.approx(2436.2, abs=0.1) and c.alpha_rad == pytest.approx(0.0, abs=1e-7)
+    assert c.load == pytest.approx(2436.2, abs=0.1) and c.labels["alpha_rad"] == pytest.approx(0.0, abs=1e-7)
     _, _, c = built["7210 a40 outer"]
-    assert math.degrees(c.alpha_rad) == pytest.approx(38.04, abs=0.01)
+    assert math.degrees(c.labels["alpha_rad"]) == pytest.approx(38.04, abs=0.01)
 
 
 def test_fit_recovers_a_hertz_law():
@@ -45,7 +45,7 @@ def test_fit_law_recovers_the_ratio_slope():
 def test_small_approach_meets_hertz_on_a_coarse_grid(built, tmp_path):
     """delta = 0.05 delta_H(Q_ref), a/r_g about 0.07, b/h asked 8 (fast): the load within 1 % of Hertz."""
     _, _, c = built["6210 outer"]
-    d = 0.05 * hertz(c, c.load, (c.body1, c.body2)).delta_m
+    d = 0.05 * hertz(c.geometry, c.load, c.materials).delta_m
     r, hz, _ = solve_at_approach(c, d, tmp_path, b_over_h=8.0)
     assert r.converged and r.edge_clear
     assert r.load_found / r.contact.load == pytest.approx(1.0, abs=0.01)

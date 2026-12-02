@@ -46,8 +46,8 @@ def cases() -> list[LiteratureCase]:
     for app, contact in table5().items():
         mine = [r for r in rows if r["location"] == "Table 5" and r["condition"].startswith(f"application={app};")]
         other = t13[app]
-        if (other.body1.r, other.body2.r, other.body1.E, other.load) != (contact.body1.r, contact.body2.r,
-                                                                       contact.body1.E, contact.load):
+        if ((other.geometry.body1.r, other.geometry.body2.r, other.materials[0].E, other.load)
+                != (contact.geometry.body1.r, contact.geometry.body2.r, contact.materials[0].E, contact.load)):
             raise ValueError(f"Table 13 and Table 5 inputs differ for {app!r}: not the same contact")
         mine += [r for r in rows13 if r["location"] == "Table 13" and r["condition"].startswith(f"application={app};")]
         out.append(LiteratureCase(f"hamrock_brewe_t5_{contact.label}", lambda c=contact: c, mine,

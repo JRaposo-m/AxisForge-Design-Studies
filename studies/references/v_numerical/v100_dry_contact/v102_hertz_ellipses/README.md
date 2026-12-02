@@ -1,7 +1,7 @@
 # v102 ellipses
 
 ## 1. Question
-Does SlipPY's static BEM, through `slippy_bridge.contact`, reproduce the Hertz ellipse (approach, p0, semi-axes,
+Does SlipPY's static BEM, through `studies.methods.l100_dry_contact`, reproduce the Hertz ellipse (approach, p0, semi-axes,
 ellipticity, orientation) of two bodies given with their own radii and the angle between them, over the
 ellipticity range `alpha = R_y/R_x` 1-100, including a ball in a concave groove? One validation: **elliptical
 BEM contacts vs r02 Hertz over alpha 1-100** (v_prerequisites row 3). Ported in spirit from
@@ -21,9 +21,9 @@ Rows with the printed strings: `literature/published/hamrock_brewe_1983_t1_t5.cs
 `Hamrock1983_test_data_dry_contact.csv`, 2026-11-30; application names shared with the Table 5 file).
 
 ## 3. Model
-- **Alpha sweep:** two steel cylinders (`E` 210 GPa, `nu` 0.3) of radius 10 mm, body 1 curved along bridge x,
+- **Alpha sweep:** two steel cylinders (`E` 210 GPa, `nu` 0.3) of radius 10 mm, body 1 curved along contact x,
   body 2 the same cylinder turned by `theta = arccos((alpha - 1)/(alpha + 1))` (90 deg at alpha 1), 50 N, at the
-  Table 1 alphas 1, 2, 5, 10, 25, 50, 100. The ellipse lies at `psi` from bridge x, along neither body.
+  Table 1 alphas 1, 2, 5, 10, 25, 50, 100. The ellipse lies at `psi` from contact x, along neither body.
 - **Table 5:** the three contacts as printed (cm, N, `E'`) converted in `construction.py` (x 1e-2, x 1e4,
   `E = E'(1 - nu^2)` with `nu = 0.3`; only `E'` enters Hertz). The ball on the outer ring has body 2 concave in
   both directions (`R_x = -38.9 mm`, `R_y = -6.6 mm`).
@@ -35,7 +35,7 @@ Rows with the printed strings: `literature/published/hamrock_brewe_1983_t1_t5.cs
 ## 4. Public API
 ```python
 check(result, *, published=None, case="v102") -> list[dict]   # a SOLVED point contact; v101's rows + E1, E2, V1 (+ T5)
-orientation(result) -> float                                  # BEM major-axis direction from bridge x [rad]
+orientation(result) -> float                                  # BEM major-axis direction from contact x [rad]
 literature.cases() -> [LiteratureCase(...)]                   # 7 Table 1 alphas + 3 Table 5 contacts (each with its Table 13 rows)
 crossed_cylinders(alpha, *, R, load), table5(source="HamrockBrewe1983" | "Hamrock1983") -> {application: contact}   # construction, unsolved
 ```
@@ -129,6 +129,6 @@ At `b/h` 32 asked the semi-axis errors halve (T1 within 0.22 %).
   stable offset: the non-quadratic gap (profile) effect of a ball in a close groove, recorded.
 
 ## 9. Depends on
-v101 (`87c3442`, `fc76048`: `check`, `reference`, `bem_load`, `pressure_cuts`, `PointContact`, `LiteratureCase`),
-v104 (`fc76048`: the grid rule), r02 (`407273d`), `slippy_bridge.contact`, `studies/outputs`. AxisForge
+v101 (`87c3442`, `fc76048`: `check`, `reference`, `bem_load`, `pressure_cuts`, `LiteratureCase`),
+v104 (`fc76048`: the grid rule), r02 (`407273d`), `studies.methods.l100_dry_contact` (`contact_of`), `studies/outputs`. AxisForge
 `d34ec7f`, SlipPY `df5916c` (read only).

@@ -14,15 +14,15 @@ from studies.references.v_numerical.v100_dry_contact.v102_hertz_ellipses.constru
 def test_crossed_cylinders_give_the_asked_alpha():
     for alpha in (1.0, 5.0, 100.0):
         c = crossed_cylinders(alpha)
-        assert math.isclose(c.kappa_max / c.kappa_min, alpha, rel_tol=1e-12)
+        assert math.isclose(c.geometry.kappa_max / c.geometry.kappa_min, alpha, rel_tol=1e-12)
 
 
 def test_table5_systems_from_the_print():
     t5 = table5()
     assert set(t5) == {"wheel on rail", "ball on plane", "ball-outer-ring contact"}
     ring = t5["ball-outer-ring contact"]
-    assert all(map(math.isclose, ring.body2.r, (-38.9e-3, -6.6e-3))) and math.isclose(ring.load, 222.4111)
-    assert math.isclose(ring.kappa_min / ring.kappa_max, 1 / 22.0905, rel_tol=1e-4)    # printed alpha
+    assert all(map(math.isclose, ring.geometry.body2.r, (-38.9, -6.6))) and math.isclose(ring.load, 222.4111)   # r in mm
+    assert math.isclose(ring.geometry.kappa_min / ring.geometry.kappa_max, 1 / 22.0905, rel_tol=1e-4)    # printed alpha
 
 
 def test_half_unit_of_the_printed_digit():
@@ -32,8 +32,8 @@ def test_half_unit_of_the_printed_digit():
 
 def test_check_of_one_ellipse_passes(tmp_path):
     c = crossed_cylinders(10.0)
-    hz = hertz(c, c.load, (c.body1, c.body2))
-    grid = Grid.around(c, hz, h=hz.b_m / 16.0, span_x=2.0, span_y=2.0, angle="principal")
+    hz = hertz(c.geometry, c.load, c.materials)
+    grid = Grid.around(c.geometry, hz, h=hz.b_m / 16.0, span_x=2.0, span_y=2.0, angle="principal")
     r = solve(c, grid, tmp_path, hertz_result=hz, use_frequency_domain=False)
     rows = {row["id"] + row["quantity"]: row for row in check(r)}
     for key in ("C1delta", "C3p0", "C4b", "E1k = a/b", "E2orientation of a"):
@@ -53,8 +53,8 @@ def test_table13_inputs_are_the_table5_inputs():
     assert set(t13) == set(t5)
     for app, c in t5.items():
         d = t13[app]
-        assert (d.body1.r, d.body2.r, d.body1.E, d.body1.nu, d.load) == (c.body1.r, c.body2.r, c.body1.E,
-                                                                         c.body1.nu, c.load), app
+        assert (d.geometry.body1.r, d.geometry.body2.r, d.materials[0], d.load) == (
+            c.geometry.body1.r, c.geometry.body2.r, c.materials[0], c.load), app
 
 
 def test_table5_unknown_source_raises():
@@ -90,8 +90,8 @@ def _solve_case(name, tmp_path):
     """One literature case solved as study.run does (b/h 16, principal grid, interference at r02's approach)."""
     case = next(c for c in literature.cases() if c.name == name)
     c = case.build()
-    hz = hertz(c, c.load, (c.body1, c.body2))
-    grid = Grid.around(c, hz, h=hz.b_m / 16.0, span_x=2.0, span_y=2.0, angle="principal")
+    hz = hertz(c.geometry, c.load, c.materials)
+    grid = Grid.around(c.geometry, hz, h=hz.b_m / 16.0, span_x=2.0, span_y=2.0, angle="principal")
     r = solve(c, grid, tmp_path, hertz_result=hz, use_frequency_domain=False,
               interference=reference(c, c.load).delta_m)
     return check(r, published=case.published)

@@ -23,7 +23,7 @@ Two literature comparators (README section 6, L8 and L11; the harvest's numbers,
   contact angle ``alpha`` and axial approach ``delta_a`` against r002 ``thrust_contact_angle`` (Harris Eqs 7.30,
   7.36) fed the same ``K_n``, ``B``, ``D``, ``alpha_0``.
 * :func:`check_hamrock_crb` (L11): Hamrock (1983) sec. 14.1 cylindrical roller bearing; the contact radii and the
-  effective modulus of the ``slippy_bridge`` roller contacts (L11a, L11b, half a unit of the printed digit) and
+  effective modulus of the library roller contacts (L11a, L11b, half a unit of the printed digit) and
   AxisForge's ``Q_max`` (L11c, RECORD).
 
 One ratings comparator (README section 6, V1-V2; plan item 6, decision D7):
@@ -44,8 +44,8 @@ import numpy as np
 from axisforge.core.machine_elements.bearings.families.capacity import LineContactCapacityRadial
 from axisforge.outputs.solvers.bearings.load_distribution.load_distribution_results import element_records
 
-from slippy_bridge.contact import CylindricalRollerContact
-
+from studies.methods.l100_dry_contact import bearing_contacts
+from studies.methods.l100_dry_contact import hertz as contact_hertz
 from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import hertz
 from studies.references.r_analytical.r000_axisforge.r002_load_zone import (N_LINE, ball_deflection,
                                                              ring_load_distribution, solve_ring_displacement,
@@ -302,12 +302,12 @@ def check_hamrock_crb(bearing, result, *, case: str = "v003", label: str = "") -
     * L11a ``R_x,i``, ``R_x,o``: the effective radius along rolling of the roller-inner and roller-outer line
       contacts. Hamrock Eq. (21) (printed p. 37, PDF p. 42): ``R_x = d (d_e -/+ d) / (2 d_e)``, the roller
       (``d/2``, convex) in series with the raceway (``(d_e -/+ d)/2``, convex inner, concave outer). Measured:
-      ``1 / kappa_max`` of ``slippy_bridge.contact.CylindricalRollerContact.from_bearing`` (line contact:
+      ``1 / kappa_max`` of ``studies.methods.l100_dry_contact.bearing_contacts`` (line contact:
       ``kappa_min = 0``, ``kappa_max`` is the relative curvature along rolling, with the concave sign of the outer
-      raceway put by the bridge). Half a unit of the printed digit.
+      raceway put by AxisForge). Half a unit of the printed digit.
     * L11b ``E'``: Hamrock Eq. (43) (PDF p. 43), ``E' = 2 / [(1 - nu_a^2)/E_a + (1 - nu_b^2)/E_b]``, which is
-      ``2 E*`` of Johnson (1985, Sec. 4.2(a)); measured: ``2 E_star`` of the bridge contact (the code that
-      computes it: ``slippy_bridge/contact/core/contact.py``, ``Contact.__post_init__``) with ``nu`` 0.3. Half a
+      ``2 E*`` of Johnson (1985, Sec. 4.2(a)); measured: ``2 E_star`` of the library ``hertz`` (the code that
+      computes it: ``studies/methods/l100_dry_contact/hertz_tools.py``) with ``nu`` 0.3. Half a
       unit. The printed ``nu`` 0.03 is a proven misprint (AF-F11); the ``E'`` it would give is in the note.
     * L11c ``Q_max`` against the printed ``F_max = 4 F_r / n`` = 4800 N (Hamrock Eq. (59)): **RECORD**. Stribeck's
       4 is approximate (Harris Eq. 7.25 prints 4.08 for line contact, r002 ``stribeck_constant``), and AxisForge
@@ -334,17 +334,18 @@ def check_hamrock_crb(bearing, result, *, case: str = "v003", label: str = "") -
     label = label or bearing.label
     p = literature.published("hamrock1983_sec14_1")
     # the contacts of the most loaded roller; the radii and E* do not depend on the load
-    contacts = {c.race: c for c in CylindricalRollerContact.from_bearing(bearing, result, elements="max")}
+    contacts = {c.labels["race"]: c for c in bearing_contacts(bearing, result, elements="max")}
     rows = []
     for race, sym in (("inner", "R_xi"), ("outer", "R_xo")):
-        R_x = 1.0 / contacts[race].kappa_max                     # [m]; line contact: kappa_min = 0
+        R_x = MM / contacts[race].geometry.kappa_max             # [m]; line contact: kappa_min = 0
         rows.append(_half_unit_record(case, label, "L11a",
                                       f"R_x of the roller-{race} contact (bridge, Hamrock Eq. (21))", "m", R_x,
                                       p[sym]["value"], HALF_UNIT_HAMROCK_CRB[sym]))
-    E_prime = 2.0 * contacts["inner"].E_star                     # Hamrock's E' = 2 E* (Johnson) [Pa]
+    inner = contacts["inner"]
+    E_prime = 2.0 * contact_hertz(inner.geometry, inner.load, inner.materials).E_star_Pa   # Hamrock's E' = 2 E* (Johnson) [Pa]
     # the printed nu, shown only (AF-F11): the same bridge code on the bearing built with nu 0.03
-    E_prime_printed_nu = 2.0 * CylindricalRollerContact.from_bearing(hamrock_crb(p["nu"]["value"]),
-                                                                     load=1.0)[0].E_star
+    (printed,) = bearing_contacts(hamrock_crb(p["nu"]["value"]), load=1.0, races=("inner",))
+    E_prime_printed_nu = 2.0 * contact_hertz(printed.geometry, printed.load, printed.materials).E_star_Pa
     rows.append(_half_unit_record(case, label, "L11b", "E' = 2 E* of the bridge contact, nu 0.3 (Hamrock Eq. (43))",
                                   "Pa", E_prime, p["E_prime"]["value"], HALF_UNIT_HAMROCK_CRB["E_prime"],
                                   f"printed nu {p['nu']['value']:g} (misprint AF-F11) gives E' "

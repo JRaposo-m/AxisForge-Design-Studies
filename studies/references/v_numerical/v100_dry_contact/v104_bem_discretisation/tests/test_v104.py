@@ -10,13 +10,14 @@ from studies.references.v_numerical.v100_dry_contact.v104_bem_discretisation.stu
 
 def test_the_systems_are_a_circle_and_an_ellipse_on_the_grid_lines():
     circle, ellipse = systems()
-    assert math.isclose(circle.kappa_max, circle.kappa_min) and ellipse.kappa_max > 4.9 * ellipse.kappa_min
-    assert circle.psi == ellipse.psi == 0.0
+    assert math.isclose(circle.geometry.kappa_max, circle.geometry.kappa_min)
+    assert ellipse.geometry.kappa_max > 4.9 * ellipse.geometry.kappa_min
+    assert circle.geometry.psi == ellipse.geometry.psi == 0.0
 
 
 def test_one_record_and_the_spatial_kernel_does_not_see_the_domain(tmp_path):
     circle = systems()[0]
-    hz = hertz(circle, circle.load, (circle.body1, circle.body2))
+    hz = hertz(circle.geometry, circle.load, circle.materials)
     small, large = (check(_solve(circle, hz, 8.0, span, False, tmp_path)) for span in (1.25, 4.0))
     assert small["kernel"] == "spatial" and 8.0 <= small["b_over_h"] < 16.0
     for key in ("err_delta", "err_p0", "eps_r", "eps_p", "err_area_fit"):

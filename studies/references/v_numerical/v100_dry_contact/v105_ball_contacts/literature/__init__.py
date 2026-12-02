@@ -4,7 +4,7 @@ Hamrock's deep groove ball bearing (NASA RP-1105 sec. 14.2, PDF p. 44-46; 9 ball
 65 mm, grooves 0.52 d, clearance 15 um, steel 2e11 Pa) prints the equivalent radii of the inner and outer
 contacts (Eqs (23)-(26)), their curvature sums and radius ratios, the Hamrock-Brewe ellipticity fits (Eq. (37))
 and the compressions of the most loaded ball at F_max = 4513 N. The bearing is v003's literature system
-(``hamrock_dgbb``, imported: OPEN R5-80); here its bridge contacts are compared with the printed contact values.
+(``hamrock_dgbb``, imported: OPEN R5-80); here its library contacts are compared with the printed contact values.
 Hamrock's printed k_i (9.42; 32.35^(2/pi) = 9.15) and his inner radius ratio (32.35; 0.165/0.00511 = 32.29) do not
 follow from his own numbers (OPEN R5-09): those rows are RECORD; the radii (three printed digits) are judged.
 

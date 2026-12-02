@@ -85,7 +85,7 @@ def check(result, *, published: list[dict] | None = None, case: str = "v102") ->
     common = {k: rows[0][k] for k in ("case", "label", "kernel", "load_control", "h_m", "a_over_h", "b_over_h", "M",
                                       "span_x", "span_y", "n_x", "n_y", "converged", "edge_clear", "hertz_in_range")}
     M = common["M"]
-    circle = math.isclose(c.kappa_max, c.kappa_min, rel_tol=1e-9)
+    circle = math.isclose(c.geometry.kappa_max, c.geometry.kappa_min, rel_tol=1e-9)
 
     def row(cid, quantity, unit, measured, reference_, tol, rel=True, source="r02 hertz", force_record=False):
         err = (measured / reference_ - 1.0) if rel else measured - reference_

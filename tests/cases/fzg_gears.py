@@ -7,7 +7,7 @@ line numbers refer to that case's ``reference_values.csv`` (header = line 1), al
 
 Model: involute spur or helical pair, rigid unmodified flanks, steel 20MnCr5 (E and nu not printed,
 R-118). Torque is printed on the WHEEL (Martins2015 Table 4); the tests convert it to gear 1 (R-124).
-Units: AxisForge (mm, N, N m, MPa); SI only inside ``slippy_bridge``.
+Units: AxisForge (mm, N, N m, MPa); SI only inside ``studies.methods``.
 """
 from __future__ import annotations
 

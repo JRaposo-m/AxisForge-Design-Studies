@@ -6,48 +6,53 @@ thesis uses SlipPY; the code says the rest in its docstrings.
 
 ```
 studies/methods/
-    l100_dry_contact/    hertz_tools.py (hertz, half_extents, pressure_field), grid.py (Grid, SPAN_X_0),
-                         surfaces.py (surface_pair), static.py (solve, StaticResult)
-    tests/               tests of the library (builders shared with tests/test_slippy_bridge.py: tests/cases/contacts.py)
+    l100_dry_contact/    elements.py (ElementContact, contact_of, bearing_contacts, gear_contacts),
+                         hertz_tools.py (hertz, half_extents, pressure_field), grid.py (Grid, SPAN_X_0),
+                         surfaces.py (Solid, surface_pair), static.py (Kinematics, solve, StaticResult)
+    tests/               tests of the library (builders and fixtures: tests/cases/contacts.py)
 ```
 `l300_lubrication/` and `common/` do not exist yet (lubrication plan run; `common/` when a second level needs a
 function of it).
 
 ## 1. What the library does and does not do
-- It does: Hertz of a contact (`hertz(contact, load, materials)`, the one wrapper over r101 `hertz`, with the
-  ellipse and its pressure on a turned frame), the grid around a contact and the arguments of the SlipPY step
+- It does: read what AxisForge does not carry into a contact (`bearing_contacts`, `gear_contacts`: the load, the
+  elastic constants and the labels of an element beside AxisForge's `Contact` geometry; `ElementContact` holds them),
+  Hertz of a contact (`hertz(geometry, load, materials)`, the one wrapper over r101 `hertz`, with the
+  ellipse and its pressure on a turned frame; it refuses the SlipPY dead zone `0 < kappa_min/kappa_max < 1.3e-5`), the grid around a contact and the arguments of the SlipPY step
   (`Grid`), the two SlipPY surfaces of a contact (`surface_pair`), one static BEM solve measured against Hertz
   (`solve`) and its flat record (`StaticResult.record`, written to CSV by `axisforge.outputs._format`).
-- It does not: build a contact (bodies, radii, loads from AxisForge: `slippy_bridge.contact` until the geometry
-  moves to AxisForge), judge a result (a case's `check.py`), draw (`studies/outputs`).
+- It does not: build the geometry of a contact (AxisForge: `family.contact_surfaces`, `family.flank_surfaces`,
+  `Contact`), judge a result (a case's `check.py`), draw (`studies/outputs`).
 - Hertz precision: the wrapper gives r101 `root_error = 1e-6` (SlipPY's default, `hertz_tools.ROOT_ERROR`), not
   r101's own 1e-12: a, b, p0 and delta then carry up to 6.5e-8 relative (RC-01). Changing it is one line and
   needs its own run (it moves every Hertz value of every case).
-- Layer law (`tests/test_imports.py`): the library imports AxisForge, SlipPY, `numerical_solvers`, `slippy_bridge`
+- Layer law (`tests/test_imports.py`): the library imports AxisForge, SlipPY, `numerical_solvers`
   and no case, except r101 from `hertz_tools.py` (the one edge: the dry-contact v and s cases get Hertz from
   the library; s001 keeps its ruled direct use of r101, `S_USES_R`); v and s cases import it; an r case does
   not.
-- Units: SI (m, Pa, N; a line load in N/m). AxisForge mm and MPa are converted where the contact is built.
+- Units: SI (m, Pa, N; a line load in N/m) for the solve. AxisForge's geometry stays in mm (`MM = 1e-3` in `hertz_tools.py`); the one
+  conversion is in `hertz`, `surface_pair` and `bearing_contacts` / `gear_contacts` (loads and E to SI); a case that needs a radius in m
+  reads `MM / geometry.kappa_max`.
 
 ## 2. Axes and signs
 - **Array axis 0 = grid x.** `Grid.X` varies along axis 0, `Grid.Y` along axis 1. Grid x is at `Grid.angle` from the
-  rolling direction (bridge x); `angle = 0`, the default, puts rolling on axis 0. SlipPY calls array axis 0 "y".
+  rolling direction (contact x); `angle = 0`, the default, puts rolling on axis 0. SlipPY calls array axis 0 "y".
 - SlipPY sub-models take `'x'` = array axis 1 (R-156); the Reynolds solver differences the gap along axis 0, so the
   entrainment must lie along +axis 0 (pitfall G3; nothing in `l100` has a direction in the plane).
 - Heights given to SlipPY are positive toward the other body: each body is `-sag` with the apex at 0
-  (`Contact.profiles`); the gap is `-(z1 + z2)`, shifted by SlipPY to a minimum of 0.
-- `psi` (direction of the minor semi-axis `b`) is measured from bridge x, positive toward y, whatever the grid
+  (`surface_pair`); the gap is `-(z1 + z2)`, shifted by SlipPY to a minimum of 0.
+- `psi` (direction of the minor semi-axis `b`) is measured from contact x, positive toward y, whatever the grid
   angle; the measured `a`, `b` are intrinsic.
 
 ## 3. Smooth and rough surfaces
-**Decision (José, 2026-11-29 12:00):** no rough-surface code is carried here or in the bridge. SlipPY's surface classes are used
-as they are; code that only re-wraps them changes nothing and was removed (commit `beb0cf5`, which added this
-text as `slippy_bridge/contact/README_rough_surfaces.md`; the earlier package `contact/roughness/` (`macro`, `micro`), superseded since 2026-11-01, is in the git history). The smooth geometry of a contact comes from `Contact.profiles(grid)` (bridge) and `surface_pair`, `solve` (this
-library); a study adds the rough heights itself.
+**Decision (José, 2026-11-29 12:00):** no rough-surface code is carried here. SlipPY's surface classes are used
+as they are; code that only re-wraps them changes nothing and was removed (commit `beb0cf5`; the earlier package
+`contact/roughness/` (`macro`, `micro`), superseded since 2026-11-01, is in the git history). The smooth geometry of a contact
+comes from AxisForge (`Contact`, `Body.profile`) through `surface_pair` and `solve` (this library); a study adds the rough heights itself.
 
 ### Units and axes
 SI (m, Pa, N). One grid spacing `dx = dy` for every surface of a model (SlipPY `Surface.grid_spacing` is a scalar).
-Array axis 0 = SlipPY "y" = the bridge rolling direction.
+Array axis 0 = SlipPY "y" = the rolling direction.
 
 ### Build a rough height field
 ```python
@@ -134,7 +139,7 @@ Not written (same run): levels 1 and 2, keys and units.
 
 ## 7. Pitfalls of SlipPY and where each is checked
 A pitfall that a wrong call hits silently has a check in code; one that raises loudly has text only (José
-2026-12-01, D10). "bridge" = `slippy_bridge.contact`, until the group named.
+2026-12-01, D10).
 
 | id | pitfall | silent? | checked where |
 |---|---|---|---|
@@ -150,8 +155,8 @@ A pitfall that a wrong call hits silently has a check in code; one that raises l
 | G10 | `interference <= 0`: no node in contact, results never set (SB-62) | no: TypeError | text; `slippy/contact/_step_utils.py:190` |
 | G11 | `hertz_full` angle branch (R-534) | fixed in SlipPY 70790ac | text: an axisymmetric pair with `angle != 0` raises, pass 0; `hertz_tools.hertz` passes the equivalent body at angle 0 |
 | G12 | `pressure_f` of `hertz_full`: frame and mirror at `transform=1` (R-827) | fixed by SlipPY fix O2 | own field: `hertz_tools.pressure_field`; `test_hertz_pressure_on_a_rotated_ellipse`, `test_profiles_and_hertz_on_a_turned_grid` |
-| G13 | `hertz_full` fails below `kappa_min/kappa_max = 1.3e-5` | no: raises | bridge `Contact` (until G5) |
-| G14 | `nu = 0.5` not checked by `Elastic` | yes | bridge `Body` (until G5) |
+| G13 | `hertz_full` fails below `kappa_min/kappa_max = 1.3e-5` | no: raises | `hertz_tools.hertz` (dead zone refused before r101 / SlipPY, G5); a duck-typed geometry in `test_hertz_refuses_the_slippy_dead_zone`. AxisForge `Contact` itself raises on it first: issue CG5-01 |
+| G14 | `nu = 0.5` not checked by `Elastic` | yes | `surfaces.Solid` (`0 < nu < 0.5`); `test_bad_material_raises` |
 | G15 | frequency-domain kernel: images of the load (R-509), error not monotonic in the domain | yes | `margin_ok` of `solve` (grid x only); `test_short_domain_is_flagged`; section 4 |
 | G16 | `SubsurfaceStress` sub-model: `dx = dy`, holds every depth (R-727) | partly | not used: `slippy.jose.stresses.subsurface_stress` (`slippy/jose/README.md`; verified by v108) |
 | G17 | stress axis map (SlipPY `'x'` = array axis 1) | yes | `slippy.jose.stresses` uses SlipPY names; a case with other axes maps them in one named place (v108 `check.SLIPPY_COMPONENT`) |

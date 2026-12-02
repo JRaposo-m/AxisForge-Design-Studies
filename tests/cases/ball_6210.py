@@ -13,7 +13,7 @@ groove radii are typical values, not catalogue data.
 
 Units
 -----
-mm, N, MPa (AxisForge); the conversion to SI is made only inside ``slippy_bridge``.
+mm, N, MPa (AxisForge); the conversion to SI is made only inside ``studies.methods``.
 """
 from __future__ import annotations
 

@@ -15,7 +15,7 @@
 # %% [markdown]
 # # v102 ellipses: elliptical BEM contacts against Hertz, alpha 1-100
 #
-# **Question.** Does the SlipPY BEM, through `slippy_bridge`, reproduce the Hertz ellipse (approach, p0,
+# **Question.** Does the SlipPY BEM, through `studies.methods`, reproduce the Hertz ellipse (approach, p0,
 # semi-axes, ellipticity, orientation) of two bodies given with their own radii and the angle between them,
 # over `alpha = R_y/R_x` 1-100, and the worked contacts of Hamrock and Brewe (1983) Table 5 (PDF p. 6) and
 # Hamrock (1983) Table 13 (PDF p. 59)?

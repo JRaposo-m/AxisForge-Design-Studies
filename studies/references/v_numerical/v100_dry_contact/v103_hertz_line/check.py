@@ -35,7 +35,7 @@ def check(result, *, case: str = "v103") -> list[dict]:
     load balanced, Hertz reference in range; otherwise RECORD.
     """
     c, g = result.contact, result.grid
-    if not c.line:
+    if not c.geometry.line:
         raise ValueError("v103.check takes a line contact; a point contact is v101 / v102")
     ref = reference(c, bem_load(result))
     h = g.h

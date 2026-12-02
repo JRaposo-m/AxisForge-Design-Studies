@@ -6,22 +6,20 @@ is the K9 wheel torque 323.27 N m (Martins2015 Table 4, on the wheel, R-124), ge
 normal force ``F_bn`` of AxisForge ``mesh_forces`` is shared between the lines in contact by AxisForge's rigid L0
 rule (``load_sharing``: one load per unit length on every line; 1/2 near A and E, double contact).
 
-Contacts: ``CylindricalGearContact.from_pair`` at the flank diameter ``dy1`` of the point, the two true involute
-flanks with their ends (``InvoluteFlank``): the flank of a gear stops at its tip circle and the bridge puts the
+Contacts: ``gear_contacts`` at the flank diameter ``dy1`` of the point, the two true involute
+flanks with their ends (AxisForge ``InvoluteFlank``): the flank of a gear stops at its tip circle and its profile puts the
 surface ``SAG_PAST_END`` = 1 mm below past it (a sharp, unmodified tip; OPEN SB-65). Near A the edge is the tip of
 gear 2 (on bridge -x), near E the tip of gear 1 (on bridge +x). At a ``dy1`` the contact does not depend on the
 driver; the driver only names A and E (the other driver swaps which gear's tip is at which end).
 
-Units: AxisForge mm, N, N m; the bridge converts to SI inside ``from_pair``.
+Units: AxisForge mm, N, N m; the library converts the load and E to SI inside ``gear_contacts``.
 """
 from __future__ import annotations
 
 import math
 
 from scipy.optimize import brentq
-from slippy_bridge.contact.core.machine_elements.gears import CylindricalGearContact
-
-from studies.methods.l100_dry_contact import hertz
+from studies.methods.l100_dry_contact import ElementContact, gear_contacts, hertz
 # OPEN R5-110 (R2-02 pattern): the FZG pair, torque table and assumptions are v107's, imported
 from studies.references.v_numerical.v100_dry_contact.v107_fzg_contact_path.construction import (DRIVER, E_MPA, FAMILY, NU, PAIRS,
                                                                         WHEEL_TORQUE_NM, build_pair)
@@ -51,12 +49,12 @@ def fzg_c40(stage: str = STAGE) -> dict:
             "data": PAIRS[PAIR], "stage": stage}
 
 
-def contact_at(system: dict, g_y_mm: float, label: str) -> CylindricalGearContact:
-    """The bridge contact at the path coordinate ``g_y`` [mm] (from C), under the L0 share of ``F_bn``."""
+def contact_at(system: dict, g_y_mm: float, label: str) -> ElementContact:
+    """The library contact at the path coordinate ``g_y`` [mm] (from C), under the L0 share of ``F_bn``."""
     pair = system["pair"]
-    dy1 = 2.0 * math.hypot(pair.T1C + g_y_mm, pair.gear1.rb)    # flank diameter of gear 1 (as from_pair)
-    (c,) = CylindricalGearContact.from_pair(pair, points={label: dy1}, driver=DRIVER, F_bn_N=system["F_bn_N"],
-                                            E=(E_MPA, E_MPA), nu=(NU, NU))
+    dy1 = 2.0 * math.hypot(pair.T1C + g_y_mm, pair.gear1.rb)    # flank diameter of gear 1 (as gear_contacts)
+    (c,) = gear_contacts(pair, points={label: dy1}, driver=DRIVER, F_bn_N=system["F_bn_N"], E=(E_MPA, E_MPA),
+                         nu=(NU, NU))
     return c
 
 
@@ -64,11 +62,9 @@ def edge_of(contact, end: str) -> dict:
     """The governing flank end near ``end``: ``name``, ``d_end_m`` [m] and its signed position ``x_edge_m`` on
     bridge x [m] (the contact point at 0). "A": the tip of gear 2 (-x); "E": the tip of gear 1 (+x); any other point
     ("C"): the nearest of the four ends, with its own side."""
-    if end in _EDGE:
-        name = _EDGE[end]
-    else:
-        name = min(contact.end_distances().items(), key=lambda kv: kv[1])[0]
-    d = getattr(contact, name)
+    ends = {k: v for k, v in contact.labels.items() if k.startswith("d_end_")}      # [m], the flank ends
+    name = _EDGE[end] if end in _EDGE else min(ends.items(), key=lambda kv: kv[1])[0]
+    d = ends[name]
     return {"edge": name, "d_end_m": d, "x_edge_m": _SIDE[name] * d}
 
 
@@ -83,7 +79,7 @@ def contacts_near_end(system: dict, end: str, targets=TARGET_D_OVER_B) -> list:
 
     def ratio(offset_mm, target):
         c = contact_at(system, g_end + inward * offset_mm, "probe")
-        return edge_of(c, end)["d_end_m"] / hertz(c, c.load, (c.body1, c.body2)).b_m - target
+        return edge_of(c, end)["d_end_m"] / hertz(c.geometry, c.load, c.materials).b_m - target
 
     out = []
     for t in targets:

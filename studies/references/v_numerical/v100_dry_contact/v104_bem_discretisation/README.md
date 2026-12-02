@@ -2,7 +2,7 @@
 
 ## 1. Question
 Which grid spacing `h`, domain half-length and SlipPY kernel (spatial or frequency) give a stated error in the
-approach `delta` and the peak pressure `p0` of a smooth Hertz point contact solved through `slippy_bridge`?
+approach `delta` and the peak pressure `p0` of a smooth Hertz point contact solved through `studies.methods.l100_dry_contact`?
 One validation: **the BEM discretisation on smooth Hertz contacts against r02, no edge series**
 (v_prerequisites row 2). Output: the grid rule this repository uses (v102, v103, R2 Part C, s101, s104).
 Ported from the mesh and domain parts of `v100_dry_contact/v103_hertz_point_grid_domain` (tag
@@ -22,8 +22,8 @@ v101's ball on a flat (circle) and an ellipsoid of radii (10 mm, 50 mm) on a fla
 minor axis along grid x), steel, 500 N, **load control** (the errors read at a fixed load). Grids from
 `Grid.around(contact, hertz, h=b/(b/h), span_x=span, span_y=span)`, `h` rounded down to a power of two in
 metres (so `b/h` in [asked, 2 x asked)), the span in Hertz semi-axes on each axis. Kernels: spatial
-(zero-padded, no images) and frequency (periodic with period 2 n h, images; bridge default).
-- h sweep: `b/h` asked 4, 8, 16, 32, 64; half-length 2 (spatial) and 4 (frequency, the bridge's `SPAN_X_0`).
+(zero-padded, no images) and frequency (periodic with period 2 n h, images; library default).
+- h sweep: `b/h` asked 4, 8, 16, 32, 64; half-length 2 (spatial) and 4 (frequency, the library's `SPAN_X_0`).
 - Domain sweep: half-length 1.25, 1.5, 2, 4, 8 at `b/h` 16 asked.
 - Muser grid (circle): `b/h` 32 asked; frequency kernel at half-length 2 (period 2 n h = 8a, his `a_c/L = 1/8`),
   spatial kernel at half-length 4 (grid 8a; no cell, an analogy).
@@ -93,6 +93,6 @@ asked `b/h` gives an actual one in [asked, 2 x asked): ask `b/h >= 16` (actual 1
 `h` set by its roughness (R2 Part C), not by `b`.
 
 ## 9. Depends on
-v101 (`87c3442`: `reference`, `bem_load`, `pressure_l1_error`, `ball_on_flat`, `PointContact`, `LiteratureCase`),
-r02 (`407273d`), `slippy_bridge.contact`, `studies/outputs` (`relative_errors`). AxisForge `d34ec7f`, SlipPY
+v101 (`87c3442`: `reference`, `bem_load`, `pressure_l1_error`, `ball_on_flat`, `LiteratureCase`),
+r02 (`407273d`), `studies.methods.l100_dry_contact` (`contact_of`), `studies/outputs` (`relative_errors`). AxisForge `d34ec7f`, SlipPY
 `df5916c` (read only). Not covered: edge contacts (no edge series, by the prompt), line contacts (v103), subsurface.

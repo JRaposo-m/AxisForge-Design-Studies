@@ -37,7 +37,7 @@ def check(result, *, case: str = "v104") -> dict:
       profile", PDF p. 7, written for the ellipse), against ``pi a_H b_H``.
     """
     c, g = result.contact, result.grid
-    if c.line or not math.isclose(c.psi, g.angle, abs_tol=1e-12):
+    if c.geometry.line or not math.isclose(c.geometry.psi, g.angle, abs_tol=1e-12):
         raise ValueError("v104.check takes a point contact with its ellipse axes on the grid lines")
     ref = reference(c, bem_load(result))
     h, p = g.h, np.asarray(result.p)

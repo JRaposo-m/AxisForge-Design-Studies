@@ -118,11 +118,11 @@ def grid_series(contact, x_edge_m: float, output_dir, *, b_over_h=B_OVER_H, span
     per-level records (measures, grid, solver flags), the Richardson summary per metric (status, observed order
     ``p``, extrapolated value, ``GCI_fine``, the fine - medium change) and the finest result.
     """
-    hertz_ref = hertz(contact, contact.load, (contact.body1, contact.body2))
+    hertz_ref = hertz(contact.geometry, contact.load, contact.materials)
     span_x = span_for(hertz_ref.b_m, max(b_over_h)) if span_x is None else span_x
     levels, results = [], {}
     for b_over_h_asked in b_over_h:
-        grid = Grid.around(contact, hertz_ref, h=hertz_ref.b_m / b_over_h_asked, span_x=span_x, n_y_line=N_Y)
+        grid = Grid.around(contact.geometry, hertz_ref, h=hertz_ref.b_m / b_over_h_asked, span_x=span_x, n_y_line=N_Y)
         levels.append(grid.h)
         results[grid.h] = solve(contact, grid, output_dir, hertz_result=hertz_ref, use_frequency_domain=True)
 

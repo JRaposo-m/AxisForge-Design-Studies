@@ -15,7 +15,7 @@
 # %% [markdown]
 # # v103 line: line contact on a periodic strip against Hertz
 #
-# **Question.** Does the SlipPY BEM, through `slippy_bridge` (one period of a strip periodic along the line,
+# **Question.** Does the SlipPY BEM, through `studies.methods` (one period of a strip periodic along the line,
 # frequency kernel), reproduce the plane-strain Hertz contact of two cylinders (half-width `b`, peak `p0`,
 # profile `p(x)`; Johnson 1985 Eqs (4.43)-(4.45), PDF p. 111)?
 #

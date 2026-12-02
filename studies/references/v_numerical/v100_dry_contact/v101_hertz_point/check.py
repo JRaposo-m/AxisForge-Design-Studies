@@ -14,6 +14,7 @@ import math
 import numpy as np
 from axisforge.outputs._format import read_records_csv
 
+from studies.methods.l100_dry_contact import MM
 from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import hertz
 
 from .construction import PUBLISHED
@@ -27,10 +28,10 @@ _P0_OVER_PM = float(next(r["value"] for r in read_records_csv(PUBLISHED / "johns
 
 
 def reference(contact, load: float):
-    """r02 Hertz of the two bodies of ``contact`` as given, at ``load`` [N] (a line: [N/m])."""
-    c = contact
-    return hertz(c.body1.r, c.body2.r, (c.body1.E, c.body2.E), (c.body1.nu, c.body2.nu), load, angle_rad=c.angle,
-                 line=c.line)
+    """r02 Hertz of the two bodies of ``contact`` as given (radii mm -> m), at ``load`` [N] (a line: [N/m])."""
+    g, (m1, m2) = contact.geometry, contact.materials
+    r1, r2 = (tuple(v * MM for v in b.r) for b in (g.body1, g.body2))
+    return hertz(r1, r2, (m1.E, m2.E), (m1.nu, m2.nu), load, angle_rad=g.angle, line=g.line)
 
 
 # OPEN R2-04: the library applies the same rule for StaticResult.hertz (``solve`` in
@@ -42,7 +43,7 @@ def bem_load(result) -> float:
     c = result.contact
     if result.load_control == "normal_load":
         return c.load
-    return result.load_found / result.period if c.line else result.load_found
+    return result.load_found / result.period if c.geometry.line else result.load_found
 
 
 def check(result, *, case: str = "v101") -> list[dict]:
@@ -84,7 +85,7 @@ def check(result, *, case: str = "v101") -> list[dict]:
         ``span_y``, ``n_x``, ``n_y``, ``converged``, ``edge_clear``, ``hertz_in_range``).
     """
     c, g = result.contact, result.grid
-    if c.line:
+    if c.geometry.line:
         raise ValueError("v101.check takes a point contact; a line contact is v103's")
     ref = reference(c, bem_load(result))
     h = g.h
@@ -113,8 +114,8 @@ def check(result, *, case: str = "v101") -> list[dict]:
              row("C4", "a", "m", result.a, ref.a_m, 1.0 / M),
              row("C4", "b", "m", result.b, ref.b_m, 1.0 / M),
              row("C5", "eps_p", "-", pressure_l1_error(result, ref), 0.0, None, "PolonskyKeer1999 PDF p. 10")]
-    if math.isclose(c.kappa_max, c.kappa_min, rel_tol=1e-9):          # Johnson section 4.2(a): circles
-        R = 1.0 / c.kappa_max                                            # 1/R = 1/R1 + 1/R2 [m]
+    if math.isclose(c.geometry.kappa_max, c.geometry.kappa_min, rel_tol=1e-9):          # Johnson section 4.2(a): circles
+        R = MM / c.geometry.kappa_max                                            # 1/R = 1/R1 + 1/R2 [m]
         p_m = result.load_found / (math.pi * result.a * result.b)
         rows += [row("L1", "p0/p_m", "-", result.p0 / p_m, _P0_OVER_PM, None,
                      "Johnson1985 text after Eq. (4.21), PDF p. 103"),
@@ -131,8 +132,8 @@ def pressure_l1_error(result, ref=None) -> float:
     the ellipse axes on the grid lines (as :func:`pressure_cuts`).
     """
     c, g = result.contact, result.grid
-    if not math.isclose(c.psi, g.angle, abs_tol=1e-12):
-        raise ValueError(f"needs the ellipse axes on the grid (psi {c.psi} = grid angle {g.angle})")
+    if not math.isclose(c.geometry.psi, g.angle, abs_tol=1e-12):
+        raise ValueError(f"needs the ellipse axes on the grid (psi {c.geometry.psi} = grid angle {g.angle})")
     ref = reference(c, bem_load(result)) if ref is None else ref
     p = np.asarray(result.p)
     loaded = p > 1e-6 * result.p0
@@ -156,14 +157,14 @@ def pressure_cuts(result, ref=None) -> list[dict]:
         ``p_over_p0_ref`` = p / p0_H [-] (records of ``outputs...plots.contact.pressure_cut``).
     """
     c, g = result.contact, result.grid
-    if not math.isclose(c.psi, g.angle, abs_tol=1e-12):
-        raise ValueError(f"pressure_cuts needs the ellipse axes on the grid (psi {c.psi} = grid angle {g.angle})")
+    if not math.isclose(c.geometry.psi, g.angle, abs_tol=1e-12):
+        raise ValueError(f"pressure_cuts needs the ellipse axes on the grid (psi {c.geometry.psi} = grid angle {g.angle})")
     ref = reference(c, bem_load(result)) if ref is None else ref
     i0, j0 = g.X.shape[0] // 2, g.X.shape[1] // 2
     p = np.asarray(result.p) / ref.p0_Pa
     out = [{"axis": "b (minor)", "xi": float(x) / ref.b_m, "p_over_p0_ref": float(v)}
            for x, v in zip(g.X[:, j0], p[:, j0])]
-    if not c.line:
+    if not c.geometry.line:
         out += [{"axis": "a (major)", "xi": float(y) / ref.a_m, "p_over_p0_ref": float(v)}
                 for y, v in zip(g.Y[i0, :], p[i0, :])]
     return [r for r in out if abs(r["xi"]) <= 1.3]

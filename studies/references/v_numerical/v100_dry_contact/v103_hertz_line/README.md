@@ -1,7 +1,7 @@
 # v103 line
 
 ## 1. Question
-Does SlipPY's static BEM, through `slippy_bridge.contact` (a line contact is one period of a strip periodic
+Does SlipPY's static BEM, through `studies.methods.l100_dry_contact` (a line contact is one period of a strip periodic
 along the line), reproduce the plane-strain Hertz contact of two cylinders: half-width `b`, peak `p0`, profile
 `p(x)`? One validation: **line contact on a periodic strip vs r02 line** (v_prerequisites row 4). Ported in
 spirit from `v100_dry_contact/v101_hertz_line_subsurface/01_roller_raceway` (tag `studies-pre-sweep`); the
@@ -16,10 +16,10 @@ Rows: `literature/published/johnson1985_line.csv` (vault extraction 2026-10-16 t
 added from Eq. (4.45)).
 
 ## 3. Model
-Two steel rollers, radii 10 and 20 mm (`E` 210 GPa, `nu` 0.3), axes along bridge y, 1e5 N/m (r02's line test
-case: `p0` 742.240 MPa, `b` 0.08577 mm). `LineContact` (a one-line `Contact` subclass, `line = True`, OPEN
-R2-03). `Grid.around(..., n_y_line=16)`: 16 nodes along the periodic axis; the frequency kernel (the only one
-the bridge allows for a line: the spatial kernel would be a finite strip) repeats the load along x every
+Two steel rollers, radii 10 and 20 mm (`E` 210 GPa, `nu` 0.3), axes along contact y, 1e5 N/m (r02's line test
+case: `p0` 742.240 MPa, `b` 0.08577 mm). The contact is `contact_of(..., line=True)` (AxisForge `LineContact`
+geometry; OPEN R2-03 closed by G5). `Grid.around(..., n_y_line=16)`: 16 nodes along the periodic axis; the frequency kernel (the only one
+the library allows for a line: the spatial kernel would be a finite strip) repeats the load along x every
 2 n h (images). A load uniform along y has only `k_y = 0` components, so `n_y` does not change `p` (it reaches only the
 zero-frequency term, i.e. the approach): `n_y` is run time only (slippy-expert). **Load control only**: an interference given to a line is a number of its grid (the
 approach is not defined locally), so J-7 does not apply here.
@@ -29,14 +29,14 @@ approach is not defined locally), so J-7 does not apply here.
 ## 4. Public API
 ```python
 check(result, *, case="v103") -> list[dict]       # a SOLVED line contact vs r02 hertz(line=True)
-literature.cases() -> [LiteratureCase(...)]; LineContact; rollers(load=1e5, *, r1, r2)
+literature.cases() -> [LiteratureCase(...)]; rollers(load=1e5, *, r1, r2)
 ```
 
 ## 5. Inputs
 As section 3. SI (load per unit length N/m).
 
 ## 6. Criteria (fixed before the run)
-Judged at `b_H/h >= 16` (v104) and a domain half-length `>= 4 b` (the bridge's `SPAN_X_0`, where v104 found the
+Judged at `b_H/h >= 16` (v104) and a domain half-length `>= 4 b` (the library's `SPAN_X_0`, where v104 found the
 point-contact `p0` within 0.05 %), converged, edge clear, load balanced, Hertz reference in range; otherwise
 RECORD. `M = 2 b_H/h`.
 | id | quantity | tolerance | source |
@@ -83,5 +83,5 @@ information).
 
 ## 9. Depends on
 v101 (`reference`, `bem_load`, `pressure_l1_error`, `pressure_cuts`, `LiteratureCase`), v104 (`fc76048`, grid
-rule), r02 (`407273d`), `slippy_bridge.contact`, `studies/outputs`. AxisForge `d34ec7f`, SlipPY `df5916c` (read
+rule), r02 (`407273d`), `studies.methods.l100_dry_contact` (`contact_of`), `studies/outputs`. AxisForge `d34ec7f`, SlipPY `df5916c` (read
 only). Not covered: approach, subsurface (v108), finite rollers and edges.

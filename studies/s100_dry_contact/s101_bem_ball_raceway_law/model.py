@@ -1,7 +1,7 @@
 """BEM normal law Q(delta) of one ball-raceway contact, the model s102 imports through ``s101.__init__``.
 
 One contact of the bridge (ball and groove with their true profiles, both elastic half-spaces) is pressed to a
-given rigid approach ``delta`` (SlipPY BCCG under interference control, spatial kernel, ``slippy_bridge``
+given rigid approach ``delta`` (SlipPY BCCG under interference control, spatial kernel, ``studies.methods``
 ``solve``); the load it carries is the BEM law at that approach. Hertz (the bridge's ``hertz``, judged against
 r02 by v105) is the same contact with the bodies replaced by their osculating paraboloids:
 ``Q_H(delta) = Q_ref (delta / delta_H(Q_ref))^(3/2)``, which holds for an elliptical contact at any reference load
@@ -15,7 +15,7 @@ along rolling (grid x). The exact gap grows faster than the paraboloid gap (quar
 ``y^4 (1/R^3 - 1/r_g^3) / 8 > 0`` for ``R < r_g``: the sphere falls away faster than the groove rises), so the
 true contact is shorter than the Hertz ellipse and the grid has margin.
 
-Units: SI (m, N, Pa), the bridge's.
+Units: SI (m, N, Pa) for the solve; the contact geometry is AxisForge's (mm), converted by the library.
 """
 from __future__ import annotations
 
@@ -49,11 +49,11 @@ def solve_at_approach(contact, delta_m: float, results_dir, *, b_over_h: float =
     seconds : float
         Wall time of the solve [s].
     """
-    hertz_ref = hertz(contact, contact.load, (contact.body1, contact.body2))
+    hertz_ref = hertz(contact.geometry, contact.load, contact.materials)
     Q_H = contact.load * (delta_m / hertz_ref.delta_m) ** 1.5     # Hertz load at this approach (Johnson Eq. (4.31))
     contact_at_Q_H = replace(contact, load=Q_H)
-    hertz_at_Q_H = hertz(contact_at_Q_H, Q_H, (contact_at_Q_H.body1, contact_at_Q_H.body2))
-    grid = Grid.around(contact_at_Q_H, hertz_at_Q_H, h=h_m if h_m is not None else hertz_at_Q_H.b_m / b_over_h,
+    hertz_at_Q_H = hertz(contact_at_Q_H.geometry, Q_H, contact_at_Q_H.materials)
+    grid = Grid.around(contact_at_Q_H.geometry, hertz_at_Q_H, h=h_m if h_m is not None else hertz_at_Q_H.b_m / b_over_h,
                        span_x=span, span_y=span)
     t = time.perf_counter()
     result = solve(contact_at_Q_H, grid, Path(results_dir) / "slippy", hertz_result=hertz_at_Q_H,
@@ -140,7 +140,7 @@ def bem_law(name: str, contact, deltas_m, results_dir, *, b_over_h: float = 16.0
     solves = [(d, *solve_at_approach(contact, d, results_dir, b_over_h=b_over_h, span=span)) for d in deltas_m]
     delta_m, Q_N = (np.array(v) for v in zip(*[(d, r.load_found) for d, r, _, _ in solves
                                                 if r.converged and r.edge_clear]))
-    hertz_ref = hertz(contact, contact.load, (contact.body1, contact.body2))
+    hertz_ref = hertz(contact.geometry, contact.load, contact.materials)
     K_H = contact.load / hertz_ref.delta_m ** 1.5
     c, rms = fit_law(delta_m, Q_N, K_H)
     return BemLaw(name=name, delta_m=tuple(delta_m), Q_N=tuple(Q_N), K_hertz_N_per_m1_5=K_H, c_per_m=c,

@@ -31,12 +31,12 @@ def run(results=RESULTS, a_over_h=A_OVER_H) -> dict:
     """
     (case,) = literature.cases()
     contact = case.build()
-    hz = hertz(contact, contact.load, (contact.body1, contact.body2))     # library Hertz: sizes the grid only
+    hz = hertz(contact.geometry, contact.load, contact.materials)     # library Hertz: sizes the grid only
     delta0 = reference(contact, contact.load).delta_m    # r02 approach at the nominal load [m]
     bem, checks, solved = [], [], {}
     for label, (freq, span) in KERNELS.items():
         for aoh in a_over_h:
-            grid = Grid.around(contact, hz, h=hz.a_m / aoh, span_x=span, span_y=span)
+            grid = Grid.around(contact.geometry, hz, h=hz.a_m / aoh, span_x=span, span_y=span)
             for control, kwargs in (("interference", {"interference": delta0}), ("normal_load", {})):
                 r = solve(contact, grid, results / "slippy", hertz_result=hz, use_frequency_domain=freq,
                           **kwargs)

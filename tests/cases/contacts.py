@@ -1,38 +1,35 @@
-"""Contacts, builders and fixtures shared by ``tests/test_slippy_bridge.py`` and ``studies/methods/tests``.
+"""Contacts, builders and fixtures of ``studies/methods/tests``, on AxisForge contact geometry.
 
-Moved unchanged from ``tests/test_slippy_bridge.py`` (G1 of the no-bridge change), so the bridge tests and the
-library tests import the same code (a test module cannot import a ``conftest.py`` under ``--import-mode=importlib``;
-``tests/`` is on the pytest ``pythonpath``). The helpers keep their leading underscore and are imported by name;
-the fixtures are imported by ``studies/methods/tests/conftest.py`` and by the bridge test module.
+The contacts are ``ElementContact`` objects of the library (AxisForge ``Contact`` in mm, the load and the materials
+beside it); radii given in m become the AxisForge bodies through ``contact_of`` (the one conversion, ``MM``). A test
+module cannot import a ``conftest.py`` under ``--import-mode=importlib``; ``tests/`` is on the pytest ``pythonpath``.
+The helpers keep their leading underscore and are imported by name; the fixtures are imported by
+``studies/methods/tests/conftest.py``.
 """
 import math
+from functools import partial
 
 import axisforge.core as af_c
 import pytest
-from slippy_bridge.contact.core.contact import Contact, SweptCircleBody
-from slippy_bridge.contact.core.machine_elements.bearings import DeepGrooveBallContact
-from slippy_bridge.contact.core.machine_elements.gears import CylindricalGearContact
 
 from cases import ball_6210 as case_6210, fzg_gears
-from studies.methods.l100_dry_contact import Grid, hertz, solve
+from studies.methods.l100_dry_contact import MM, Grid, bearing_contacts, contact_of, gear_contacts, hertz, solve
 from studies.methods.l100_dry_contact.hertz_tools import ContactHertz
 
 STEEL = dict(E=210e9, nu=0.3)                      # [Pa], [-]
-MM = 1e-3                                          # [m/mm]
 
 
-class _Point(Contact):
-    line = False
+_contact = partial(contact_of, **STEEL)            # _contact(r1, r2, load, angle=, line=, label=): radii in m
 
 
-class _Line(Contact):
-    line = True
+def _ball(load=1.0):
+    """A steel ball of radius 5 mm on a flat."""
+    return _contact(5 * MM, math.inf, load)
 
 
 _T1, _T2, _ANGLE = (5 * MM, 20 * MM), (8 * MM, 30 * MM), 0.3
 
 
-_BALL, _FLAT = dict(r=5 * MM, **STEEL), dict(r=math.inf, **STEEL)
 _INNER, _OUTER = (28.65 * MM, -6.604 * MM), (-41.35 * MM, -6.604 * MM)       # 6210 raceways (BR1 section 5)
 # pairs of body radii and the angle between them: the gap curvature cases
 _GAP_CASES = [((_T1, _T2), _ANGLE), ((_T1, _T2), -1.2), ((6.35 * MM, _INNER), 0.0),
@@ -60,7 +57,7 @@ def roller_10():
 
 def _6210_contacts(**kw):
     """Contacts of the 6210 of ``tests/cases/ball_6210`` at s = 0 (alpha_0 = 0), Q 1000 N given by hand."""
-    return DeepGrooveBallContact.from_bearing(case_6210.build_bearing(0.0), load=1000.0, **kw)
+    return bearing_contacts(case_6210.build_bearing(0.0), load=1000.0, **kw)
 
 
 def _angular(alpha_0_deg=25.0, **kw):
@@ -87,8 +84,8 @@ def _ellipse(a_mm, b_mm, psi=0.0):
 def _bem(contact, tmp_path, *, use_frequency_domain=True, solve_kwargs=None, **around):
     """Hertz once, the grid around it, and the static BEM solve with that Hertz (SlipPY files to tmp_path)."""
     pytest.importorskip("pyfftw", reason="SlipPY plan_convolve needs pyfftw (R-128)")
-    hz = hertz(contact, contact.load, (contact.body1, contact.body2))
-    return solve(contact, Grid.around(contact, hz, **around), tmp_path, hertz_result=hz,
+    hz = hertz(contact.geometry, contact.load, contact.materials)
+    return solve(contact, Grid.around(contact.geometry, hz, **around), tmp_path, hertz_result=hz,
                  use_frequency_domain=use_frequency_domain, **(solve_kwargs or {}))
 
 
@@ -105,8 +102,7 @@ def inner_6210():
 
 def _tori():
     """Two convex tori at 0.3 rad (psi = 0.113 rad), 100 N."""
-    return _Point(body1=SweptCircleBody(r=_T1, **STEEL),
-                  body2=SweptCircleBody(r=_T2, **STEEL), load=100.0, angle=_ANGLE, label="tori")
+    return _contact(_T1, _T2, 100.0, angle=_ANGLE, label="tori")
 
 
 _R_CYL = 10 * MM                                   # [m] crossed cylinders, Johnson 1985 p. 86
@@ -115,8 +111,7 @@ _R_CYL = 10 * MM                                   # [m] crossed cylinders, John
 def _crossed(angle):
     """Two equal steel cylinders R = 10 mm (axes along y), body 2 at ``angle``, 100 N: b/h = 14.8 on the default
     grid, size_ratio 0.019."""
-    cyl = SweptCircleBody(r=(_R_CYL, math.inf), **STEEL)
-    return _Point(body1=cyl, body2=cyl, load=100.0, angle=angle, label="crossed")
+    return _contact((_R_CYL, math.inf), (_R_CYL, math.inf), 100.0, angle=angle, label="crossed")
 
 
 _TEST_STEEL = "test_steel_206GPa"     # an AxisForge material registered for the gear tests
@@ -144,7 +139,7 @@ def _gear_pair(material_id=_TEST_STEEL, z2=40):
 
 
 def _point(contacts, label):
-    (c,) = [c for c in contacts if c.point == label]
+    (c,) = [c for c in contacts if c.labels["point"] == label]
     return c
 
 
@@ -160,8 +155,7 @@ def fzg_h501():
 def h501_C(fzg_h501):
     """The H501 contact at the pitch point C, gear 1 driving, E 206 000 MPa, nu 0.3 (the case's)."""
     cc, pair, F_bn_N = fzg_h501
-    return _point(CylindricalGearContact.from_pair(pair, driver="gear1", F_bn_N=F_bn_N, E=cc.GEAR_E_MPA,
-                                                   nu=cc.GEAR_NU), "C")
+    return _point(gear_contacts(pair, driver="gear1", F_bn_N=F_bn_N, E=cc.GEAR_E_MPA, nu=cc.GEAR_NU), "C")
 
 
 @pytest.fixture
@@ -170,13 +164,12 @@ def c40_k9(fzg_c40):
     F_bn [N], the contacts A..E)."""
     cc, pair = fzg_c40
     F_bn_N = cc.FAMILY.mesh_forces(pair, cc.WHEEL_TORQUE_NM["K9"] * pair.gear1.z / pair.gear2.z, rot1=+1).F_bn_N
-    return cc, pair, F_bn_N, CylindricalGearContact.from_pair(pair, driver=cc.DRIVER, F_bn_N=F_bn_N,
-                                                               E=cc.GEAR_E_MPA, nu=cc.GEAR_NU)
+    return cc, pair, F_bn_N, gear_contacts(pair, driver=cc.DRIVER, F_bn_N=F_bn_N, E=cc.GEAR_E_MPA, nu=cc.GEAR_NU)
 
 
 @pytest.fixture
 def fzg_c40():
     """The FZG C40 pair of the case; E 206 000 MPa and nu 0.3 are the case's assumption (``GEAR_E_MPA``,
-    ``GEAR_NU``: ISO 6336-2:2006 Table 1 generic steel, R-118 open), given to the bridge."""
+    ``GEAR_NU``: ISO 6336-2:2006 Table 1 generic steel, R-118 open), given to the library."""
     cc = fzg_gears
     return cc, cc.build_pair("C40")

@@ -28,10 +28,10 @@ def run(results=RESULTS) -> dict:
     """Both sweeps; write and return the records."""
     (case,) = literature.cases()
     contact = case.build()
-    hz = hertz(contact, contact.load, (contact.body1, contact.body2))     # library Hertz: sizes the grid only
+    hz = hertz(contact.geometry, contact.load, contact.materials)     # library Hertz: sizes the grid only
     bem, checks, cuts = [], [], []
     for sweep, boh, span in [("h", b, SPAN_H) for b in B_OVER_H] + [("span", B_OVER_H_SPAN, s) for s in SPANS]:
-        grid = Grid.around(contact, hz, h=hz.b_m / boh, span_x=span, n_y_line=N_Y)
+        grid = Grid.around(contact.geometry, hz, h=hz.b_m / boh, span_x=span, n_y_line=N_Y)
         r = solve(contact, grid, results / "slippy", hertz_result=hz, use_frequency_domain=True)
         bem.append({"sweep": sweep, **r.record()})
         checks += [{"sweep": sweep, **row} for row in check(r)]

@@ -15,7 +15,7 @@
 # %% [markdown]
 # # v101 Hertz point: BEM point contact against Hertz
 #
-# **Question.** Does SlipPY's static BEM, driven through `slippy_bridge`, reproduce the Hertz
+# **Question.** Does SlipPY's static BEM, driven through `studies.methods`, reproduce the Hertz
 # contact of a steel ball (12.7 mm) on a steel flat under 500 N (Johnson 1985, section 4.2(a),
 # Eqs (4.19)-(4.24), PDF p. 102-103), and from which grid?
 #

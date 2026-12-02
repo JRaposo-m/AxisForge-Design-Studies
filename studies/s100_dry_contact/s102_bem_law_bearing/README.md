@@ -114,8 +114,8 @@ Tables and figures are copied to the vault, `80_Inbox/2026-10-28/r5_studies/s102
 ## 10. Depends on
 - s001 (`deep_groove`, `load_node`, `solve_bearing`, `records`, `loaded_zone`); s101 at `09b58f6` (`BemLaw`,
   `BemLaw.delta`, `fit_law`, `bem_law`); v003 (`check`).
-- AxisForge `d34ec7f` (`ISO16281BallSolver.elements`), `numerical_solvers.newton`, `slippy_bridge`
-  (`DeepGrooveBallContact`, `hertz`), `studies/outputs`. SlipPY `df5916c`.
+- AxisForge `d34ec7f` (`ISO16281BallSolver.elements`), `numerical_solvers.newton`, the library
+  (`bearing_contacts`, `hertz`), `studies/outputs`. SlipPY `df5916c`.
 - OPEN: R5-100 (one BEM law per case at the angle of Q_max); R5-101 (Kr is the secant Fr / delta_r, clearance
   included, as AxisForge; the effects use the tangent Kt); R5-103 (Kt uses numerical_solvers' private
   `_fd_jacobian`: NewtonResult keeps no Jacobian); R5-104 (N5 added at review). R5-102 (laws before the s101

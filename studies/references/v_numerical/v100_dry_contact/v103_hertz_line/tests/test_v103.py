@@ -8,13 +8,13 @@ from studies.references.v_numerical.v100_dry_contact.v103_hertz_line import chec
 
 def test_the_system_is_a_line_unsolved():
     c = rollers()
-    assert c.line and c.kappa_min == 0.0 and c.psi == 0.0 and c.load == 1e5
+    assert c.geometry.line and c.geometry.kappa_min == 0.0 and c.geometry.psi == 0.0 and c.load == 1e5
 
 
 def test_check_of_a_line_on_a_wide_domain(tmp_path):
     c = rollers()
-    hz = hertz(c, c.load, (c.body1, c.body2))
-    grid = Grid.around(c, hz, h=hz.b_m / 16.0, span_x=8.0, n_y_line=8)
+    hz = hertz(c.geometry, c.load, c.materials)
+    grid = Grid.around(c.geometry, hz, h=hz.b_m / 16.0, span_x=8.0, n_y_line=8)
     rows = {r["id"]: r for r in check(solve(c, grid, tmp_path, hertz_result=hz, use_frequency_domain=True))}
     assert rows["C3"]["verdict"] == "PASS" and rows["C4"]["verdict"] == "PASS"
     assert math.isclose(rows["C6"]["measured"], 1e5, rel_tol=1e-3)

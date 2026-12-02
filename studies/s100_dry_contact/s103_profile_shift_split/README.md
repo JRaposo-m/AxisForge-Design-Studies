@@ -130,5 +130,5 @@ as cut (`made_valid` True).
 v107 (`build_pair`, `check`, `PAIRS`, `FAMILY`, `WHEEL_TORQUE_NM`, `E_MPA`, `NU`, `DRIVER`), AxisForge
 `feature/newton-solver` `d34ec7f` (read only: `GearPair.assemble(x_split=..., addendum_reduction=...)`,
 `ManufacturedCylindricalFamily.from_ideal` / `validate_pair` (x_Emin, d_Ff, d_Nf), `gear_values_at`, `path_points`,
-`mesh_forces`), slippy_bridge (`CylindricalGearContact.from_pair`, `hertz`), `studies/outputs`
+`mesh_forces`), the library (`gear_contacts`, `hertz`), `studies/outputs`
 (`bearing_loads.load_zone_sweep` with `x_spans`, `contact.relative_errors`). OPEN R5-130..R5-139, R5-170, R5-171.

@@ -12,12 +12,12 @@ from studies.references.v_numerical.v100_dry_contact.v101_hertz_point.study impo
 def solved(tmp_path_factory):
     """Johnson's system at a/h >= 16 (spatial kernel, interference control) and at a/h >= 8."""
     contact = ball_on_flat()
-    hz = hertz(contact, contact.load, (contact.body1, contact.body2))
+    hz = hertz(contact.geometry, contact.load, contact.materials)
     delta = reference(contact, contact.load).delta_m
     _, span = KERNELS["spatial"]
     out = {}
     for aoh in (8.0, 16.0):
-        grid = Grid.around(contact, hz, h=hz.a_m / aoh, span_x=span, span_y=span)
+        grid = Grid.around(contact.geometry, hz, h=hz.a_m / aoh, span_x=span, span_y=span)
         out[aoh] = solve(contact, grid, tmp_path_factory.mktemp("slippy"), hertz_result=hz,
                          use_frequency_domain=False, interference=delta)
     return out
@@ -25,7 +25,8 @@ def solved(tmp_path_factory):
 
 def test_the_system_is_returned_unsolved():
     c = ball_on_flat()
-    assert (c.load, c.body1.r, c.body2.r, c.line) == (500.0, (6.35e-3, 6.35e-3), (math.inf, math.inf), False)
+    g = c.geometry                                   # AxisForge bodies in mm
+    assert (c.load, g.body1.r, g.body2.r, g.line) == (500.0, (6.35, 6.35), (math.inf, math.inf), False)
 
 
 def test_check_passes_at_the_judged_grid(solved):

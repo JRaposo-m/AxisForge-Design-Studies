@@ -38,7 +38,7 @@ xNNN_<name>/
 - **r:** one module of formulas with sources (a second past about 400 lines), `published/`, tests against the
   printed tables; no `study.py`, no `results/`, no notebook.
 - **What an r imports (rule 13 of the D-0036 amendment):** nothing from `studies/` (no other case, no `outputs/`); NumPy, SciPy and the
-  standard library; from the libraries (AxisForge, SlipPY, `slippy_bridge`) only a function that is itself
+  standard library; from the libraries (AxisForge, SlipPY) only a function that is itself
   analytical formulas José has verified, listed with the date in `R_VERIFIED` of `tests/test_imports.py`
   (today r101 -> SlipPY `hertz_full`; an r is a leaf: any v or s level may use it, D-0036 amendment
   2026-11-29 (c)). Otherwise the r writes the formulas itself.

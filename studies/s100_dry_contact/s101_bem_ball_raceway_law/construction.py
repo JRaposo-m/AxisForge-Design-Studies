@@ -1,6 +1,6 @@
 """The systems of s101: the most loaded ball-raceway contacts of two s001 bearings, the BEM contacts NOT solved.
 
-Four smooth point contacts, built by ``slippy_bridge`` (``from_bearing(bearing, result, elements="max")``) from
+Four smooth point contacts, built by the library (``bearing_contacts(bearing, result, elements="max")``) from
 AxisForge bearings solved by s001's model, with the true ball and groove profiles (not the Hertz paraboloid);
 steel, E 210 GPa, nu 0.3, grooves f = 0.52:
 
@@ -14,13 +14,12 @@ relative to the Hertz approach ``delta_H(Q_ref)``. The bearings and the solve co
 bearing model every bearing case imports); building the contacts from a solved bearing is what lets v105.check
 judge them.
 
-Units: the bridge's SI (m, N, Pa); AxisForge's mm stay inside the bearing objects.
+Units: the contacts are the library's (AxisForge geometry in mm, load in N, E in Pa).
 """
 from __future__ import annotations
 
 import numpy as np
-from slippy_bridge.contact.core.machine_elements.bearings import AngularContactBallContact, DeepGrooveBallContact
-
+from studies.methods.l100_dry_contact import bearing_contacts
 from studies.s000_axisforge.s001_bearing_clearance_and_contact_angle import (angular_contact, deep_groove, load_node,
                                                                              solve_bearing)
 
@@ -41,12 +40,11 @@ def contacts() -> dict:
     loaded ball's (``elements="max"``) at its AxisForge ``Q_j`` and ``alpha_j``.
     """
     out = {}
-    for tag, bearing, Fa, cls in (("6210", deep_groove(0.0), 0.0, DeepGrooveBallContact),
-                                  ("7210 a40", angular_contact(40.0), FR_N, AngularContactBallContact)):
+    for tag, bearing, Fa in (("6210", deep_groove(0.0), 0.0), ("7210 a40", angular_contact(40.0), FR_N)):
         analysis, _, error = solve_bearing(bearing, load_node(bearing, FR_N, Fa), postprocess=False)
         if analysis is None:
             raise RuntimeError(f"{tag}: AxisForge solve failed: {error}")
         ld = analysis.load_distribution
-        for c in cls.from_bearing(bearing, ld, elements="max"):
-            out[f"{tag} {c.race}"] = (bearing, ld, c)
+        for c in bearing_contacts(bearing, ld, elements="max"):
+            out[f"{tag} {c.labels['race']}"] = (bearing, ld, c)
     return out

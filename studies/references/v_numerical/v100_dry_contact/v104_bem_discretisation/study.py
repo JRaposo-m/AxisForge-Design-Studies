@@ -23,7 +23,7 @@ RULE_TOLS = (5e-3, 1e-3)     # stated errors of the grid rule, |err_delta| and |
 
 
 def _solve(contact, hz, b_over_h, span, freq, results):
-    grid = Grid.around(contact, hz, h=hz.b_m / b_over_h, span_x=span, span_y=span)
+    grid = Grid.around(contact.geometry, hz, h=hz.b_m / b_over_h, span_x=span, span_y=span)
     return solve(contact, grid, results / "slippy", hertz_result=hz, use_frequency_domain=freq)
 
 
@@ -31,7 +31,7 @@ def run(results=RESULTS, b_over_h=B_OVER_H, spans=SPANS) -> dict:
     """Every sweep on both systems and both kernels; write and return the records."""
     records = []
     for contact in systems():
-        hz = hertz(contact, contact.load, (contact.body1, contact.body2))     # library Hertz: sizes the grids only
+        hz = hertz(contact.geometry, contact.load, contact.materials)     # library Hertz: sizes the grids only
         for kernel, (freq, span_h) in KERNELS.items():
             for boh in b_over_h:
                 records.append({"sweep": "h", **check(_solve(contact, hz, boh, span_h, freq, results))})

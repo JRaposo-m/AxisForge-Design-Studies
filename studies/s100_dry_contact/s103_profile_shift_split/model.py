@@ -33,7 +33,7 @@ Spur is judged; for the helical pair the contact is the mid-face slice (bridge, 
 contact-line length along the path (R2-10) is s106's. The helical couple F_a r_w (J-16) does not enter: there is no
 shaft here.
 
-Units: AxisForge mm, N, N.m; the bridge converts to SI inside ``from_pair``; p0 reported in MPa.
+Units: AxisForge mm, N, N.m; the library converts the load and E to SI in ``gear_contacts``; p0 reported in MPa.
 """
 from __future__ import annotations
 
@@ -41,9 +41,7 @@ import math
 
 import numpy as np
 from scipy.optimize import brentq
-from slippy_bridge.contact import CylindricalGearContact
-
-from studies.methods.l100_dry_contact import hertz
+from studies.methods.l100_dry_contact import gear_contacts, hertz
 
 from .construction import DRIVER, E_MPA, FAMILY, NU, PAIRS, as_cut, split_pair, x_sum
 
@@ -148,23 +146,23 @@ def split_point(pair, wheel_torque_Nm: float) -> tuple[dict, list[dict]]:
     T1 = -wheel_torque_Nm * pair.gear1.z / pair.gear2.z
     F_bn = float(FAMILY.mesh_forces(pair, T1, -1 if T1 < 0 else 1).F_bn_N)
     E, nu = (E_MPA, E_MPA), (NU, NU)
-    # the points A..E as the bridge's points="path" builds them (dy1 from T1C + g_y, ISO 21771 Eq. (17) inverted; copy
-    # of slippy_bridge/contact/core/machine_elements/gears.py:533), less C when it lies off the path: a strongly
-    # unequal split moves the whole path A..E to one side of C, and points="path" then raises (remove with R5-135)
+    # the points A..E as gear_contacts' points="path" builds them (dy1 from T1C + g_y, ISO 21771 Eq. (17) inverted),
+    # less C when it lies off the path: a strongly unequal split moves the whole path A..E to one side of C, and
+    # points="path" then raises (remove with R5-135)
     path = FAMILY.path_points(pair, DRIVER)
     c_on_path = bool(pair.T1A <= pair.T1C <= pair.T1E)
     dy1 = {k: 2.0 * math.hypot(pair.T1C + g, pair.gear1.rb) for k, g in path.items() if k != "C" or c_on_path}
-    contacts = CylindricalGearContact.from_pair(pair, points=dy1, driver=DRIVER, F_bn_N=F_bn, E=E, nu=nu)
+    contacts = gear_contacts(pair, points=dy1, driver=DRIVER, F_bn_N=F_bn, E=E, nu=nu)
     if pair.epslon_beta == 0.0:
         # B and D on their single-contact side: the full F_bn on the one line of length b (L0 share 1)
         dy1 = {f"{k} full": dy1[k] for k in ("B", "D")}
-        contacts += CylindricalGearContact.from_pair(pair, points=dy1, driver=DRIVER, load=F_bn / (pair.b * 1e-3),
-                                                     E=E, nu=nu)
+        contacts += gear_contacts(pair, points=dy1, driver=DRIVER, load=F_bn / (pair.b * 1e-3), E=E, nu=nu)
     points = []
     for c in contacts:
-        h = hertz(c, c.load, (c.body1, c.body2))
-        points.append({"point": c.point, "g_y_mm": c.g_y_mm, "rho1_t_mm": c.body1.rho_t * 1e3,
-                       "rho2_t_mm": c.body2.rho_t * 1e3, "zeta1": c.zeta1, "zeta2": c.zeta2, "share": c.share,
+        h = hertz(c.geometry, c.load, c.materials)
+        lab = c.labels
+        points.append({"point": lab["point"], "g_y_mm": lab["g_y_mm"], "rho1_t_mm": c.geometry.body1.rho_t,
+                       "rho2_t_mm": c.geometry.body2.rho_t, "zeta1": lab["zeta1"], "zeta2": lab["zeta2"], "share": lab["share"],
                        "w_N_per_mm": c.load * 1e-3, "p0_MPa": h.p0_Pa * 1e-6, "b_H_mm": h.b_m * 1e3,
                        "hertz_valid": h.valid, "hertz_reason": h.reason})
     # largest p0 over the points where Hertz holds (A and E sit on a tip edge: s104's question, flagged by hertz)

@@ -36,8 +36,8 @@ CAPTION = (f"most loaded ball of 6210 (alpha 0) / 7210 (alpha_0 40) at Fr {FR_N:
 
 def point_records(name, bearing, contact, solves) -> list[dict]:
     """One record per approach: BEM against Hertz at the same approach, the conformity, the grid."""
-    r_g = r02_bodies(bearing, contact.race)["r_g_m"]
-    d_ref = hertz(contact, contact.load, (contact.body1, contact.body2)).delta_m
+    r_g = r02_bodies(bearing, contact.labels["race"])["r_g_m"]
+    d_ref = hertz(contact.geometry, contact.load, contact.materials).delta_m
     out = []
     for d, r, hz, secs in solves:
         accepted = bool(r.converged and r.edge_clear)
@@ -45,7 +45,7 @@ def point_records(name, bearing, contact, solves) -> list[dict]:
         judged = accepted and a_rg <= CONFORMITY_JUDGED and hz.b_m / r.grid.h >= B_OVER_H
         Q_H = r.contact.load                         # the Hertz load at this approach (the grid was sized on it)
         ratio = r.load_found / Q_H
-        out.append({"contact": name, "race": contact.race, "alpha_deg": math.degrees(contact.alpha_rad),
+        out.append({"contact": name, "race": contact.labels["race"], "alpha_deg": math.degrees(contact.labels["alpha_rad"]),
                     "delta_m": d, "delta_over_delta_H_ref": d / d_ref, "Q_bem_N": r.load_found, "Q_hertz_N": Q_H,
                     "Q_ratio": ratio, "a_m": r.a, "a_hertz_m": hz.a_m, "b_m": r.b, "b_hertz_m": hz.b_m, "p0_Pa": r.p0,
                     "p0_hertz_Pa": hz.p0_Pa, "a_over_r_g": a_rg, "r_g_m": r_g, "h_m": r.grid.h, "b_over_h": hz.b_m / r.grid.h,
@@ -58,7 +58,7 @@ def point_records(name, bearing, contact, solves) -> list[dict]:
 
 def convergence(name, contact, results) -> tuple[list[dict], dict]:
     """Richardson on the load found at delta_H(Q_ref) over three grids h, 2h, 4h (powers of two)."""
-    hz = hertz(contact, contact.load, (contact.body1, contact.body2))
+    hz = hertz(contact.geometry, contact.load, contact.materials)
     hs = [2.0 ** math.floor(math.log2(hz.b_m / boh)) for boh in B_OVER_H_LEVELS]        # coarse to fine [m]
 
     def evaluate(h):
@@ -133,7 +133,7 @@ def run(results=RESULTS) -> dict:
     points, laws, checks, conv_recs, conv, keep = [], [], [], [], [], {}
     built = contacts()
     for name, (bearing, ld, contact) in built.items():
-        d_ref = hertz(contact, contact.load, (contact.body1, contact.body2)).delta_m
+        d_ref = hertz(contact.geometry, contact.load, contact.materials).delta_m
         law, solves = bem_law(name, contact, [f * d_ref for f in DELTA_FACTORS], results, b_over_h=B_OVER_H, span=SPAN)
         pts = point_records(name, bearing, contact, solves)
         points += pts

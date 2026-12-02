@@ -51,7 +51,7 @@ def test_points_near_the_ends(system):
     for end, sign in (("A", -1.0), ("E", 1.0)):
         for target, _, c in contacts_near_end(system, end, targets=(0.0, 0.5, 2.0)):
             e = edge_of(c, end)
-            assert e["d_end_m"] / hertz(c, c.load, (c.body1, c.body2)).b_m == pytest.approx(target, abs=1e-6)
+            assert e["d_end_m"] / hertz(c.geometry, c.load, c.materials).b_m == pytest.approx(target, abs=1e-6)
             assert math.copysign(1.0, e["x_edge_m"]) == sign
 
 

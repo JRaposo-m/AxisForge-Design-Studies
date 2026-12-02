@@ -10,8 +10,7 @@ GEOMETRY error of the Hertz paraboloid, not "BEM is more accurate": both are ela
 bulk compliance is in neither.
 
 ## 3. Inputs / sweep
-- Contacts: the most loaded ball of two s001 bearings, built by `slippy_bridge` from the AxisForge solve
-  (`from_bearing(bearing, result, elements="max")`). Ball 12.7 mm, grooves f = 0.52, steel.
+- Contacts: the most loaded ball of two s001 bearings, built by the library (`bearing_contacts(bearing, result, elements="max")`) from the AxisForge solve. Ball 12.7 mm, grooves f = 0.52, steel.
   - 6210-like deep groove at Fr 5000 N, s = 0: alpha 0, Q_ref 2436 N, inner and outer.
   - 7210-like angular contact (alpha_0 40 deg) at Fr = Fa = 5000 N: alpha_j 38.0 deg, Q_ref 2071 N, inner and
     outer.
@@ -29,7 +28,7 @@ BemLaw.Q(delta_m) -> Q_N;   BemLaw.delta(Q_N) -> delta_m                # the la
 fit_law(delta_m, Q_N, K_hertz) -> (c, rms);   fit_power_law(delta_m, Q_N) -> (K, n)   # law; descriptor only
 contacts() -> {name: (bearing, load_distribution, contact)}                 # construction.py
 ```
-- Solve: SlipPY BCCG under interference control (the rigid approach given, the load found), through `slippy_bridge`
+- Solve: SlipPY BCCG under interference control (the rigid approach given, the load found), through the library
   `solve`. Spatial kernel; grid by the v104 rule (b/h asked 16, actual in [16, 32), half-length 2 semi-axes on both
   axes), sized on the Hertz ellipse at Q_H(delta).
 - Hertz at equal approach: Q_H = Q_ref (delta / delta_H(Q_ref))^1.5 (Johnson 1985 Sec. 4.2, Eq. (4.31), PDF p. 106: the ellipse's eccentricity does not depend on the load, so
@@ -103,7 +102,7 @@ Tables and figures are copied to the vault, `80_Inbox/2026-10-28/r5_studies/s101
 ## 10. Depends on
 - s001 (`deep_groove`, `angular_contact`, `load_node`, `solve_bearing`); v003 (`r02_bodies`, for r_g); v105
   (`check`); v101 (`pressure_cuts`).
-- `studies.methods.l100_dry_contact` (`Grid`, `solve`), `slippy_bridge.contact` (`hertz`, `DeepGrooveBallContact`, `AngularContactBallContact`);
+- `studies.methods.l100_dry_contact` (`Grid`, `solve`), `bearing_contacts`, `hertz`;
   `numerical_solvers.richardson`; `studies/outputs/l100_dry_contact/plots/contact.py`.
 - AxisForge `d34ec7f`, SlipPY `local-fixes` `df5916c` (read only); design-studies `60ea589` plus the working tree.
 - OPEN: R5-90 (osculation and angle sweep, and the dense s102 table, not in this run); R5-91 (Q_ref of the 7210 is its

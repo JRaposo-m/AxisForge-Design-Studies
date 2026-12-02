@@ -7,7 +7,8 @@ follows. :func:`half_extents` and :func:`pressure_field` put the contact ellipse
 in the contact plane (the grid).
 
 This module is the only place where the library imports a case (D6, ``tests/test_imports.py``): v and s cases get
-Hertz from here, not from r101 directly.
+Hertz from here, not from r101 directly. It also holds :data:`MM`, the one factor between AxisForge's geometry (mm,
+1/mm) and the SI values SlipPY and r101 take.
 
 References
 ----------
@@ -27,7 +28,12 @@ import numpy as np
 from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import HertzResult
 from studies.references.r_analytical.r100_dry_contact.r101_hertz_contact import hertz as r101_hertz
 
-__all__ = ["hertz", "ContactHertz", "half_extents", "pressure_field", "SIZE_RATIO_MAX", "ROOT_ERROR"]
+__all__ = ["hertz", "ContactHertz", "half_extents", "pressure_field", "MM", "SIZE_RATIO_MAX", "ROOT_ERROR"]
+
+MM = 1e-3                      # [m/mm]: AxisForge geometry (mm, 1/mm) -> SI; the boundary is this library (D5)
+# [-] SlipPY ``hertz_full`` finds no root below kappa_min / kappa_max of about 1.267e-5 (pitfall G13): checked in
+# :func:`hertz` before SlipPY is called; AxisForge's ``Contact`` still raises on the same band
+KAPPA_RATIO_MIN = 1.3e-5
 
 # OPEN SB-07: 0.1 is a convention (Johnson says a << R, no number); the per-body condition a << R1,2 is not
 # checked here (r101 gives it only when it is called with the bodies as they are)
@@ -46,7 +52,7 @@ class ContactHertz(HertzResult):
     six below. r101 is given the equivalent body against a flat (:func:`hertz`), so its fields that describe
     the bodies describe that pair, not the two bodies of the contact: ``validity`` (its ratio is
     ``a kappa_max``, not the per-body condition), ``alpha_rad``, ``beta_rad`` (0: use ``psi``), ``Rx_rel_m``,
-    ``Ry_rel_m``. ``k_n_N_per_m`` stays None for a line. No case reads them.
+    ``Ry_rel_m`` are NOT FOR USE (no case reads them; G5-7). ``k_n_N_per_m`` stays None for a line.
 
     Attributes
     ----------
@@ -55,7 +61,7 @@ class ContactHertz(HertzResult):
         a record column stays numeric).
     psi : float
         Direction of the minor semi-axis ``b_m`` from the contact's x axis (rolling) [rad], positive toward y:
-        the direction of the larger relative curvature ``kappa_max`` (``contact.psi``).
+        the direction of the larger relative curvature ``kappa_max`` (``geometry.psi``).
     line : bool
         True for a line contact (load per unit length; ``a_m = inf``, ``b_m`` the half-width).
     size_ratio : float
@@ -80,23 +86,22 @@ class ContactHertz(HertzResult):
     ends_over_b: dict
 
 
-def hertz(contact, load: float, materials) -> ContactHertz:
-    """Hertz pressure, contact ellipse and approach of ``contact`` under ``load``.
+def hertz(geometry, load: float, materials) -> ContactHertz:
+    """Hertz pressure, contact ellipse and approach of ``geometry`` under ``load``.
 
-    The contact gives the geometry only: its principal relative curvatures and their direction. r101 ``hertz`` is
-    given the equivalent body against a flat, ``r1 = (1/kappa_max, 1/kappa_min)``, ``r2 = inf``, at angle 0: the
-    gap is the same and the rotation is held once, in ``contact.psi``.
+    The geometry gives the principal relative curvatures and their direction (AxisForge, mm). r101 ``hertz`` is
+    given the equivalent body against a flat, ``r1 = (1/kappa_max, 1/kappa_min)`` in m, ``r2 = inf``, at angle 0: the
+    gap is the same and the rotation is held once, in ``geometry.psi``.
 
     Parameters
     ----------
-    contact : object
-        Read for ``kappa_max``, ``kappa_min`` [1/m] (``kappa_min = 0``: a line), ``psi`` [rad], ``line`` and
-        ``end_distances()`` [m].
+    geometry : axisforge.core.machine_elements.Contact
+        Read for ``kappa_max``, ``kappa_min`` [1/mm] (``kappa_min = 0``: a line), ``psi`` [rad], ``line`` and
+        ``end_distances()`` [mm].
     load : float
         Normal load [N]; for a line contact the load per unit length [N/m].
-    materials : (material 1, material 2)
-        The two bodies' elastic constants: objects with ``E`` [Pa] and ``nu`` [-] (today the two bodies of the
-        contact).
+    materials : (Solid, Solid)
+        The two bodies' elastic constants: objects with ``E`` [Pa] and ``nu`` [-].
 
     Returns
     -------
@@ -108,8 +113,9 @@ def hertz(contact, load: float, materials) -> ContactHertz:
     Raises
     ------
     ValueError, TypeError
-        From r101 ``hertz`` and SlipPY ``hertz_full`` (elastic constants out of range, a load that is not
-        positive and finite, a curvature ratio ``hertz_full`` cannot solve).
+        If ``0 < kappa_min / kappa_max < 1.3e-5`` (SlipPY ``hertz_full`` finds no root on so long an ellipse, and it is
+        not a line: checked here, before SlipPY); from r101 ``hertz`` and SlipPY ``hertz_full`` (elastic constants out
+        of range, a load that is not positive and finite).
 
     Notes
     -----
@@ -117,20 +123,25 @@ def hertz(contact, load: float, materials) -> ContactHertz:
     RD-04 / R-827): :func:`pressure_field` is the field of the library.
     """
     m1, m2 = materials
-    r_across = math.inf if contact.kappa_min == 0 else 1.0 / contact.kappa_min    # a line: flat along y
-    r = r101_hertz((1.0 / contact.kappa_max, r_across), math.inf, (m1.E, m2.E), (m1.nu, m2.nu), load,
-                   line=contact.line, root_error=ROOT_ERROR)
+    kappa_max, kappa_min = geometry.kappa_max / MM, geometry.kappa_min / MM        # [1/mm] -> [1/m]
+    if 0 < kappa_min < KAPPA_RATIO_MIN * kappa_max:
+        raise ValueError(f"hertz: kappa_min/kappa_max = {kappa_min / kappa_max:.3g} is in (0, {KAPPA_RATIO_MIN}): neither a "
+                         "point contact (SlipPY hertz_full fails on so long an ellipse) nor a line contact "
+                         "(kappa_min is not 0) applies")
+    r_across = math.inf if kappa_min == 0 else 1.0 / kappa_min                    # a line: flat along y
+    r = r101_hertz((1.0 / kappa_max, r_across), math.inf, (m1.E, m2.E), (m1.nu, m2.nu), load,
+                   line=geometry.line, root_error=ROOT_ERROR)
     a, b = r.a_m, r.b_m
-    size_ratio = b * contact.kappa_max if contact.line else max(b * contact.kappa_max, a * contact.kappa_min)
+    size_ratio = b * kappa_max if geometry.line else max(b * kappa_max, a * kappa_min)
     # the ends of the bodies in half-widths: below 1 the Hertz strip itself reaches an end (necessary, not
     # sufficient: Johnson 1985 4.1 (iii) wants the bodies large against the contact, several b below the surface)
     # OPEN SB-71: only d_end/b < 1 invalidates; a near-end margin (e.g. d_end/b < 3) is not flagged
-    ends = {key.removesuffix("_m") + "_over_b": d / b for key, d in contact.end_distances().items()}
+    ends = {key.removesuffix("_mm") + "_over_b": d * MM / b for key, d in geometry.end_distances().items()}
     reasons = ([f"size_ratio = {size_ratio:.3g} > {SIZE_RATIO_MAX}"] if size_ratio > SIZE_RATIO_MAX else []) + [
         f"{key} = {value:.3g} < 1 (the contact reaches the end of a body)" for key, value in ends.items() if value < 1.0]
     values = {f.name: getattr(r, f.name) for f in dataclasses.fields(r)}
     values["delta_m"] = math.nan if r.delta_m is None else r.delta_m
-    return ContactHertz(**values, psi=contact.psi, line=contact.line, size_ratio=size_ratio, valid=not reasons,
+    return ContactHertz(**values, psi=geometry.psi, line=geometry.line, size_ratio=size_ratio, valid=not reasons,
                         reason="; ".join(reasons), ends_over_b=ends)
 
 

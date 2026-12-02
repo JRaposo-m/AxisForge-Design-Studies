@@ -57,7 +57,7 @@ def point_series(system: dict):
     todo = [(end, t, g, c) for end in ("A", "E") for t, g, c in contacts_near_end(system, end)]
     todo.append(("C", math.inf, float(system["path"]["C"]), contact_at(system, float(system["path"]["C"]), "C")))
     for end, target, g_y, c in todo:
-        hertz_ref = hertz(c, c.load, (c.body1, c.body2))
+        hertz_ref = hertz(c.geometry, c.load, c.materials)
         edge = edge_of(c, end)                # at C: the nearest end (23 b, outside the domain), its own side
         rows, summary, fine = grid_series(c, edge["x_edge_m"], slippy, label=c.label)
         levels += [{"end": end, "target_d_end_over_b": target, "point": c.label, **r} for r in rows]
@@ -65,14 +65,14 @@ def point_series(system: dict):
         m = rows[-1]
         k1 = all(abs(summary[k]["change_fine_medium"]) <= K1_TOL for k in METRICS)
         rec = {"end": end, "point": c.label, "target_d_end_over_b": target, "g_y_mm": g_y, "edge": edge["edge"],
-               "d_end_m": edge["d_end_m"], "d_end_over_b": edge["d_end_m"] / hertz_ref.b_m, "share": c.share,
+               "d_end_m": edge["d_end_m"], "d_end_over_b": edge["d_end_m"] / hertz_ref.b_m, "share": c.labels["share"],
                "w_N_per_m": c.load, "b_H_m": hertz_ref.b_m, "p0_H_Pa": hertz_ref.p0_Pa, "hertz_valid": hertz_ref.valid,
                **{k: m[k] for k in ("x_c_over_b", "b_eq_over_b", "p_m_over_p_m_H", "edge_share", "p0_over_p0_H",
                                     "singular", "d_end_nodes", "b_over_h")},
                **{f"hertz_{k}": ref[k] for k in ("x_c_over_b", "b_eq_over_b", "edge_share")},
                "departure": departure(m, ref), "departure_edge": departure(m, ref, centroid=False),
                "hertz_reason": hertz_ref.reason,
-               "d_end_root_1_over_b": c.d_end_root_1_m / hertz_ref.b_m}
+               "d_end_root_1_over_b": c.labels["d_end_root_1_m"] / hertz_ref.b_m}
         for k in METRICS:
             s = summary[k]
             rec.update({f"{k}_status": s["status"], f"{k}_p": s["p"], f"{k}_extrapolated": s["extrapolated"],

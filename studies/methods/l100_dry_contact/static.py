@@ -8,8 +8,9 @@ relative errors, the checks and the commits of the three repositories.
 measured, Hertz reference, errors, checks, provenance), and :meth:`StaticResult.record`, one flat dict of every
 scalar for a CSV row (written through ``axisforge.outputs._format``, D-0008).
 
-Until G5 of the no-bridge change, the contact (``Contact``, ``DC``) and ``Kinematics`` are imported from
-``slippy_bridge.contact``; the load and the two materials given to :func:`hertz_tools.hertz` are the contact's.
+The contact is an :class:`.elements.ElementContact` (AxisForge geometry in mm, the load, the two :class:`.surfaces.Solid`);
+the record converts the geometry to SI here, once. :class:`Kinematics` (surface speeds of a gear contact, data only: dry
+normal contact does not use them) is defined here because the record reads it.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ import dataclasses
 import functools
 import itertools
 import math
+import numbers
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -27,41 +29,92 @@ import numpy as np
 import slippy
 import slippy.contact as c
 from scipy.ndimage import map_coordinates
-from slippy_bridge.contact.core.contact import DC
-from slippy_bridge.contact.core.submodels import Kinematics
 
 from .grid import SPAN_X_0
-from .hertz_tools import ContactHertz, hertz
+from .hertz_tools import MM, ContactHertz, hertz
 from .surfaces import surface_pair
 
 if TYPE_CHECKING:
-    from slippy_bridge.contact.core.contact import Contact
-
+    from .elements import ElementContact
     from .grid import Grid
 
-__all__ = ["solve", "StaticResult"]
+__all__ = ["solve", "StaticResult", "Kinematics"]
 
 _ids = itertools.count()       # SlipPY model and material names are process-wide
-# [-] a node is loaded when p > THRESHOLD_REL p0: the numerical zero of the bridge's measures (_measure, edge_clear);
+# [-] a node is loaded when p > THRESHOLD_REL p0: the numerical zero of the measures (_measure, edge_clear);
 # probe C2 (R4): p > 0 and p > 1e-3 p0 gave the same area to 0.1 %. Moved here from the removed roughness package
 # (2026-11-29), its only user (R-889)
 THRESHOLD_REL = 1e-6
 _EDGE = THRESHOLD_REL
 
-# fields of a Contact that record() writes in its own groups, not as identification
-_CONTACT_GROUPED = {"body1", "body2", "load", "angle", "label", "kappa_max", "kappa_min", "psi", "E_star"}
 
 
-@dataclass(**DC)
+@dataclass(frozen=True, eq=False, kw_only=True)
+class Kinematics:
+    """Surface speeds of one contact, along the rolling direction (contact x) [m/s].
+
+    Meanings and signs of AxisForge ``CylindricalFamily.surface_speeds`` (``u1``, ``u2`` the speeds
+    of the two surfaces relative to the contact point); the names drop its ``_m_per_s`` suffix. Gear
+    speeds will come from AxisForge (``surface_speeds``, ``contact_inputs``).
+
+    Contact x is the rolling axis (array axis 0); the sense of the entrainment along it is the
+    contact's: SlipPY's Reynolds solver (inlet at array index 0) needs it along +x and ``ue > 0``;
+    not checked here because nothing uses this class yet. A gear contact keeps AxisForge's
+    magnitudes here and records the sense apart (the ``entrainment_sign_x`` label of
+    :func:`.elements.gear_contacts`: -1 with gear 1 driving, contact +x pointing toward the tip of
+    gear 1; SB-68). No SlipPY Reynolds step
+    reads a sliding speed; ``RollingSliding1D`` takes the creep ``vg / ue`` (its sign to be checked
+    when wired). In SlipPY's sub-models ``direction='x'`` is array axis 1, so contact x (axis 0) is
+    SlipPY ``'y'`` there (R-156).
+
+    Parameters
+    ----------
+    ue : float
+        MEAN entrainment speed ``(u1 + u2) / 2`` [m/s], never the sum ``u1 + u2``: the rolling
+        speed of SlipPY's Reynolds solver is this mean.
+    vg : float
+        Sliding speed ``u1 - u2`` [m/s], signed, body 1 referenced.
+    u1, u2 : float, optional
+        Surface speeds of body 1 and body 2 [m/s] when known; None otherwise.
+
+    Raises
+    ------
+    ValueError
+        If a given speed is not a finite real number (a bool is refused); if ``u1`` and ``u2`` are
+        given and ``ue != (u1 + u2)/2`` or ``vg != u1 - u2`` (rel 1e-9, abs 1e-12 m/s): this catches
+        the sum given as ``ue`` (R-075).
+    """
+
+    ue: float
+    vg: float
+    u1: float | None = None
+    u2: float | None = None
+
+    def __post_init__(self) -> None:
+        # OPEN SB-23: ue > 0 (contact +x along the entrainment) not enforced until a sub-model uses Kinematics
+        for name in ("ue", "vg", "u1", "u2"):
+            value = getattr(self, name)
+            if value is None and name in ("u1", "u2"):
+                continue
+            if isinstance(value, bool) or not (isinstance(value, numbers.Real) and math.isfinite(value)):
+                raise ValueError(f"Kinematics: {name} must be a finite real number [m/s], got {value!r}")
+        if self.u1 is not None and self.u2 is not None:
+            for name, value, expected in (("ue", self.ue, (self.u1 + self.u2) / 2), ("vg", self.vg, self.u1 - self.u2)):
+                if not math.isclose(value, expected, rel_tol=1e-9, abs_tol=1e-12):
+                    raise ValueError(f"Kinematics: {name} = {value} m/s is not {expected} m/s from u1 = {self.u1}, "
+                                     f"u2 = {self.u2} (ue is the MEAN (u1 + u2)/2, vg = u1 - u2)")
+
+
+@dataclass(frozen=True, eq=False, kw_only=True)
 class StaticResult:
     """Static BEM solution of one contact (SlipPY ``StaticStep``) with its Hertz reference and checks.
 
     Parameters
     ----------
-    contact : Contact
+    contact : ElementContact
         The contact solved.
     grid : Grid
-        The grid of the solve (grid x = array axis 0, at ``grid.angle`` from bridge x).
+        The grid of the solve (grid x = array axis 0, at ``grid.angle`` from contact x).
     z1, z2 : ndarray
         Profiles of body 1 and body 2 on the grid [m] (SlipPY sign: ``-sag``, apex 0).
     gap0 : ndarray
@@ -71,7 +124,7 @@ class StaticResult:
         Load given to the step [N] (a line: load per unit length x period); ``nan`` under
         ``interference`` or ``mean_gap`` control (no load given).
     period : float
-        Period of a line contact along grid y = bridge y [m]; ``nan`` for a point contact.
+        Period of a line contact along grid y = contact y [m]; ``nan`` for a point contact.
     load_control : {"normal_load", "interference", "mean_gap"}
         What the step was given: the load (``contact.load``), the rigid approach of the bodies, or
         the mean gap (``Grid.step_args``).
@@ -135,7 +188,7 @@ class StaticResult:
     """
 
     # contact
-    contact: Contact
+    contact: ElementContact
     # grid
     grid: Grid
     # profile
@@ -205,9 +258,9 @@ class StaticResult:
           true raceway have the same radii), ``r1_x_m``, ``r1_y_m``, ``r2_x_m``, ``r2_y_m`` (signed
           body radii in the body frames), ``E1_Pa``, ``E2_Pa``, ``nu1``, ``nu2``, ``angle_rad``, ``kappa_max_per_m``,
           ``kappa_min_per_m``, ``psi_rad``, ``R_x_m = 1/kappa_max`` and ``R_y_m = 1/kappa_min``
-          (principal relative radii along ``psi`` and across it; they are along bridge x and y
+          (principal relative radii along ``psi`` and across it; they are along contact x and y
           only when ``psi = 0``; ``R_y_m = inf`` for a line), ``E_star_Pa``;
-        * grid: ``h_m``, ``n_x``, ``n_y``, ``grid_angle_rad`` (gamma, grid x from bridge x),
+        * grid: ``h_m``, ``n_x``, ``n_y``, ``grid_angle_rad`` (gamma, grid x from contact x),
           ``x_min_m``, ``x_max_m``, ``y_min_m``, ``y_max_m`` (along the grid axes), ``span_x`` and
           ``span_y`` (the shorter side of the domain in half-extents of the Hertz ellipse on the
           grid axes, as ``Grid.around``; ``span_y`` nan for a line). ``psi_rad`` and the measured
@@ -232,23 +285,25 @@ class StaticResult:
           ``commit_design_studies``;
         """
         c, g, hz = self.contact, self.grid, self.hertz
-        ident = {"contact": type(c).__name__, "label": c.label, "line": c.line}
-        for f in dataclasses.fields(c):
-            value = getattr(c, f.name)
-            if f.name not in _CONTACT_GROUPED and (value is None or isinstance(value, (bool, int, float, str))):
-                ident[f.name] = value
-        if hasattr(c, "kinematics"):
-            k = c.kinematics
+        geo, (m1, m2) = c.geometry, c.materials
+        ident = {"contact": c.kind, "label": c.label, "line": geo.line}
+        for name, value in c.labels.items():
+            if value is None or isinstance(value, (bool, int, float, str)):
+                ident[name] = value
+        if "kinematics" in c.labels:                         # a gear contact: the four speed columns, nan if unknown
+            k = c.labels["kinematics"]
             for name in (f.name for f in dataclasses.fields(Kinematics)):
                 value = None if k is None else getattr(k, name)
                 ident[f"{name}_m_per_s"] = math.nan if value is None else value
-        (r1x, r1y), (r2x, r2y) = c.body1.r, c.body2.r
-        geometry = {"body1_class": type(c.body1).__name__, "body2_class": type(c.body2).__name__,
-                    "r1_x_m": r1x, "r1_y_m": r1y, "r2_x_m": r2x, "r2_y_m": r2y,
-                    "E1_Pa": c.body1.E, "E2_Pa": c.body2.E, "nu1": c.body1.nu, "nu2": c.body2.nu,
-                    "angle_rad": c.angle, "kappa_max_per_m": c.kappa_max, "kappa_min_per_m": c.kappa_min,
-                    "psi_rad": c.psi, "R_x_m": 1.0 / c.kappa_max,
-                    "R_y_m": math.inf if c.kappa_min == 0 else 1.0 / c.kappa_min, "E_star_Pa": c.E_star}
+        # the geometry is AxisForge's (mm, 1/mm): SI here, with MM
+        (r1x, r1y), (r2x, r2y) = geo.body1.r, geo.body2.r
+        kappa_max, kappa_min = geo.kappa_max / MM, geo.kappa_min / MM
+        geometry = {"body1_class": type(geo.body1).__name__, "body2_class": type(geo.body2).__name__,
+                    "r1_x_m": r1x * MM, "r1_y_m": r1y * MM, "r2_x_m": r2x * MM, "r2_y_m": r2y * MM,
+                    "E1_Pa": m1.E, "E2_Pa": m2.E, "nu1": m1.nu, "nu2": m2.nu,
+                    "angle_rad": geo.angle, "kappa_max_per_m": kappa_max, "kappa_min_per_m": kappa_min,
+                    "psi_rad": geo.psi, "R_x_m": 1.0 / kappa_max,
+                    "R_y_m": math.inf if kappa_min == 0 else 1.0 / kappa_min, "E_star_Pa": hz.E_star_Pa}
         span_x, span_y = g.spans(hz)
         x, y = g.X[:, 0], g.Y[0, :]
         grid = {"h_m": g.h, "n_x": g.X.shape[0], "n_y": g.X.shape[1], "grid_angle_rad": g.angle,
@@ -259,7 +314,7 @@ class StaticResult:
                "b_over_a_ref": hz.b_m / hz.a_m, "size_ratio_ref": hz.size_ratio,
                **{f"{key}_ref": value for key, value in hz.ends_over_b.items()}}
         return {**ident, **geometry, **grid, "build": "two_profiles",
-                "Q_N": math.nan if c.line else c.load, "w_N_per_m": c.load if c.line else math.nan,
+                "Q_N": math.nan if geo.line else c.load, "w_N_per_m": c.load if geo.line else math.nan,
                 "load_applied_N": self.load_applied, "period_m": self.period,
                 "load_control": self.load_control, "interference_m": self.interference,
                 "mean_gap_m": self.mean_gap, "off_set_x_m": self.off_set_x, "off_set_y_m": self.off_set_y,
@@ -279,7 +334,7 @@ class StaticResult:
 
 # OPEN SB-09: span_x_min, min_nodes, rtol_reference kept because the checks need them
 # OPEN SB-18: solve takes the HertzResult the grid was built with, so Hertz runs once per contact
-def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: ContactHertz | None = None,
+def solve(contact: ElementContact, grid: Grid, output_dir, *, hertz_result: ContactHertz | None = None,
           use_frequency_domain: bool = True, method: str = "pk", tolerance: float = 1e-9,
           span_x_min: float = SPAN_X_0, min_nodes: float = 8.0, rtol_reference: float = 0.03,
           **step_kwargs) -> StaticResult:
@@ -293,7 +348,7 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: ContactHert
       (or :func:`hertz` of ``contact``);
     * ``"interference"`` [m] (the rigid approach of the bodies, solved by SlipPY's BCCG at that
       approach; ``method`` is then not used) or ``"mean_gap"`` [m] (``method="rey"`` only, which no
-      bridge contact can use: ``Grid.step_args``, OPEN SB-61) in ``step_kwargs``: the load is an output, SlipPY
+      contact can use: ``Grid.step_args``, OPEN SB-61) in ``step_kwargs``: the load is an output, SlipPY
       ``total_normal_load`` of the step (``HeightOptimisationFunction.results``,
       ``slippy/contact/_step_utils.py:226-241``). The Hertz reference and every ``err_*`` are
       then computed at that load (a line: the found load / period [N/m]), and ``hertz_result``
@@ -316,7 +371,7 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: ContactHert
 
     Parameters
     ----------
-    contact : Contact
+    contact : ElementContact
         Its ``label`` is used in SlipPY file names: keep it file-name safe.
     grid : Grid
         From ``Grid.around`` (origin on node ``(n_x//2, n_y//2)``).
@@ -350,7 +405,7 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: ContactHert
     -------
     StaticResult
         Fields, measured values, Hertz reference, errors, checks, provenance, the load control
-        and its inputs. The measured load is the bridge's own ``sum p h^2``, independent of
+        and its inputs. The measured load is the library's own ``sum p h^2``, independent of
         SlipPY's bookkeeping (it equals SlipPY ``total_normal_load``, recorded as
         ``load_found``). The checks:
 
@@ -376,7 +431,8 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: ContactHert
         From SlipPY, when ``interference`` leaves no node in contact (``interference <= 0``):
         its results are never set (``_step_utils.py:190``; OPEN SB-62).
     """
-    name = f"{contact.label or type(contact).__name__}_{next(_ids)}"
+    geometry = contact.geometry
+    name = f"{contact.label or contact.kind or 'contact'}_{next(_ids)}"
     s1, s2 = surface_pair(contact, grid, name=name, use_frequency_domain=use_frequency_domain)
     args = grid.step_args(contact, **step_kwargs)
     control = next((k for k in ("interference", "mean_gap") if args.get(k) is not None), "normal_load")
@@ -401,17 +457,17 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: ContactHert
     if control == "normal_load":
         hz = hertz_result
         if hz is None:
-            hz = hertz(contact, contact.load, (contact.body1, contact.body2))
+            hz = hertz(geometry, contact.load, contact.materials)
     else:
         # OPEN SB-56: the Hertz reference at the found load; the contact keeps its nominal load
-        found = load_found / grid.length_y_m if contact.line else load_found      # [N/m] (line) or [N]
-        hz = hertz(contact, found, (contact.body1, contact.body2))
+        found = load_found / grid.length_y_m if geometry.line else load_found      # [N/m] (line) or [N]
+        hz = hertz(geometry, found, contact.materials)
     h = grid.h
-    # psi is from bridge x; the cuts are on the grid, at psi - gamma from grid x (a, b stay intrinsic)
-    p0, b, a, apex_offset = _measure(p, h, contact.psi - grid.angle, contact.line)
+    # psi is from contact x; the cuts are on the grid, at psi - gamma from grid x (a, b stay intrinsic)
+    p0, b, a, apex_offset = _measure(p, h, geometry.psi - grid.angle, geometry.line)
     load = float(p.sum() * h**2)
     # SlipPY interference: the approach of the bodies; not defined locally for a line (Johnson 4.2(c))
-    delta = math.nan if contact.line else float(sol["interference"])
+    delta = math.nan if geometry.line else float(sol["interference"])
     z1, z2 = np.asarray(s1.profile), np.asarray(s2.profile)
     gap0 = np.asarray(sol["just_touching_gap"], dtype=float)
     displacements = {k: np.asarray(sol[k], dtype=float)
@@ -420,7 +476,7 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: ContactHert
     err = {"err_p0": _rel_err(p0, hz.p0_Pa), "err_a": _rel_err(a, hz.a_m), "err_b": _rel_err(b, hz.b_m),
            "err_delta": _rel_err(delta, hz.delta_m), "err_load": _rel_err(load, load_applied)}
     refs = {"err_p0": hz.p0_Pa, "err_a": hz.a_m, "err_b": hz.b_m, "err_delta": hz.delta_m}
-    edge = np.concatenate([p[0, :], p[-1, :]] + ([] if contact.line else [p[:, 0], p[:, -1]]))
+    edge = np.concatenate([p[0, :], p[-1, :]] + ([] if geometry.line else [p[:, 0], p[:, -1]]))
     span_x, _ = grid.spans(hz)
     checks = {
         # OPEN SB-57: no applied load under interference / mean_gap control: nothing to balance
@@ -434,7 +490,7 @@ def solve(contact: Contact, grid: Grid, output_dir, *, hertz_result: ContactHert
     }
     return StaticResult(contact=contact, grid=grid, z1=z1, z2=z2,
                         gap0=gap0,
-                        load_applied=load_applied, period=grid.length_y_m if contact.line else math.nan,
+                        load_applied=load_applied, period=grid.length_y_m if geometry.line else math.nan,
                         load_control=control, load_found=load_found,
                         **{k: math.nan if args.get(k) is None else float(args[k])     # nan: not given
                            for k in ("interference", "mean_gap", "off_set_x", "off_set_y")},
@@ -448,8 +504,8 @@ def _measure(p: np.ndarray, h: float, psi: float, line: bool) -> tuple[float, fl
     """Peak pressure [Pa], semi-axes ``b`` along ``psi`` and ``a`` across it [m] (``a = inf`` for a
     line), and the distance of the peak from the grid centre node [nodes].
 
-    ``psi`` is the direction of ``b`` from the grid x axis (array axis 0) [rad]: ``contact.psi -
-    grid.angle``, which is ``contact.psi`` on a grid on the bridge axes and 0 on a principal grid.
+    ``psi`` is the direction of ``b`` from the grid x axis (array axis 0) [rad]: ``geometry.psi -
+    grid.angle``, which is ``geometry.psi`` on a grid on the contact axes and 0 on a principal grid.
     Each semi-axis is measured on the cut through the peak: for ``psi = 0`` the grid lines through
     it (b along axis 0, a along axis 1); otherwise the line through the peak sampled every ``h``
     by bilinear interpolation of ``p**2`` (``scipy.ndimage.map_coordinates``, order 1), keeping

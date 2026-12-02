@@ -170,7 +170,7 @@ concave flank of a ring negative, D-0010 item 8); `load_sharing(pair, g_y)` retu
 `l_sum_mm`, `n_pairs`. A bearing carries `r_rolling_el`, `r_inner`, `r_outer` [mm] from
 `BallBearingGeometry` / `CylindricalRollerBearingGeometry`: `r_by_*` is already negative (concave groove),
 but **`r_bx_outer` is a positive magnitude**: the caller puts the minus sign of the concave outer raceway
-(as `slippy_bridge.contact.core.machine_elements.bearings` does). The ball rows cover the deep-groove and
+(as the library's `bearing_contacts` does, `studies.methods.l100_dry_contact`). The ball rows cover the deep-groove and
 angular-contact families only (a thrust ball bearing stores `r_inner = [inf, r_by]`). The rolling radii are
 at `alpha_0` (the bridge evaluates them at `alpha_j`, SB-48). Helical: OPEN RD-06. The ball-in-groove rows
 are checked in the tests (both axis orders; the Hamrock-Brewe Table 2 rows as a ball in a straight groove).

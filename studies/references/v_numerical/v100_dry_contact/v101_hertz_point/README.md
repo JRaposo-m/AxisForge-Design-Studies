@@ -1,7 +1,7 @@
 # v101 Hertz point
 
 ## 1. Question
-Does SlipPY's static BEM, driven through `slippy_bridge.contact`, reproduce the Hertz contact of a smooth
+Does SlipPY's static BEM, driven through `studies.methods.l100_dry_contact`, reproduce the Hertz contact of a smooth
 point contact (approach, peak pressure, semi-axes, load), and from which grid? One validation: **BEM point
 contact vs r02 Hertz, approach within 0.5 % on the spatial kernel at b/h >= 16** (v_prerequisites row 1).
 Ported from `v100_dry_contact/v103_hertz_point_grid_domain` at the tag `studies-pre-sweep` (its mesh part;
@@ -19,11 +19,11 @@ the tag). Library notes: `06_Library/contact/Johnson1985.md` (scanned book), `Po
 ## 3. Model
 Two smooth, frictionless, linear elastic half-spaces with their exact profiles (`SweptCircleBody`); SlipPY
 `StaticStep` through `studies.methods.l100_dry_contact.solve` on a `Grid.around` grid (h a power of two in metres, rounded
-down from the `a/h` asked, so the grid has `a/h` in [asked, 2 x asked)). r02 and the bridge's own Hertz both
+down from the `a/h` asked, so the grid has `a/h` in [asked, 2 x asked)). r02 and the library's Hertz both
 run SlipPY `hertz_full`: the comparison is the BEM against SlipPY's Hertz (verified by José, rule 13).
-Kernel: spatial (`use_frequency_domain=False`; this case's choice, the bridge default is True; SQ-19, Q-06
+Kernel: spatial (`use_frequency_domain=False`; this case's choice, the library default is True; SQ-19, Q-06
 open): linear convolution on a span of 2n nodes, zero-padded, no images; domain half-length 2 contact radii.
-Frequency kernel (RECORD) at the bridge's `SPAN_X_0` = 4 radii: the kernel is periodic with period 2 n h and
+Frequency kernel (RECORD) at the library's `SPAN_X_0` = 4 radii: the kernel is periodic with period 2 n h and
 its zero-frequency term is the sum of the spatial kernel (SlipPY `elastic_material.py:161-167`,
 `materials.py:158-162`), so the contact feels images of its load. Load control: **interference** (rigid
 approach given, the load is found; J-7) primary, `normal_load` the cross-check.
@@ -35,10 +35,10 @@ reference(contact, load) -> r02 HertzResult     # the two bodies as given, at lo
 bem_load(result) -> float                       # load the BEM carries (nominal, or found); OPEN R2-04
 pressure_cuts(result), pressure_l1_error(result)   # p/p0_H on the principal cuts; Polonsky-Keer eps_p
 literature.cases() -> [LiteratureCase(name, build, published, source)]
-PointContact, ball_on_flat(load=500.0, *, dw, E, nu, label)   # construction, unsolved
+ball_on_flat(load=500.0, *, dw, E, nu, label)   # construction, unsolved (an ElementContact from contact_of)
 ```
-`PointContact` is a one-line `Contact` subclass (`line = False`): the bridge exports no generic point contact
-(OPEN R2-03, issue row). `LiteratureCase`, `reference`, `bem_load`, `pressure_cuts`, `pressure_l1_error` are
+The geometry is AxisForge's `Contact` (`SweptCircleBody` pair) built by the library's `contact_of`; there is no case
+class (OPEN R2-03 closed by G5). `LiteratureCase`, `reference`, `bem_load`, `pressure_cuts`, `pressure_l1_error` are
 public because v102-v104 import them (OPEN R2-02).
 
 ## 5. Inputs
@@ -51,7 +51,7 @@ Judged only on the spatial kernel, `b_H/h >= 16`, converged, edge clear, load ba
 reference in range; otherwise RECORD. `M = 2 b_H / h`, about Polonsky and Keer's M (their grid rows, the grid
 slightly larger than the contact diameter, PDF p. 10). C3 and C4 are a proposed reading of their bounds: they
 bound an L1 pressure error and the radius of the counted contact area, here applied to the peak and to the
-semi-axes the bridge measures below one node (C4 is about 10x loose); and they tested M = 64-1024, so at
+semi-axes the library measures below one node (C4 is about 10x loose); and they tested M = 64-1024, so at
 `b/h` about 18 (M about 36) the bound is extrapolated (`_evidence/v101_librarian.md`).
 | id | quantity | tolerance | source of the tolerance |
 |---|---|---|---|
@@ -65,7 +65,7 @@ semi-axes the bridge measures below one node (C4 is about 10x loose); and they t
 
 ## 7. How to run
 `python -m studies.references.v_numerical.v100_dry_contact.v101_hertz_point.study` (about 7 s) writes `results/` (git-ignored):
-`v101_bem.csv` (bridge records), `v101_check.csv`, figures `v101_contact_relative_errors.png`,
+`v101_bem.csv` (records), `v101_check.csv`, figures `v101_contact_relative_errors.png`,
 `v101_contact_pressure_cut_spatial_ah16_asked.png` (`studies/outputs`). `notebook.ipynb` (jupytext pair of
 `notebook.py`) runs the same and is committed with its outputs.
 Tests: `python -m pytest studies/references/v_numerical/v100_dry_contact/v101_hertz_point` (about 3 s).
@@ -84,7 +84,7 @@ vault's `studies_structure_review/r_catalogue.md`), load found +1.4 % under inte
 `a/h` 36 (does not converge below its image error).
 
 ## 9. Depends on
-r02 (`407273d`), `studies.methods.l100_dry_contact` (`solve`, `Grid`), `slippy_bridge.contact` (`hertz` to size the grid), `studies/outputs`
+r02 (`407273d`), `studies.methods.l100_dry_contact` (`solve`, `Grid`), `hertz` of the library (sizes the grid), `studies/outputs`
 (`l100_dry_contact/plots/contact.py`). AxisForge `feature/newton-solver` `d34ec7f`, SlipPY `local-fixes`
 `df5916c` (read only). Not covered: subsurface stresses (Johnson Table 4.1; SlipPY `SubsurfaceStress`
 defects of the old case, v108 blocked by Q-03). Reviews: `80_Inbox/2026-10-28/r2_report_v_cases/_evidence/v101_*`.

@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import math
 
-from slippy_bridge.contact import SweptCircleBody
-
-from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import PointContact, ball_on_flat
+from studies.methods.l100_dry_contact import ElementContact, contact_of
+from studies.references.v_numerical.v100_dry_contact.v101_hertz_point import ball_on_flat
 from studies.references.v_numerical.v100_dry_contact.v101_hertz_point.construction import E_STEEL, LOAD, NU_STEEL
 
 __all__ = ["systems", "ellipsoid_on_flat", "B_OVER_H", "SPANS", "B_OVER_H_SPAN_SWEEP", "KERNELS"]
@@ -22,13 +21,11 @@ B_OVER_H_SPAN_SWEEP = 16.0                  # b/h of the domain sweep [-]
 KERNELS = {"spatial": (False, 2.0), "frequency": (True, 4.0)}
 
 
-def ellipsoid_on_flat(load: float = LOAD) -> PointContact:
+def ellipsoid_on_flat(load: float = LOAD) -> ElementContact:
     """Body of radii (10 mm, 50 mm) on a steel flat, steel, ``load`` [N], unsolved (R_y/R_x = 5)."""
-    steel = {"E": E_STEEL, "nu": NU_STEEL}
-    return PointContact(body1=SweptCircleBody(r=(10e-3, 50e-3), **steel),
-                        body2=SweptCircleBody(r=math.inf, **steel), load=load, label="ellipsoid_on_flat")
+    return contact_of((10e-3, 50e-3), math.inf, load, E=E_STEEL, nu=NU_STEEL, label="ellipsoid_on_flat")
 
 
-def systems() -> list[PointContact]:
+def systems() -> list[ElementContact]:
     """The two contacts of the sweeps, circle first."""
     return [ball_on_flat(), ellipsoid_on_flat()]
