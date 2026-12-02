@@ -103,10 +103,10 @@ class HertzResult:
         Largest semi-axis over the smallest finite ``|radius|`` of each body, against ``SIZE_RATIO_MAX``.
     raw : dict
         The ``hertz_full`` dict, for its pressure and stress closures. Its ``alpha``, ``beta`` point along
-        ``b`` (before its own ``pi/2`` turn). OPEN RD-04: ``raw["pressure_f"](x, y, transform=1)`` and
-        ``raw["surface_displacement_b_f"][i](x, y, transform=1)`` are the mirror image (``y -> -y``) of the
-        body-1 field the eigenvectors give; ``transform=2`` and ``transform=0`` (contact axes, ``a`` along
-        x) agree with them.
+        ``b`` (before its own ``pi/2`` turn). RD-04 (closed by SlipPY fix O2): before it,
+        ``raw["pressure_f"](x, y, transform=1)`` and ``raw["surface_displacement_b_f"][i](x, y, transform=1)``
+        were the mirror image (``y -> -y``) of the body-1 field the eigenvectors give; now ``transform=0``
+        (contact axes, ``a`` along x), ``1`` and ``2`` all agree with them.
     """
 
     shape: str

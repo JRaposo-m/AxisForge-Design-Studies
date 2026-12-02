@@ -364,12 +364,12 @@ def _major_direction(pressure, a_m, transform):
 @pytest.mark.parametrize("name", ["crossed_30_unequal", "ellipsoid_on_cylinder_60", "two_ellipsoids_-70"])
 def test_pressure_f_axes(name):
     """The raw pressure closure: ``transform=0`` has ``a`` along x, ``transform=2`` puts it at -beta_rad in the
-    axes of body 2 (as the eigenvectors); ``transform=1`` puts it at -alpha_rad in the axes of body 1, the
-    mirror image (y -> -y) of the eigenvectors (OPEN RD-04, SlipPY)."""
+    axes of body 2 (as the eigenvectors); ``transform=1`` puts it at +alpha_rad in the axes of body 1, as the
+    eigenvectors (RD-04 closed by SlipPY fix O2: contact axes = body-1 axes turned by +alpha)."""
     (r1, r2, angle), material, F_N = EXACT_CASES[name]
     r = hertz(r1, r2, *material, F_N, angle_rad=angle)
     p = r.raw["pressure_f"]
-    for transform, expected in ((0, 0.0), (2, -r.beta_rad), (1, -r.alpha_rad)):
+    for transform, expected in ((0, 0.0), (2, -r.beta_rad), (1, r.alpha_rad)):
         found = _major_direction(p, r.a_m, transform)
         assert abs(math.sin(found - expected)) < 1e-4, transform
 

@@ -149,7 +149,7 @@ A pitfall that a wrong call hits silently has a check in code; one that raises l
 | G9 | an offset on a non-periodic geometry returns the overlap only | no: shape check | `solve` refuses the field; `test_offset_of_the_surfaces_reaches_slippy` |
 | G10 | `interference <= 0`: no node in contact, results never set (SB-62) | no: TypeError | text; `slippy/contact/_step_utils.py:190` |
 | G11 | `hertz_full` angle branch (R-534) | fixed in SlipPY 70790ac | text: an axisymmetric pair with `angle != 0` raises, pass 0; `hertz_tools.hertz` passes the equivalent body at angle 0 |
-| G12 | `pressure_f` of `hertz_full`: frame and mirror at `transform != 0` (R-827) | yes | own field: `hertz_tools.pressure_field`; `test_hertz_pressure_on_a_rotated_ellipse`, `test_profiles_and_hertz_on_a_turned_grid` |
+| G12 | `pressure_f` of `hertz_full`: frame and mirror at `transform=1` (R-827) | fixed by SlipPY fix O2 | own field: `hertz_tools.pressure_field`; `test_hertz_pressure_on_a_rotated_ellipse`, `test_profiles_and_hertz_on_a_turned_grid` |
 | G13 | `hertz_full` fails below `kappa_min/kappa_max = 1.3e-5` | no: raises | bridge `Contact` (until G5) |
 | G14 | `nu = 0.5` not checked by `Elastic` | yes | bridge `Body` (until G5) |
 | G15 | frequency-domain kernel: images of the load (R-509), error not monotonic in the domain | yes | `margin_ok` of `solve` (grid x only); `test_short_domain_is_flagged`; section 4 |

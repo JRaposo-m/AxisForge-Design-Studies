@@ -121,9 +121,10 @@ here; an r imports no other r (each defines the same four fields).
   `beta` (in `raw`) are the direction of the largest summed curvature, along `b`; r02 turns them by `pi/2`
   when `Rx_rel_m < Ry_rel_m`, as `hertz_full` does inside its pressure closure (OPEN RD-05: r02's choice).
   `Rx_rel_m <= Ry_rel_m` are `hertz_full`'s `relative_radii`: the smaller along `b`, the larger along `a`,
-  not along the `x` axis of a body. OPEN RD-04 (SlipPY): `raw["pressure_f"](x, y, transform=1)` and
-  `raw["surface_displacement_b_f"][i](x, y, transform=1)` are the mirror image (`y -> -y`) of that body-1
-  field; `transform=0` (contact axes) and `transform=2` (body 2) agree with it.
+  not along the `x` axis of a body. RD-04 (SlipPY, closed by SlipPY fix O2): before it,
+  `raw["pressure_f"](x, y, transform=1)` and `raw["surface_displacement_b_f"][i](x, y, transform=1)` were
+  the mirror image (`y -> -y`) of that body-1 field; now `transform=0` (contact axes), `1` (body 1) and
+  `2` (body 2) all agree with it.
 - **Load and units.** SI throughout: radii [m], moduli [Pa], load [N] for a point contact or [N/m]
   with `line=True`. `E_Pa`, `nu`: one number for both bodies or `(body 1, body 2)`.
 - **Tolerances.** `integration_error = 1e-6` (SlipPY's default; `hertz_full` uses it in its root function
@@ -211,7 +212,7 @@ DC-007 of the reference-harvest catalogue, values copied from `reference_harvest
 | C12 | line: Johnson (4.43)-(4.45), both forms of p0, pm | closed form | rel 1e-12 |
 | C13 | domain and type errors raise (hertz_full's pass through); both bodies more curved along y at three angles, as given and with the swapped axes, match the exact helper (RD-03 closed by SlipPY 70790ac); a line has `a_m = inf` (line along x, ratio above 1e5); the per-body size ratio is a record | validity | exact / rel 1e-10 |
 | C14 | `hertz` (`hertz_full`) against the exact solution of the tests (own curvature-tensor sum, Carlson `R_D`), a, b, p0, delta, 19 contacts (12 of R1c at angle 0, 5 at an angle, 2 in a groove); `Rx_rel`, `Ry_rel`, `R_e` against the eigenvalues | check of `hertz_full` | rel 1e-10 (reached 6.0e-12) / 1e-12 |
-| C15 | orientation: `alpha_rad`, `-beta_rad` on the eigenvector of the smaller relative curvature (8 contacts); `raw["pressure_f"]` axes for transform 0, 1, 2 (OPEN RD-04) | check of `hertz_full` | 1e-12 / 1e-4 (angle grid) |
+| C15 | orientation: `alpha_rad`, `-beta_rad` on the eigenvector of the smaller relative curvature (8 contacts); `raw["pressure_f"]` axes for transform 0, 1, 2 (RD-04 closed by SlipPY fix O2) | check of `hertz_full` | 1e-12 / 1e-4 (angle grid) |
 
 Stress fields (`tests/test_r101_stresses.py`, 2026-11-29), `LINE` = the C7 rollers, `BALL` = 12.7 mm on a flat, 500 N:
 | ID | Quantity | Tolerance |

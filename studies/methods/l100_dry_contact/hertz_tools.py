@@ -113,8 +113,8 @@ def hertz(contact, load: float, materials) -> ContactHertz:
 
     Notes
     -----
-    SlipPY's own ``pressure_f`` is not used (its frame at ``transform != 0`` is mirrored, RD-04 / R-827):
-    :func:`pressure_field` is the field of the library.
+    SlipPY's own ``pressure_f`` is not used (its frame at ``transform=1`` was mirrored before SlipPY fix O2,
+    RD-04 / R-827): :func:`pressure_field` is the field of the library.
     """
     m1, m2 = materials
     r_across = math.inf if contact.kappa_min == 0 else 1.0 / contact.kappa_min    # a line: flat along y
