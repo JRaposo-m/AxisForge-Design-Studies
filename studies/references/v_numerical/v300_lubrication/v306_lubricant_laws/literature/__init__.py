@@ -1,4 +1,4 @@
-"""The published rows v307 knows.
+"""The published rows v306 knows.
 
 ``published/Houpert1985_test_data.csv``, ``SeabraCamposSottomayor2002_test_data.csv`` and
 ``ISO_TR_14179-2_2001_test_data.csv`` are copied unchanged from the vault harvest

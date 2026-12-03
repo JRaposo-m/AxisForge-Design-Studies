@@ -5,7 +5,7 @@ The published laws of lubricant properties that the EHL film depends on, written
 judge (D-0036 amendment rule 13): viscosity against pressure (Barus; Roelands in Houpert's form, with the indices Z
 and S0 from the slopes alpha and beta), the reduced pressure of Barus, density against pressure (Dowson-Higginson),
 kinematic viscosity against temperature (Walther / Ubbelohde-Walther) and Bair's shear-thinning correction of a
-Newtonian film. It judges AxisForge `core/lubricants` and SlipPY `contact.lubricant_models` in v307. New case
+Newtonian film. It judges AxisForge `core/lubricants` and SlipPY `contact.lubricant_models` in v306. New case
 (2026-11-30); the number is the next free one of the r300 series.
 
 ## 2. Sources
@@ -59,7 +59,7 @@ moves by half a unit of its last digit.
 
 ## 7. Depends on
 Standard library only (`math`); the tests read `published/` with `csv`. Nothing in this repository, AxisForge, SlipPY
-or the bridge (rule 13). Used by v307 (`check.py`).
+or the bridge (rule 13). Used by v306 (`check.py`).
 
 ## 8. How to run
 ```bat

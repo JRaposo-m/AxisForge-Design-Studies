@@ -1,0 +1,41 @@
+source,table,case,M,L,viscosity,density,n_x,quantity,value,printed_page,note
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,225,H_m,7.361e-02,156,printed page; level 5
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,225,H_c,9.771e-02,156,printed page; level 5
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,225,H_m,7.076e-02,156,printed page; level 5
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,225,H_c,8.242e-02,156,printed page; level 5
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,449,H_m,7.435e-02,156,printed page; level 6
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,449,H_c,9.885e-02,156,printed page; level 6
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,449,H_m,7.928e-02,156,APPARENT MISPRINT (7.928e-2 breaks the monotone sequence): do not use (LP-05); level 6
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,449,H_c,8.367e-02,156,printed page; level 6
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,897,H_m,7.457e-02,156,printed page; level 7
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,897,H_c,9.913e-02,156,printed page; level 7
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,897,H_m,7.339e-02,156,printed page; level 7
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,897,H_c,8.392e-02,156,printed page; level 7
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,1793,H_m,7.466e-02,156,printed page; level 8
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,1793,H_c,9.923e-02,156,printed page; level 8
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,1793,H_m,7.354e-02,156,printed page; level 8
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,1793,H_c,8.399e-02,156,printed page; level 8
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,3585,H_m,7.468e-02,156,printed page; level 9
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,3585,H_c,9.923e-02,156,printed page; level 9
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,3585,H_m,7.360e-02,156,printed page; level 9
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,3585,H_c,8.400e-02,156,printed page; level 9
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,7169,H_m,7.468e-02,156,printed page; level 10
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,7169,H_c,9.923e-02,156,printed page; level 10
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,7169,H_m,7.363e-02,156,printed page; level 10
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,7169,H_c,8.401e-02,156,printed page; level 10
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,14337,H_m,7.468e-02,156,printed page; level 11
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,14337,H_c,9.923e-02,156,printed page; level 11
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,14337,H_m,7.364e-02,156,printed page; level 11
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,14337,H_c,8.401e-02,156,printed page; level 11
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,28673,H_m,7.468e-02,156,printed page; level 12
+VennerBos1994,Table 1,line_M20,20,10,roelands,incompressible,28673,H_c,9.923e-02,156,printed page; level 12
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,28673,H_m,7.364e-02,156,printed page; level 12
+VennerBos1994,Table 1,line_M20,20,10,roelands,D-H,28673,H_c,8.401e-02,156,printed page; level 12
+VennerBos1994,text,line_M20,20,10,roelands,D-H,,H_c/H_m,1.14,156,"text, D-H"
+VennerBos1994,text,line_M20,20,10,roelands,incompressible,,H_c/H_m,1.33,156,"text, incompressible"
+VennerBos1994,text,line_M20,20,10,roelands,D-H,,alpha,1.7e-8,152,printed Roelands alpha [1/Pa]
+VennerBos1994,text,line_M20,20,10,roelands,D-H,,z,0.69,152,printed Roelands z
+VennerBos1994,text,line_M20,20,10,roelands,D-H,,p_h,1.05e9,155,printed p_h [Pa]
+VennerBos1994,text,line_M20,20,10,roelands,D-H,,G,4730,155,printed materials parameter
+VennerBos1994,text,line_M20,20,10,roelands,D-H,,U,1.0e-11,155,"printed speed parameter, mean-speed form"
+VennerBos1994,text,line_M20,20,10,roelands,D-H,,W,8.94e-05,155,printed Dowson-Higginson load parameter

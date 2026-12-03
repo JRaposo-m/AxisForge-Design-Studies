@@ -1,0 +1,47 @@
+source,table,case,M,L,viscosity,density,n_x,quantity,value,printed_page,note
+VennerLubrecht2000,Table 6.9,case1,20,10,barus,incompressible,65,H_c,0.48187,205,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.9,case1,20,10,barus,incompressible,129,H_c,0.49357,205,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.9,case1,20,10,barus,incompressible,257,H_c,0.49653,205,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.9,case1,20,10,barus,incompressible,513,H_c,0.49727,205,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.10,case1,20,10,barus,incompressible,65,H_m,0.29878,205,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.10,case1,20,10,barus,incompressible,129,H_m,0.30516,205,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.10,case1,20,10,barus,incompressible,257,H_m,0.3063,205,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.10,case1,20,10,barus,incompressible,513,H_m,0.30655,205,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.12,case2,200,10,barus,incompressible,65,H_c,0.086682,209,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.12,case2,200,10,barus,incompressible,129,H_c,0.096387,209,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.12,case2,200,10,barus,incompressible,257,H_c,0.098902,209,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.12,case2,200,10,barus,incompressible,513,H_c,0.099538,209,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.13,case2,200,10,barus,incompressible,65,H_m,0.035701,210,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.13,case2,200,10,barus,incompressible,129,H_m,0.040342,210,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.13,case2,200,10,barus,incompressible,257,H_m,0.041452,210,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.13,case2,200,10,barus,incompressible,513,H_m,0.041696,210,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,33,H_c,0.38174,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,33,H_m,0.26291,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,65,H_c,0.41904,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,65,H_m,0.28622,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,129,H_c,0.42872,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,129,H_m,0.29094,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,257,H_c,0.43116,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,257,H_m,0.29218,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,513,H_c,0.43177,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,513,H_m,0.29237,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,33,H_c,0.040557,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,33,H_m,0.016921,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,65,H_c,0.070686,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,65,H_m,0.03308,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,129,H_c,0.078872,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,129,H_m,0.03712,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,257,H_c,0.080935,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,257,H_m,0.03848,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,513,H_c,0.081447,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.15,case2,200,10,roelands,D-H,513,H_m,0.03876,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,alpha_bar,9.89,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,lambda_bar,0.2,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,p_h,450000000.0,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,alpha,2.2e-08,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,eta_0,0.04,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case2,200,10,,,,alpha_bar,21.31,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case2,200,10,,,,lambda_bar,0.0935,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case2,200,10,,,,p_h,970000000.0,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case2,200,10,,,,alpha,2.2e-08,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case2,200,10,,,,eta_0,0.04,195,printed input

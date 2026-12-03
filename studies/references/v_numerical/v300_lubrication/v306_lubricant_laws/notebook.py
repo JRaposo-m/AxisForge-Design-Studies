@@ -13,7 +13,7 @@
 # ---
 
 # %% [markdown]
-# # v307 lubricant laws: AxisForge and SlipPY against r302 and the printed values
+# # v306 lubricant laws: AxisForge and SlipPY against r302 and the printed values
 #
 # **Question.** Do the lubricant laws of AxisForge (`core/lubricants`) and SlipPY (`contact.lubricant_models`)
 # reproduce the published laws (r302) and the printed worked values (Houpert 1985, Seabra 2002, ISO/TR 14179-2)?
@@ -26,7 +26,7 @@
 # %%
 from axisforge.outputs._format import format_table
 
-from studies.references.v_numerical.v300_lubrication.v307_lubricant_laws import study
+from studies.references.v_numerical.v300_lubrication.v306_lubricant_laws import study
 
 out = study.run()
 print(format_table(study.COLUMNS, out["check"]))

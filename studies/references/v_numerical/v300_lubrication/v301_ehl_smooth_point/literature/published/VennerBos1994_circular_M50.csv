@@ -1,0 +1,25 @@
+source,table,case,M,L,viscosity,density,n_x,quantity,value,printed_page,note
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,33,H_m,1.338e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,33,H_c,2.762e-02,160,"apparent misprint (2.762e-2, probably 2.762e-1): excluded (LP-05)"
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,33,H_m,1.310e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,33,H_c,2.264e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,65,H_m,1.587e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,65,H_c,2.916e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,65,H_m,1.523e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,65,H_c,2.506e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,129,H_m,1.628e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,129,H_c,2.971e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,129,H_m,1.569e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,129,H_c,2.554e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,257,H_m,1.642e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,257,H_c,2.995e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,257,H_m,1.583e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,257,H_c,2.573e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,513,H_m,1.645e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,incompressible,513,H_c,3.004e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,513,H_m,1.586e-01,160,printed page
+VennerBos1994,Table 3,M50,50,10,roelands,D-H,513,H_c,2.580e-01,160,printed page
+VennerBos1994,text,M50,50,10,roelands,D-H,,H_c/H_m,1.62,159,"text, D-H"
+VennerBos1994,text,M50,50,10,roelands,D-H,,alpha,1.7e-8,152,printed Roelands alpha [1/Pa]
+VennerBos1994,text,M50,50,10,roelands,D-H,,z,0.69,152,printed Roelands z
+VennerBos1994,text,M50,50,10,roelands,D-H,,p_h,0.79e9,159,printed p_h [Pa]

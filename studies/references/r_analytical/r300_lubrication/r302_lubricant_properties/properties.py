@@ -3,7 +3,7 @@
 Viscosity against pressure (Barus; Roelands in Houpert's form with Z and S0), the reduced pressure, density against
 pressure (Dowson-Higginson), kinematic viscosity against temperature (Walther / Ubbelohde-Walther) and the
 shear-thinning film factor of Bair. The judge of AxisForge ``core/lubricants`` and of SlipPY's
-``contact.lubricant_models`` (v307). Standard library only; SI units except where a law is defined in other units
+``contact.lubricant_models`` (v306). Standard library only; SI units except where a law is defined in other units
 (Walther: mm2/s and K, said in the function).
 
 References

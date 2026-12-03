@@ -1,4 +1,4 @@
-"""Comparator of v307: AxisForge and SlipPY lubricant laws against r302 and the published rows (README section 6).
+"""Comparator of v306: AxisForge and SlipPY lubricant laws against r302 and the published rows (README section 6).
 
 Records, one per check: ``id`` (L1 law vs r302, S1 SlipPY vs AxisForge, R1-R7 published rows), the library, the
 quantity, measured, reference, ``err`` (relative for L1 and S1, absolute in the printed unit for R*), ``tol`` and the
@@ -23,7 +23,7 @@ __all__ = ["check", "P_GRID_PA", "TOL_SAME", "TOL_QUADRATURE"]
 P_GRID_PA = (0.0, 0.1e9, 0.5e9, 1.0e9, 2.0e9)   # pressures of the L1 / S1 comparisons [Pa]
 TOL_SAME = 1e-12            # [-] max relative difference, same law and constants (L1, S1, R6)
 TOL_QUADRATURE = 1e-9       # [-] the same for AxisForge's p_iv (Gauss-Legendre quadrature of Barus)
-SOURCE = "v307 README section 6"
+SOURCE = "v306 README section 6"
 
 
 def _reference(law: str, p: float) -> float:
@@ -62,7 +62,7 @@ def _printed_tol(f, printed: str, inputs: dict, exact=()) -> float:
 
 def _row(cid, library, name, quantity, measured, reference, err, tol, judged=True, note=""):
     verdict = "RECORD" if (tol is None or not judged) else ("PASS" if err <= tol else "MISS")
-    return {"case": "v307", "id": cid, "library": library, "name": name, "quantity": quantity,
+    return {"case": "v306", "id": cid, "library": library, "name": name, "quantity": quantity,
             "measured": measured, "reference": reference, "err": err, "tol": math.nan if tol is None else tol,
             "verdict": verdict, "note": note, "source": SOURCE}
 
@@ -164,5 +164,5 @@ def _published_rows() -> list[dict]:
 
 
 def check(cases: list[LawCase]) -> list[dict]:
-    """Every check of v307: the laws of ``cases`` vs r302 (L1), SlipPY vs AxisForge (S1), the published rows (R*)."""
+    """Every check of v306: the laws of ``cases`` vs r302 (L1), SlipPY vs AxisForge (S1), the published rows (R*)."""
     return _law_rows(cases) + _published_rows()

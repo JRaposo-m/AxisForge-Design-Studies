@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from ..l100_dry_contact.elements import ElementContact
     from ..l100_dry_contact.grid import Grid
 
-__all__ = ["solve_ehl", "EhlResult", "REYNOLDS", "SPAN_EHL"]
+__all__ = ["solve_ehl", "EhlResult", "REYNOLDS", "SPAN_EHL", "node_scale"]
 
 # Settings of the solve, all passed to SlipPY explicitly (E6). ``time_step = 0``: the steady problem (the transient
 # term is wrong in SlipPY before K2, E9). ``rtol_*`` 1e-6: 1e-5 stops a line film too thin (4.3 % at 449 x 16 nodes); at
@@ -63,6 +63,51 @@ _SOLVER_KEYS = ("sweep_direction", "unified_threshold")
 _STEP_KEYS = ("rtol_pressure", "rtol_interference", "relaxation_factor", "max_it_pressure")
 _INLET_ROWS = 3               # rows at the inlet edge read for ``inlet_reach``
 _INLET_WARN = 1e-3            # [-] inlet_reach (max P of those rows / p_h) above which the inlet is too short
+
+
+def node_scale(n_x: int, span_x: tuple[float, float] = SPAN_EHL, *, a_x: float = 8e-5) -> tuple[float, float]:
+    """Dyadic spacing ``h`` and half-width ``a`` [m] for which ``Grid.around(..., h=h, span_x=span_x)`` has exactly ``n_x`` nodes.
+
+    A published grid is a node count over a domain in half-widths (Venner and Bos 1994: ``n`` nodes over -4.5..1.5, so
+    ``dX = 6/(n - 1)`` half-widths). ``Grid.around`` takes a spacing in metres, rounds it down to a power of two and
+    counts the nodes with ``ceil``, so the half-width in nodes ``a/h`` has to be chosen: the EHL problem is fixed by its
+    dimensionless groups, and the free length scale (the radius ``R_x``, with the load scaled to keep ``M``) is what
+    moves ``a/h``. This gives the ``a/h`` just under ``(n_x - 1) / (inlet + outlet)`` at which the two ``ceil`` of
+    ``Grid.around`` add up to ``n_x - 1`` (the origin is on node ``ceil(inlet a/h)``), and the dyadic ``h`` that puts ``a``
+    nearest to the given ``a_x``.
+
+    Parameters
+    ----------
+    n_x : int
+        Nodes along grid x, >= 3.
+    span_x : (float, float)
+        ``(inlet, outlet)`` in half-widths of the contact along x, both > 0.
+    a_x : float
+        Wanted half-width of the contact along x [m] (the result is within a factor sqrt(2) of it).
+
+    Returns
+    -------
+    (h, a) : (float, float)
+        Spacing [m], a power of two, and the contact half-width [m] to build the contact with (``a / h`` is the ratio
+        above). Scale the radius of the contact by ``a / a_hertz`` to get it (the half-width is linear in ``R_x`` at
+        fixed ``M``, ``L`` and ellipticity).
+
+    Raises
+    ------
+    ValueError
+        If ``n_x < 3``, a span is not positive, ``a_x`` is not positive, or no ratio gives ``n_x`` nodes: the two ``ceil``
+        can step past ``n_x - 1`` together (34 or 66 nodes over (4.5, 1.5), 130 over (2.5, 1.5), 50 over (3.0, 1.5)).
+    """
+    inlet, outlet = span_x
+    if n_x < 3 or not (inlet > 0 and outlet > 0 and a_x > 0):
+        raise ValueError(f"node_scale: need n_x >= 3, positive spans and a_x, got {n_x}, {span_x}, {a_x}")
+    ratio = (n_x - 1) / (inlet + outlet)                      # half-widths of the domain per node, from above
+    while (intervals := math.ceil(inlet * ratio) + math.ceil(outlet * ratio)) > n_x - 1:
+        ratio *= 1.0 - 1e-5                                   # the count only falls as the ratio falls: stop at the first <=
+    if intervals != n_x - 1:
+        raise ValueError(f"node_scale: no a/h gives {n_x} nodes over {span_x}")
+    h = 2.0 ** round(math.log2(a_x / ratio))
+    return h, ratio * h
 
 
 @dataclass(frozen=True, eq=False, kw_only=True)

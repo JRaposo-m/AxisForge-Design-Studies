@@ -1,9 +1,9 @@
-"""Tests of v307: every judged check passes at the README tolerance; the RECORD rows are the expected ones."""
+"""Tests of v306: every judged check passes at the README tolerance; the RECORD rows are the expected ones."""
 import math
 
 import pytest
 
-from studies.references.v_numerical.v300_lubrication.v307_lubricant_laws import build, check, literature
+from studies.references.v_numerical.v300_lubrication.v306_lubricant_laws import build, check, literature
 
 ROWS = check(build())
 

@@ -1,4 +1,4 @@
-"""v307 lubricant laws: AxisForge core/lubricants and SlipPY lubricant_models against r302 and the published rows
+"""v306 lubricant laws: AxisForge core/lubricants and SlipPY lubricant_models against r302 and the published rows
 (README)."""
 from . import literature
 from .check import check

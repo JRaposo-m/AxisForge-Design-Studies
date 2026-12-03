@@ -1,4 +1,4 @@
-# v307 lubricant laws
+# v306 lubricant laws
 
 ## 1. Question
 Do the lubricant property laws coded in AxisForge (`axisforge.core.lubricants`, branch `feature/core-lubricants`) and
@@ -62,13 +62,13 @@ are two published conventions: AxisForge's default is the ASTM one and is not an
 0.8, passed as an argument.
 
 ## 7. How to run
-`python -m studies.references.v_numerical.v300_lubrication.v307_lubricant_laws.study` writes `results/v307_check.csv`
+`python -m studies.references.v_numerical.v300_lubrication.v306_lubricant_laws.study` writes `results/v306_check.csv`
 and prints the table; `notebook.ipynb` runs the same. Tests:
-`python -m pytest studies/references/v_numerical/v300_lubrication/v307_lubricant_laws`.
+`python -m pytest studies/references/v_numerical/v300_lubrication/v306_lubricant_laws`.
 Depends on r302 (judge), AxisForge, SlipPY, `axisforge.outputs._format`.
 
 ## 8. Result (report run of 2026-11-30, design-studies `6f8b0a5`, AxisForge `feature/core-lubricants` ce2cb91, SlipPY `review-fixes-sr1` e68f95d)
-**36 PASS, 0 MISS of 36 judged; 15 RECORD.** Copied from `results/v307_check.csv` of the clean run.
+**36 PASS, 0 MISS of 36 judged; 15 RECORD.** Copied from `results/v306_check.csv` of the clean run.
 | id | judged | verdict | worst |
 |---|---|---|---|
 | L1 | 10 laws (AxisForge 4, SlipPY 6) + houpert_Z, houpert_S0 (4) vs r302 | 14 PASS | 2.2e-15 rel (RoelandsHoupert); p_iv 2.2e-16 |

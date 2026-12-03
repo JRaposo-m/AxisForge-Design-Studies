@@ -9,7 +9,7 @@ studies/methods/
     l100_dry_contact/    elements.py (ElementContact, contact_of, bearing_contacts, gear_contacts),
                          hertz_tools.py (hertz, half_extents, pressure_field), grid.py (Grid, SPAN_X_0),
                          surfaces.py (Solid, surface_pair), static.py (Kinematics, solve, StaticResult, commits)
-    l300_lubrication/    lubricant.py (slippy_lubricant), ehl.py (solve_ehl, EhlResult, REYNOLDS, SPAN_EHL)
+    l300_lubrication/    lubricant.py (slippy_lubricant), ehl.py (solve_ehl, EhlResult, REYNOLDS, SPAN_EHL, node_scale)
     tests/               tests of the library (builders and fixtures: tests/cases/contacts.py)
 ```
 `common/` does not exist yet (when a second level needs a function of it: `commits` stays public in `static.py`, LD-6).
@@ -140,7 +140,9 @@ contact area from `contact_nodes`, not from `loads_z > 0`.
 - **Grid**: rolling along array axis 0 toward +x, the inlet on the low index. `Grid.around(..., span_x=SPAN_EHL)`
   with `SPAN_EHL = (4.5, 1.5)` half-widths (Venner and Bos 1994 p. 159); the origin is a node but not `n_x // 2`, so the
   dry solve refuses such a grid (`Grid.step_args`). `h` is a power of two in metres (G1): a case that must match the
-  grid of a published table picks the free length scale (`R_x`) so that its `dX` is dyadic.
+  grid of a published table picks the free length scale (`R_x`) so that its `dX` is dyadic: `node_scale(n_x, span_x)`
+  returns the dyadic `h` and the half-width `a` (`a / h` just under `(n_x - 1) / (inlet + outlet)`) that give exactly `n_x`
+  nodes; the case scales its radius (and load, at fixed `M`) by `a` over the Hertz half-width of a trial contact.
 - **Settings** (`REYNOLDS`, every one passed to SlipPY and written to the record, E6): `rtol_pressure = rtol_interference
   = 1e-6`, `relaxation_factor = 0.05`, `max_it_pressure = 30000`, `sweep_direction = "backward"`,
   `unified_threshold = 0.47e-9`. SlipPY's cap of 5000 pressure iterations is too few on the judged grids, and it is the

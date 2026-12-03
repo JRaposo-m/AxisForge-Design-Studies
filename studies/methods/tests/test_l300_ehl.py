@@ -13,7 +13,7 @@ import slippy.contact as c
 
 from studies.methods.l100_dry_contact import Grid, contact_of, hertz
 from studies.methods.l100_dry_contact.static import commits
-from studies.methods.l300_lubrication import REYNOLDS, SPAN_EHL, EhlResult, solve_ehl
+from studies.methods.l300_lubrication import REYNOLDS, SPAN_EHL, EhlResult, node_scale, solve_ehl
 
 R, LOAD, U_MEAN, E, NU = 0.01905, 800.0, 4.0, 200e9, 0.3        # SlipPY's mixed-lubrication example
 ETA0, P0, Z, RHO0 = 0.096, 1 / 5.1e-9, 0.68, 872.0
@@ -161,3 +161,27 @@ def test_line_strip_is_periodic_along_y(tmp_path):
     assert np.abs(r.p - r.p.mean(axis=1, keepdims=True)).max() <= 1e-3 * hz.p0_Pa       # uniform along y (v303 C3)
     assert np.abs(r.gap - r.gap.mean(axis=1, keepdims=True)).max() <= 1e-3 * r.h_c
     assert r.a_x == hz.b_m and r.record()["line"] is True
+
+
+@pytest.mark.parametrize("n_x, span", [(33, SPAN_EHL), (129, SPAN_EHL), (257, SPAN_EHL), (449, (4.0, 1.5)), (113, (4.0, 1.5))])
+def test_node_scale_gives_exactly_the_published_node_count(n_x, span):
+    """The dyadic h and half-width of ``node_scale`` make ``Grid.around`` produce n_x nodes, the contact centre on a node."""
+    h, a = node_scale(n_x, span)
+    assert math.log2(h) == round(math.log2(h)) and 0.5 * 8e-5 < a < 2 * 8e-5
+    ct = contact_of(R, math.inf, LOAD, E=E, nu=NU)
+    hz = hertz(ct.geometry, ct.load, ct.materials)
+    k = a / hz.b_m                                             # the half-width is linear in R_x at fixed M: scale the radius
+    ct = contact_of(R * k, math.inf, LOAD * k**2, E=E, nu=NU)
+    hz = hertz(ct.geometry, ct.load, ct.materials)
+    assert hz.b_m == pytest.approx(a, rel=1e-9)
+    grid = Grid.around(ct.geometry, hz, h=h, span_x=span, span_y=1.0)
+    assert grid.X.shape[0] == n_x and grid.h == h
+
+
+def test_node_scale_refuses_nonsense():
+    with pytest.raises(ValueError):
+        node_scale(2)
+    with pytest.raises(ValueError):
+        node_scale(33, (0.0, 1.5))
+    with pytest.raises(ValueError, match="no a/h"):
+        node_scale(34, (4.5, 1.5))                              # the two ceil step from 34 to 32 intervals together

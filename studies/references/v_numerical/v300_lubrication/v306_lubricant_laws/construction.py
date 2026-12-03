@@ -1,4 +1,4 @@
-"""The lubricant laws under test, built with the published constants and not evaluated (v307 README section 3).
+"""The lubricant laws under test, built with the published constants and not evaluated (v306 README section 3).
 
 Each ``LawCase`` holds one law of AxisForge ``core/lubricants`` or SlipPY ``contact.lubricant_models``, ready to be
 evaluated by ``check``: the "system" of this v item. Constants are the published ones of the rows in

@@ -1,0 +1,16 @@
+source,table,case,M,L,viscosity,density,n_x,quantity,value,printed_page,note
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,33,H_c,0.38174,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,33,H_m,0.26291,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,65,H_c,0.41904,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,65,H_m,0.28622,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,129,H_c,0.42872,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,129,H_m,0.29094,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,257,H_c,0.43116,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,257,H_m,0.29218,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,513,H_c,0.43177,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Table 6.14,case1,20,10,roelands,D-H,513,H_m,0.29237,214,printed page; grid counts intervals (n_x = N + 1)
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,alpha_bar,9.89,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,lambda_bar,0.2,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,p_h,450000000.0,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,alpha,2.2e-08,195,printed input
+VennerLubrecht2000,Tables 6.2-6.3,case1,20,10,,,,eta_0,0.04,195,printed input

@@ -1,0 +1,33 @@
+source,table,case,level,n_x,quantity,unit,value,printed_page,note
+Nijenbanning1994,Table 1,A,,,eta0,Pa s,17.9e-3,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,A,,,alpha,1/Pa,1.48e-8,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,A,,,M,-,221.56,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,A,,,L,-,12.74,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,A,,,alpha_bar,-,15.686,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,A,,,lambda,-,0.0470,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,B,,,eta0,Pa s,2.4e-3,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,B,,,alpha,1/Pa,0.96e-8,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,B,,,M,-,1000,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,B,,,L,-,5,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,B,,,alpha_bar,-,10.174,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 1,B,,,lambda,-,0.0063,220,"printed (folio); case Kweh et al., D 0.125"
+Nijenbanning1994,Table 2,A,5,33,h_min,um,1.104,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,A,5,33,h_cen,um,1.364,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,B,5,33,h_min,um,0.194,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,B,5,33,h_cen,um,0.276,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,A,6,65,h_min,um,1.193,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,A,6,65,h_cen,um,1.401,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,B,6,65,h_min,um,0.233,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,B,6,65,h_cen,um,0.270,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,A,7,129,h_min,um,1.246,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,A,7,129,h_cen,um,1.424,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,B,7,129,h_min,um,0.243,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,B,7,129,h_cen,um,0.282,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,A,8,257,h_min,um,1.257,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,A,8,257,h_cen,um,1.430,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,B,8,257,h_min,um,0.246,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,B,8,257,h_cen,um,0.285,220,"printed (folio); Barus + D-H, first-order scheme"
+Nijenbanning1994,Table 2,A,Kweh,,h_min,um,1.256,220,Kweh et al. [5] values as printed in Table 2: case A: Kweh h_cen is 6 % below level 8 (finding RH-LU-04)
+Nijenbanning1994,Table 2,A,Kweh,,h_cen,um,1.341,220,Kweh et al. [5] values as printed in Table 2: case A: Kweh h_cen is 6 % below level 8 (finding RH-LU-04)
+Nijenbanning1994,Table 2,B,Kweh,,h_min,um,0.249,220,Kweh et al. [5] values as printed in Table 2: case B: Kweh h_cen is 0.7 % below level 8 (the 6 % of RH-LU-04 is case A)
+Nijenbanning1994,Table 2,B,Kweh,,h_cen,um,0.283,220,Kweh et al. [5] values as printed in Table 2: case B: Kweh h_cen is 0.7 % below level 8 (the 6 % of RH-LU-04 is case A)
