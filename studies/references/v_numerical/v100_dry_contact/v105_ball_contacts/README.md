@@ -74,7 +74,16 @@ FZG C40 at C; FZG H501 at C (X1-X2 judged: the transverse radii enter `kappa` fo
 Before review C1-C4 were judged only at `a/r_g <= 0.1` and r02 got the library's own load; the SlipPY-expert and
 physics reviews moved the gate to `alpha_j = alpha_0` only and the load to AxisForge's `Q_j` (with C0).
 
-### 6a. Amendment after the first run (2026-12-02)
+### 6a. Criteria record: v1 and v2 (José's criteria rule, in this order)
+| version | what | status | file hash (sha256, `README.md` of the run) |
+|---|---|---|---|
+| v1 | the criteria of the table above, frozen before the first G5 run (2026-12-02) | **33 MISS** of 101 cross-check rows (X1: 7, X2: 26; 6210 s 0, 6210 s 0.015 mm and ACBB 25 deg at `alpha != alpha_0`, FZG H501 at C); cause: a defect of the criterion (below), not of the code; table kept: `Tese/80_Inbox/2026-12-02/code_g5/evidence/v105_first_run_33_miss.csv` (sha256 `47d01513259da1d2adcb84c9be40703b07d471edf1d08040e5356bb22e4dfbc1`) | `8ead105dea5d6a72a994db1dc8673a36859a171544fe71f36add7fc334cbccc7` |
+| v2 | the criteria as amended below (points (1)-(5)): X1-X2 RECORD away from `alpha_0`, helical radius of the normal section | judged: 678 PASS, 0 MISS (section 8) | `619565a9c7125b8cddf65c2717557a3d44099fc8b5d2f8e6db9504fcc4e17cd1` |
+
+The v1 verdicts are not replaced by the v2 ones: v2 was written after seeing the v1 result, so its 0 MISS is the verdict of an amended
+criterion, not of the original. (G5 ruling G5-R2 of 2026-12-02.)
+
+### 6b. Amendment after the first run (2026-12-02): criteria v2
 The criteria above were frozen before the first run (sha256 in the run folder `evidence/v105_criteria.sha256`). The first run
 gave 33 MISS, all in X1-X2, from two defects of the criteria, not of the code: (1) the hand radii at `alpha != alpha_0` assume the
 ball centre on `Dpw/2`, while AxisForge's raceway at `alpha_j` has the groove centre fixed in its ring (SB-48): the same reason
@@ -103,7 +112,7 @@ jupyter nbconvert --to notebook --execute --inplace studies\references\v_numeric
 **Judged: 678 PASS, 0 MISS** (C0 294, C1-C4 280, S1 35, Hamrock L1-L4 4, cross-check X1-X3 65; the first 613 are the earlier
 criteria, unchanged, and agree with the bridge run within round-off: `evidence` of the G5 run, `diff_v105_ball_contacts.md`).
 - X1-X3 (`v105_crosscheck.csv`, section 6): AxisForge geometry against the radii by hand, within 1e-9 for every bearing family
-  and the gears; the SB-48 rows (`alpha != alpha_0`) and the helical `cos(beta_b)` rows follow section 6a.
+  and the gears; the SB-48 rows (`alpha != alpha_0`) and the helical `cos(beta_b)` rows follow section 6b.
 - C0: the library's `Q`, `phi`, `alpha` of every contact equal AxisForge's element records exactly.
 - C1-C4: library vs r101 within 1.3e-10 (inner) and 2.5e-12 (outer) at every load (RC-01 root tolerance), judged at
   every load of the zero-clearance sweep (100 N - 10 kN).

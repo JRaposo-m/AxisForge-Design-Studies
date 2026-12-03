@@ -38,7 +38,7 @@ if TYPE_CHECKING:
     from .elements import ElementContact
     from .grid import Grid
 
-__all__ = ["solve", "StaticResult", "Kinematics"]
+__all__ = ["solve", "StaticResult", "Kinematics", "commits"]
 
 _ids = itertools.count()       # SlipPY model and material names are process-wide
 # [-] a node is loaded when p > THRESHOLD_REL p0: the numerical zero of the measures (_measure, edge_clear);
@@ -497,7 +497,7 @@ def solve(contact: ElementContact, grid: Grid, output_dir, *, hertz_result: Cont
                         use_frequency_domain=use_frequency_domain, method=method, tolerance=tolerance,
                         converged=bool(sol.get("converged", False)), solve_time=solve_time,
                         p=p, delta=delta, **displacements, p0=p0, a=a, b=b, load=load,
-                        apex_offset_nodes=apex_offset, hertz=hz, **err, **checks, commits=dict(_commits()))
+                        apex_offset_nodes=apex_offset, hertz=hz, **err, **checks, commits=dict(commits()))
 
 
 def _measure(p: np.ndarray, h: float, psi: float, line: bool) -> tuple[float, float, float, float]:
@@ -568,7 +568,7 @@ def _rel_err(num: float, ref: float) -> float:
 
 
 @functools.cache
-def _commits() -> dict:
+def commits() -> dict:
     """HEAD commit of the axisforge, slippy and design-studies repositories, with ``"+dirty"``
     when tracked files other than ``.pyc`` differ from it (R-099); ``"unknown"`` when not
     readable (not a git checkout, git missing). Each repository is found from its imported package

@@ -18,12 +18,12 @@ from cases.contacts import (
 from studies.methods.l100_dry_contact import (Grid, Kinematics, SPAN_X_0, StaticResult, bearing_contacts, gear_contacts,
                                               hertz, surface_pair)
 from studies.methods.l100_dry_contact.hertz_tools import pressure_field
-from studies.methods.l100_dry_contact.static import _measure
+from studies.methods.l100_dry_contact.static import _ids, _measure
 
 
 def _static_result(contact, grid, hz):
     """A StaticResult filled by hand (the solver fills it in C6): Hertz pressure as the 'solution'."""
-    s1, s2 = surface_pair(contact, grid, name=f"by_hand_{id(grid)}")
+    s1, s2 = surface_pair(contact, grid, name=f"by_hand_{next(_ids)}")
     z1, z2 = s1.profile, s2.profile
     p = pressure_field(hz, hz.psi, grid.X, grid.Y)
     return StaticResult(contact=contact, grid=grid, z1=z1, z2=z2, gap0=-(z1 + z2), load_applied=contact.load,

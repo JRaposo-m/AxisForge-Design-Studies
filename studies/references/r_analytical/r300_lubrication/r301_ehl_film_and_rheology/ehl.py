@@ -1,6 +1,6 @@
 """EHL dimensionless groups and the Moes / CELINE film formulas, written here as an independent judge (rule 13).
 
-The judge of the EHL cases (v301-v303, not written yet) and of the film formulas of the system models. NumPy and the
+The judge of the EHL cases (v301-v304) and of the film formulas of the system models. NumPy and the
 standard library only; nothing from this repository, AxisForge, SlipPY or the bridge.
 
 Conventions (each function converts to them at its entry, nowhere else):
@@ -239,17 +239,18 @@ def canzi_moes(*, alpha_bar: float, M_canzi: float, line: bool, D: float | None 
 
 def moes_inverse(*, M: float, L: float, line: bool, E_prime_Pa: float, R_x_m: float, u_mean_m_per_s: float,
                  roelands_z: float, roelands_p0_Pa: float) -> dict:
-    """The dimensional inputs of an EHL solve that reproduce a published (M, L) point (scaffold).
+    """The dimensional inputs of an EHL solve that reproduce a published (M, L) point.
 
-    Benchmarks give only M and L. With the bodies (E', R_x), the mean speed and the Roelands
-    constants fixed, ``L = alpha E' U_sum^(1/4)`` with the initial slope
-    ``alpha = (ln eta0 + 9.67) z / p0`` is one equation in eta0, and ``M`` then gives the load. Not needed by any
-    criterion of this case: kept as a scaffold for the numerical EHL items (v301, v302), OPEN GL-18, GL-34.
+    Benchmarks give only M and L. With the bodies (E', R_x), the mean speed and the Roelands constants fixed,
+    ``L = alpha E' U_sum^(1/4)`` with the initial slope ``alpha = (ln eta0 + 9.67) z / p0`` (Venner and Lubrecht 2000
+    Eq. 6.22) is one equation in ``eta0``: it is solved by bisection on ``ln eta0`` (the left side grows with it above
+    ``ln eta0 = -9.67``, where ``alpha`` becomes positive). ``M`` then gives the load: point ``load = M U_sum^(3/4) E'
+    R_x^2``, line ``w = M U_sum^(1/2) E' R_x`` (the inverse of :func:`groups`).
 
     Parameters
     ----------
     M, L : float
-        Moes load and lubricant parameters [-], sum convention.
+        Moes load and lubricant parameters [-], sum convention, > 0.
     line : bool
         True: line contact (load per unit length); False: point contact (load).
     E_prime_Pa : float
@@ -261,19 +262,45 @@ def moes_inverse(*, M: float, L: float, line: bool, E_prime_Pa: float, R_x_m: fl
     roelands_z : float
         Roelands index z [-].
     roelands_p0_Pa : float
-        Roelands reference pressure [Pa] (no source prints it for the cases: OPEN GL-18).
+        Roelands reference pressure [Pa] (no source prints it for the Venner-Bos cases: assumed 1.96e8 Pa, OPEN GL-18).
 
     Returns
     -------
     dict
-        ``eta0_Pa_s``, ``alpha_initial_per_Pa``, and ``load_N`` (point) or ``w_N_per_m`` (line).
+        ``eta0_Pa_s``, ``alpha_initial_per_Pa``, and ``load_N`` (point) or ``w_N_per_m`` (line). Feeding them to
+        :func:`groups` returns ``M`` and ``L`` (to round-off).
 
     Raises
     ------
-    NotImplementedError
-        Always: scaffold (OPEN R-091 R-114 GL-18).
+    ValueError
+        If an input is not > 0; if no ``eta0`` up to 5e8 Pa s gives ``L``.
     """
-    raise NotImplementedError("moes_inverse: scaffold, OPEN R-091 R-114 GL-18")
+    for key, value in (("M", M), ("L", L), ("E_prime_Pa", E_prime_Pa), ("R_x_m", R_x_m),
+                       ("u_mean_m_per_s", u_mean_m_per_s), ("roelands_z", roelands_z),
+                       ("roelands_p0_Pa", roelands_p0_Pa)):
+        if not value > 0:
+            raise ValueError(f"{key} must be > 0, got {value}")
+
+    def U_sum(ln_eta0):
+        return 2.0 * math.exp(ln_eta0) * u_mean_m_per_s / (E_prime_Pa * R_x_m)
+
+    def L_of(ln_eta0):
+        return (ln_eta0 + 9.67) * roelands_z / roelands_p0_Pa * E_prime_Pa * U_sum(ln_eta0) ** 0.25
+
+    lo, hi = -9.67, 20.0                               # ln(eta0 / Pa s): alpha > 0 above the lower end
+    if L_of(hi) < L:
+        raise ValueError(f"no eta0 up to 5e8 Pa s gives L = {L} for these bodies and speed")
+    for _ in range(300):                               # about 60 halvings reach round-off
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if L_of(mid) < L else (lo, mid)
+        if hi - lo <= 1e-15 * max(1.0, abs(mid)):
+            break
+    ln_eta0 = 0.5 * (lo + hi)
+    U = U_sum(ln_eta0)
+    out = {"eta0_Pa_s": math.exp(ln_eta0), "alpha_initial_per_Pa": (ln_eta0 + 9.67) * roelands_z / roelands_p0_Pa}
+    if line:
+        return {**out, "w_N_per_m": M * U**0.5 * E_prime_Pa * R_x_m}
+    return {**out, "load_N": M * U**0.75 * E_prime_Pa * R_x_m**2}
 
 
 def dowson_higginson_density(p_Pa: float) -> float:

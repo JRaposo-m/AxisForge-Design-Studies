@@ -11,7 +11,7 @@ Every case package imports, and the layer law holds where an import test can see
 - ``slippy_bridge`` no longer exists (removed in G5 of the no-bridge change): nothing imports it.
 - ``studies/methods`` (the function library, D2) imports no case, except r101 from
   ``l100_dry_contact/hertz_tools.py`` (D6: the one wrapper ``hertz(contact, load, materials)``, so no further s
-  case needs ``S_USES_R`` for Hertz). An r imports no ``methods`` (rule 13 above). v and s cases may import it.
+  case needs ``S_USES_R`` for Hertz) and r301 from ``l300_lubrication/ehl.py`` (LD-5: the film scaling). An r imports no ``methods`` (rule 13 above). v and s cases may import it.
 - ``numerical_solvers`` imports only NumPy, SciPy, the standard library and, relatively, its own subpackage
   (its tests also pytest and ``numerical_solvers``); its public names are unique, none a subpackage name;
   never ``studies``, SlipPY or AxisForge (the port cross-checks reach AxisForge through
@@ -36,7 +36,9 @@ ALLOWED_IN_R = {"numpy", "scipy", "__future__"} | set(sys.stdlib_module_names)
 LIBRARIES = {"axisforge", "slippy"}
 METHODS = STUDIES / "methods"
 # D6 (José 2026-12-01 00:45): the one methods -> r edge, keyed by the module path below studies/methods
-METHODS_USES_R = {"l100_dry_contact/hertz_tools.py": {"r101_hertz_contact"}}
+# José 2026-12-02 (LD-5 A): l300 reads the film scaling of r301 (one definition of H = h R_x / a^2)
+METHODS_USES_R = {"l100_dry_contact/hertz_tools.py": {"r101_hertz_contact"},
+                  "l300_lubrication/ehl.py": {"r301_ehl_film_and_rheology"}}
 CASE_PREFIXES = ("studies.references.", "studies.s")        # r, v and s cases (studies.s<level>...)
 R_VERIFIED = {   # r case -> {library function it may import: date José verified it} (rule 13)
     # against Johnson / Hamrock-Brewe; stress closures from the SlipPY review-fixes-sr1 checks (José 2026-11-29)
@@ -131,12 +133,14 @@ def _methods_modules():
 
 @pytest.mark.parametrize("path", _methods_modules(), ids=lambda p: p.relative_to(METHODS).as_posix())
 def test_methods_import_no_case_except_r101_hertz(path):
+    """The library imports no case except its ``METHODS_USES_R`` edges: r101 (D6) and, since LD-5, r301 from
+    ``l300_lubrication/ehl.py`` (the name is kept from when r101 was the only edge)."""
     allowed = METHODS_USES_R.get(path.relative_to(METHODS).as_posix(), set())
     bad = [f"line {line}: {d}" for _, _, line, dotted in _imports(path) for d in dotted
            if d.startswith(CASE_PREFIXES)
            and not (d.startswith(R_PREFIX) and (d.split(".") + [""])[4] in allowed)]
-    assert not bad, (f"{path.name} imports a case {bad}: the library imports no case; the only edge is "
-                     f"hertz_tools -> r101 (D6)")
+    assert not bad, (f"{path.name} imports a case {bad}: the library imports no case; the only edges are "
+                     f"hertz_tools -> r101 (D6) and l300 ehl -> r301 (LD-5)")
 
 
 def test_numerical_solvers_import_only_numpy_scipy_stdlib():

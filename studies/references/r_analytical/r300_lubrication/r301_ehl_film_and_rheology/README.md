@@ -50,7 +50,7 @@ nijenbanning(*, M, L, D) -> dict(H_cen, h_RI, h_min_RI, h_EI, h_RP, h_EP, h_00, 
 pan_hamrock(*, W, U, G, C_min=1.714) -> dict(H_min, H_c)
 masjedi_khonsari(*, W, U, G, sbar=0.0, V=0.01) -> dict(H_c, H_min, L_a)
 ```
-`moes_inverse` stays a scaffold (raises `NotImplementedError`; needed only by v301/v302, OPEN GL-18).
+`moes_inverse` inverts `groups` for the numerical EHL cases (v301-v304): `(M, L)` and the bodies, the speed and the Roelands constants give `eta0`, the initial `alpha` and the load; the round trip through `groups` holds to 1e-12 (`tests/test_r301_film.py`). The Roelands `p_0` is not printed by the sources of the cases (assumed, OPEN GL-18).
 
 ## 5. Data
 `published/HamrockDowson1977_test_data.csv`, `Canzi2010_test_data.csv`, `Nijenbanning1994_test_data.csv`,

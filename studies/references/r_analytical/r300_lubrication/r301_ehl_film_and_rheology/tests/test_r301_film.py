@@ -13,7 +13,7 @@ import pytest
 
 from studies.references.r_analytical.r300_lubrication.r301_ehl_film_and_rheology import (
     PAN_HAMROCK_C_MIN_PRINTED, canzi_moes, celine, dowson_higginson_density, e_prime, ellipse, groups,
-    hamrock_dowson, hamrock_dowson_k, masjedi_khonsari, moes, nijenbanning, pan_hamrock)
+    hamrock_dowson, hamrock_dowson_k, masjedi_khonsari, moes, moes_inverse, nijenbanning, pan_hamrock)
 
 PUBLISHED = Path(__file__).resolve().parents[1] / "published"
 
@@ -360,3 +360,33 @@ def test_F9_pan_hamrock_printed_coefficient():
     (W, U, G), printed = PH[0]
     err = 1.0 - pan_hamrock(W=float(W), U=float(U), G=float(G), C_min=PAN_HAMROCK_C_MIN_PRINTED)["H_min"] / float(printed)
     assert -0.0777 <= err <= 0.0674
+
+
+@pytest.mark.parametrize("M, L, line", [(50, 10, False), (1000, 10, False), (20, 10, True), (200, 10, True),
+                                        (3.0, 2.5, False), (80.0, 17.0, True)])
+def test_moes_inverse_round_trip(M, L, line):
+    """(M, L) -> dimensional inputs -> ``groups`` -> (M, L) to 1e-12 (the identity of the plan, t3 section 6)."""
+    E_prime, R_x, u = 2.782e11, 0.01, 3.53                     # Venner-Bos 1994 conversion (alpha 1.7e-8, G 4730)
+    out = moes_inverse(M=M, L=L, line=line, E_prime_Pa=E_prime, R_x_m=R_x, u_mean_m_per_s=u, roelands_z=0.69,
+                       roelands_p0_Pa=1.96e8)
+    load = {"w_N_per_m": out["w_N_per_m"]} if line else {"load_N": out["load_N"]}
+    g = groups(u_mean_m_per_s=u, eta0_Pa_s=out["eta0_Pa_s"], E_prime_Pa=E_prime, R_x_m=R_x,
+               alpha_per_Pa=out["alpha_initial_per_Pa"], **load)
+    assert g["M"] == pytest.approx(M, rel=1e-12) and g["L"] == pytest.approx(L, rel=1e-12)
+
+
+def test_moes_inverse_venner_bos_inputs():
+    """The derived inputs of the Venner-Bos case M 50, L 10 (t3 section 6): eta0 7.89e-3 Pa s, alpha 1.7e-8, G 4730."""
+    out = moes_inverse(M=50, L=10, line=False, E_prime_Pa=2.782e11, R_x_m=0.01, u_mean_m_per_s=3.53, roelands_z=0.69,
+                       roelands_p0_Pa=1.96e8)
+    assert out["eta0_Pa_s"] == pytest.approx(7.89e-3, rel=1e-3)
+    assert out["alpha_initial_per_Pa"] == pytest.approx(1.7e-8, rel=1e-3)
+    assert out["load_N"] == pytest.approx(13.2, rel=5e-3)
+
+
+@pytest.mark.parametrize("bad", [{"M": 0.0}, {"L": -1.0}, {"E_prime_Pa": 0.0}, {"u_mean_m_per_s": 0.0}, {"L": 1e12}])
+def test_moes_inverse_refuses(bad):
+    args = dict(M=50, L=10, line=False, E_prime_Pa=2.782e11, R_x_m=0.01, u_mean_m_per_s=3.53, roelands_z=0.69,
+                roelands_p0_Pa=1.96e8)
+    with pytest.raises(ValueError):
+        moes_inverse(**{**args, **bad})

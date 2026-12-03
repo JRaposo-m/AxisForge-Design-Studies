@@ -11,7 +11,7 @@ import pytest
 from cases.contacts import (
     _6210_contacts, _all_checks, _ball, _bem, _contact, _crossed, _ellipse, _R_CYL, _tori, MM)
 from studies.methods.l100_dry_contact import Grid, SPAN_X_0, bearing_contacts, hertz, surface_pair
-from studies.methods.l100_dry_contact.hertz_tools import pressure_field
+from studies.methods.l100_dry_contact.hertz_tools import half_extents, pressure_field
 
 
 @pytest.mark.parametrize("race, a_mm, b_mm, n_x, n_y", [("inner", 1.5307, 0.1666, 90, 264),
@@ -241,3 +241,57 @@ def test_grid_around_refuses_an_unknown_angle_name():
     c = _tori()
     with pytest.raises(ValueError, match="'principal'"):
         Grid.around(c.geometry, hertz(c.geometry, c.load, c.materials), angle="major")
+
+
+def test_pair_span_gives_the_inlet_and_outlet_sides_and_keeps_the_origin_on_a_node():
+    """span_x = (inlet, outlet): nodes from -ceil(inlet X_half / h) to +ceil(outlet X_half / h); the origin is node
+    ceil(inlet X_half / h) (not n_x // 2); the other axis and the spacing are those of the scalar span."""
+    (c,) = _6210_contacts(races=("inner",))
+    hz = _ellipse(1.5307, 0.1666)
+    pair = Grid.around(c.geometry, hz, span_x=(4.5, 1.5))
+    X_half = 0.1666 * MM
+    k_in, k_out = math.ceil(4.5 * X_half / pair.h), math.ceil(1.5 * X_half / pair.h)
+    assert pair.X.shape[0] == k_in + k_out + 1 and pair.X[k_in, 0] == 0.0
+    assert pair.X[0, 0] == -k_in * pair.h and pair.X[-1, 0] == k_out * pair.h
+    (inlet, outlet), span_y = pair.spans(hz, per_side=True)
+    assert 4.5 <= inlet < 4.5 + pair.h / X_half and 1.5 <= outlet < 1.5 + pair.h / X_half
+    scalar = Grid.around(c.geometry, hz)
+    assert pair.h == scalar.h and pair.X.shape[1] == scalar.X.shape[1] and span_y == scalar.spans(hz)[1]
+
+
+def test_scalar_span_is_unchanged_by_the_pair_option():
+    """The scalar path keeps its shape and its sides (the 6210 inner race of BR3 section 5)."""
+    (c,) = _6210_contacts(races=("inner",))
+    hz = _ellipse(1.5307, 0.1666)
+    grid = Grid.around(c.geometry, hz, span_x=3.0)
+    assert grid.X.shape[0] % 2 == 0 and grid.X[grid.X.shape[0] // 2, 0] == 0.0
+    assert grid.spans(hz)[0] == grid.X.max() / (0.1666 * MM) >= 3.0
+    (inlet, outlet), _ = grid.spans(hz, per_side=True)
+    assert inlet > outlet and inlet - outlet == pytest.approx(grid.h / (0.1666 * MM))
+
+
+def test_a_span_that_is_a_whole_number_of_intervals_gains_no_node():
+    """An inlet chosen as n h is not lengthened by round-off: with X_half = 127 h / 4.5 the inlet 4.5 X_half / h rounds
+    to 127.00000000000001, which a plain ceil would take to 128 intervals."""
+    line = _contact((10 * MM, math.inf), (math.inf, math.inf), 1e5, line=True)
+    h = 2.0**-18
+    hz = _ellipse(math.inf, 127 * h / 4.5 / MM)              # a line: X_half = b = 127 h / 4.5
+    X_half = half_extents(hz, hz.psi, 0.0)[0]
+    assert 4.5 * X_half / h > 127                              # the round-off the tolerance absorbs
+    pair = Grid.around(line.geometry, hz, h=h, span_x=(4.5, 1.5))
+    assert pair.X[0, 0] == -127 * h and pair.X[-1, 0] == 43 * h and pair.X.shape[0] == 171
+
+
+@pytest.mark.parametrize("pair", [(0.0, 1.5), (4.5, -1.0)])
+def test_pair_span_must_be_positive(pair):
+    (c,) = _6210_contacts(races=("inner",))
+    with pytest.raises(ValueError, match="span_x"):
+        Grid.around(c.geometry, _ellipse(1.5307, 0.1666), span_x=pair)
+
+
+def test_the_dry_solve_refuses_a_grid_with_a_pair_span():
+    """The dry measures count from node n_x // 2: a pair-span grid is for the EHL step."""
+    (c,) = _6210_contacts(races=("inner",))
+    pair = Grid.around(c.geometry, _ellipse(1.5307, 0.1666), span_x=(4.5, 1.5))
+    with pytest.raises(ValueError, match="origin"):
+        pair.step_args(c)

@@ -69,9 +69,10 @@ class Grid:
     array axis 0 (its Reynolds solver differences along axis 0).
 
     The contact centre (apex of the bodies) is the origin and lies on a node. A grid built by hand
-    is checked for its axes and spacing (see Raises). One more thing :meth:`around` guarantees is
-    assumed and not checked: the origin on node ``(n_x//2, n_y//2)`` (measurements through the
-    centre node count from it).
+    is checked for its axes and spacing (see Raises). :meth:`around` puts the origin on node
+    ``(n_x//2, n_y//2)``, or along x on node ``ceil(inlet X_half / h)`` with a pair ``span_x`` (the
+    EHL step); the dry solve measures from node ``n_x//2`` and :meth:`step_args` refuses a grid
+    whose origin along x is elsewhere.
 
     Parameters
     ----------
@@ -124,8 +125,9 @@ class Grid:
 
     # OPEN SB-05: Grid.around takes the HertzResult as an argument (mesh cannot call solvers)
     @classmethod
-    def around(cls, geometry: Contact, hertz, *, h: float | None = None, span_x: float = SPAN_X_0,
-               span_y: float = 1.3, n_y_line: int = 16, angle: float | str = 0.0) -> Grid:
+    def around(cls, geometry: Contact, hertz, *, h: float | None = None,
+               span_x: float | tuple[float, float] = SPAN_X_0, span_y: float = 1.3, n_y_line: int = 16,
+               angle: float | str = 0.0) -> Grid:
         """Grid around the contact centre, sized on the Hertz contact ellipse.
 
         The domain covers the bounding box of the Hertz ellipse on the grid axes, half-extents
@@ -143,10 +145,15 @@ class Grid:
             ``psi`` is ``geometry.psi`` by construction): minor semi-axis ``b_m`` [m].
         h : float, optional
             Grid spacing [m]; rounded down to a power of two (never coarser). Default ``b / 10``.
-        span_x : float
+        span_x : float or (float, float)
             Domain half-length along grid x, in units of ``X_half`` [-] (not SlipPY's ``span``,
             the size of the influence matrix in nodes). Default ``SPAN_X_0``; check the domain in
-            every study.
+            every study. A pair ``(inlet, outlet)`` gives the two sides separately, the inlet on the
+            negative x side (rolling toward +x), as a lubricated contact needs
+            (``l300_lubrication.SPAN_EHL``): the nodes then run from ``-ceil(inlet X_half / h)`` to
+            ``+ceil(outlet X_half / h)`` and the origin is on node ``ceil(inlet X_half / h)``, not on
+            ``n_x // 2``; such a grid is for the EHL step, the dry solve refuses it
+            (:meth:`step_args`).
         span_y : float
             Domain half-width along grid y, in units of ``Y_half`` [-] (point contacts).
         n_y_line : int
@@ -158,12 +165,13 @@ class Grid:
         Returns
         -------
         Grid
-            Centre on node ``(n_x//2, n_y//2)``.
+            Centre on node ``(n_x//2, n_y//2)`` (a scalar ``span_x``) or ``(ceil(inlet X_half / h), n_y//2)``
+            (a pair).
 
         Raises
         ------
         ValueError
-            If ``b`` or a given ``h`` is not positive and finite; if a point contact has
+            If ``span_x`` is a pair with a side not positive; if ``b`` or a given ``h`` is not positive and finite; if a point contact has
             ``a = inf``; if ``angle`` is a string other than ``"principal"``. A line contact on a
             turned grid is refused by :meth:`step_args`.
         """
@@ -187,23 +195,38 @@ class Grid:
         #   the +x side is the short one and still reaches k*h >= span*s; the -x side has one
         #   node more. With n = 2k the +x side would stop at (k-1)*h < span*s.
         # Example: k = 3 -> n = 8 -> nodes -4h ... +3h.
-        n_x = 2 * math.ceil(span_x * X_half / h) + 2
+        if np.ndim(span_x) == 0:
+            n_x = 2 * math.ceil(span_x * X_half / h) + 2
+            i_0 = n_x // 2                               # origin on node n_x//2
+        else:
+            inlet, outlet = span_x
+            if not (inlet > 0 and outlet > 0):
+                raise ValueError(f"Grid.around: span_x = (inlet, outlet) must be positive, got {span_x}")
+            # ceil with a tolerance of 1e-9 interval: an EHL domain chosen as a whole number of intervals (n h, to
+            # match a published grid) must not gain a node from round-off
+            i_0 = math.ceil(inlet * X_half / h - 1e-9)   # nodes -i_0 ... +k_out, origin on node i_0
+            n_x = i_0 + math.ceil(outlet * X_half / h - 1e-9) + 1
         n_y = n_y_line if geometry.line else 2 * math.ceil(span_y * Y_half / h) + 2
-        x = (np.arange(n_x) - n_x // 2) * h              # origin on node n_x//2
+        x = (np.arange(n_x) - i_0) * h
         y = (np.arange(n_y) - n_y // 2) * h              # origin on node n_y//2
         X, Y = np.meshgrid(x, y, indexing="ij")
         return cls(X=X, Y=Y, h=h, angle=angle)
 
-    def spans(self, hertz) -> tuple[float, float]:
-        """Shorter side of the domain from the contact centre, in half-extents of the Hertz ellipse
-        on the grid axes (``half_extents(hertz, hertz.psi, self.angle)``), ``(span_x, span_y)`` [-]: the ``span_x``,
-        ``span_y`` that :meth:`around` was given (at least). ``span_y`` is nan for a line
-        (``hertz.line``; y is periodic).
+    def spans(self, hertz, per_side: bool = False) -> tuple:
+        """Sides of the domain from the contact centre, in half-extents of the Hertz ellipse on the grid axes
+        (``half_extents(hertz, hertz.psi, self.angle)``).
+
+        Default: ``(span_x, span_y)`` [-] with the shorter side along each axis, the ``span_x``, ``span_y`` that
+        :meth:`around` was given (at least). ``span_y`` is nan for a line (``hertz.line``; y is periodic).
+        ``per_side=True``: ``((inlet, outlet), span_y)``, the two sides along grid x (the negative x side first),
+        measured from the node at the origin.
         """
         X_half, Y_half = half_extents(hertz, hertz.psi, self.angle)
         x, y = self.X[:, 0], self.Y[0, :]
-        span_x = min(-x.min(), x.max()) / X_half
-        return span_x, math.nan if hertz.line else min(-y.min(), y.max()) / Y_half
+        span_y = math.nan if hertz.line else min(-y.min(), y.max()) / Y_half
+        if per_side:
+            return (-x.min() / X_half, x.max() / X_half), span_y
+        return min(-x.min(), x.max()) / X_half, span_y
 
     @property
     def length_y_m(self) -> float:
@@ -259,10 +282,15 @@ class Grid:
             source); for a line contact given ``periodic_geometry`` other than True or
             ``periodic_axes`` other than ``(False, True)``: the contact would be that of one period
             of an infinite cylinder while the solve is not periodic; for a line contact on a turned
-            grid (``angle != 0``): its line must lie along grid y, the periodic axis.
+            grid (``angle != 0``): its line must lie along grid y, the periodic axis; if the origin is not on
+            node ``n_x // 2`` along grid x (a grid with a pair ``span_x``, built for the EHL step: the measures of the
+            dry solve count from that node).
         """
         if "normal_load" in step_kwargs:
             raise ValueError("step_args: normal_load not accepted; the load is contact.load")
+        if self.X[self.X.shape[0] // 2, 0] != 0.0:
+            raise ValueError("step_args: the origin is not on node n_x//2 along grid x (a pair span_x is for the EHL "
+                             "step); the dry solve measures from that node")
         if contact.geometry.line:
             # the strip is periodic along grid y only; Contact keeps a line along contact y (psi = 0)
             if self.angle != 0.0:
