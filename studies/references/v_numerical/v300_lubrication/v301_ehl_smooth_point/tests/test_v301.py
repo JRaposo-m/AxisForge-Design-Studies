@@ -1,6 +1,7 @@
 """Fast tests of v301: the systems reproduce the printed groups, one small solve through check, the verdict logic, the rows."""
 import dataclasses
 import math
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -85,3 +86,39 @@ def test_a_line_contact_is_refused(small):
     line = dataclasses.replace(small, contact=SimpleNamespace(geometry=SimpleNamespace(line=True)))
     with pytest.raises(ValueError):
         check(line, CASES["VL2000_M20_roelands"])
+
+
+README = Path(__file__).resolve().parents[1] / "README.md"
+
+
+def _criteria() -> tuple[str, dict]:
+    """README section 6 as text and its table rows by id, each as its cells (the first is the id, the last the tolerance; a cell
+    holding ``|...|`` in backticks is split, which moves neither)."""
+    section = README.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
+    rows = ([c.strip() for c in line.strip().strip("|").split("|")] for line in section.splitlines() if line.startswith("| "))
+    return section, {cells[0]: cells for cells in rows}
+
+
+def _e(x: float) -> str:
+    """``1e-05`` as ``1e-5`` (how the README writes a tolerance)."""
+    return f"{x:.0e}".replace("e-0", "e-")
+
+
+def test_the_criteria_constants_are_the_readme_table():
+    """LC2-R7: the tolerances and the judged grid of ``check`` are the ones section 6 states (criteria fixed before the run)."""
+    section, rows = _criteria()
+    assert rows["C0"][-1].startswith(f"{_e(LOAD_TOL)} ")
+    assert rows["C1"][-1].startswith(f"{100 * TOL_FILM:g} % ") and rows["C2"][-1] == f"{100 * TOL_FILM:g} %"
+    assert f"`n_x` {JUDGED_N_X}" in section
+
+
+def test_the_run_stores_fields_and_draws_its_figures(tmp_path):
+    """LC2-R10 on a small grid (33 nodes, no judged run): ``run`` stores the P and H field of every solve, ``figures`` draws E1-E4 from
+    the stored results and indexes them."""
+    from studies.references.v_numerical.v300_lubrication.v301_ehl_smooth_point.study import figures, run
+    names = ["VL2000_M20_barus", "VL2000_M20_roelands"]
+    run(tmp_path, grids=(33,), cases=names)
+    assert {p.name for p in (tmp_path / "fields").iterdir()} == {f"{n}_n33.npz" for n in names}
+    index = figures(tmp_path, n_x=33)
+    assert [r["id"] for r in index] == ["E1", "E2", "E3", "E2", "E3", "E4"]
+    assert all((tmp_path / r["file"]).exists() and r["caption"] for r in index) and (tmp_path / "figures.csv").exists()

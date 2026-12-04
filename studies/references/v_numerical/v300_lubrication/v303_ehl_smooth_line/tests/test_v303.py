@@ -1,6 +1,7 @@
 """Fast tests of v303: the systems reproduce the printed groups, one small strip solve through check, the verdict logic, the rows."""
 import dataclasses
 import math
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -78,3 +79,38 @@ def test_a_point_contact_is_refused(small):
     point = dataclasses.replace(small, contact=SimpleNamespace(geometry=SimpleNamespace(line=False)))
     with pytest.raises(ValueError):
         check(point, CASES["VB1994_line_M20_dh"])
+
+
+README = Path(__file__).resolve().parents[1] / "README.md"
+
+
+def _criteria() -> tuple[str, dict]:
+    """README section 6 as text and its table rows by id, each as its cells (the first is the id, the last the tolerance; a cell
+    holding ``|...|`` in backticks is split, which moves neither)."""
+    section = README.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
+    rows = ([c.strip() for c in line.strip().strip("|").split("|")] for line in section.splitlines() if line.startswith("| "))
+    return section, {cells[0]: cells for cells in rows}
+
+
+def _e(x: float) -> str:
+    """``1e-05`` as ``1e-5`` (how the README writes a tolerance)."""
+    return f"{x:.0e}".replace("e-0", "e-")
+
+
+def test_the_criteria_constants_are_the_readme_table():
+    """LC2-R7: the tolerances and the judged grid of ``check`` are the ones section 6 states (criteria fixed before the run)."""
+    section, rows = _criteria()
+    assert rows["C0"][-1].startswith(f"{_e(LOAD_TOL)} ") and rows["C3"][-1].startswith(f"{_e(TOL_UNIFORM)} ")
+    assert rows["C1"][-1] == f"{100 * TOL_HC:g} %" and rows["C2"][-1] == f"{100 * TOL_HM:g} %"
+    assert rows["C4"][-1] == f"{100 * TOL_HC:g} %, {100 * TOL_HM:g} %"
+    assert f"{JUDGED_N_X} x {JUDGED_N_Y}" in section and f"{REFERENCE_N_X} nodes" in section
+
+
+def test_the_run_stores_fields_and_draws_its_figures(tmp_path):
+    """LC2-R10 on a small grid (33 x 8 nodes, no judged run): fields stored, E1L per case and E4 drawn from the stored results."""
+    from studies.references.v_numerical.v300_lubrication.v303_ehl_smooth_line.study import figures, run
+    run(tmp_path, grids=((33, 8),))
+    assert len(list((tmp_path / "fields").iterdir())) == len(CASES)
+    index = figures(tmp_path, grid=(33, 8))
+    assert [r["id"] for r in index] == ["E1L"] * len(CASES) + ["E4"]
+    assert all((tmp_path / r["file"]).exists() and r["caption"] for r in index)

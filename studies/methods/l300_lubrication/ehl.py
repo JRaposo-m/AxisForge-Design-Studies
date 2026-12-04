@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from ..l100_dry_contact.elements import ElementContact
     from ..l100_dry_contact.grid import Grid
 
-__all__ = ["solve_ehl", "EhlResult", "REYNOLDS", "SPAN_EHL", "node_scale"]
+__all__ = ["solve_ehl", "EhlResult", "REYNOLDS", "SPAN_EHL", "node_scale", "write_field", "read_field"]
 
 # Settings of the solve, all passed to SlipPY explicitly (E6). ``time_step = 0``: the steady problem (the transient
 # term is wrong in SlipPY before K2, E9). ``rtol_*`` 1e-6: 1e-5 stops a line film too thin (4.3 % at 449 x 16 nodes); at
@@ -338,3 +338,38 @@ def solve_ehl(contact: ElementContact, grid: Grid, viscosity, density, *, eta_re
                      p_max=float(p.max()), x_pmax=float(grid.X[k_pmax]), H_c=scale["c"], H_m=scale["m"],
                      inlet_reach=inlet_reach, eta_ref=eta_ref, rho_ref=rho_ref, u_mean=u_mean_m_per_s,
                      settings=settings, solve_time=solve_time, commits=dict(commits()))
+
+
+def write_field(result: EhlResult, path) -> Path:
+    """Store the pressure and film fields of ``result`` and what is needed to draw them, as one ``.npz``; return the path.
+
+    The arrays are in the scaling of the sources (Venner and Lubrecht 2000): ``X = x / a_x``, ``Y = y / a_x`` (``a_x`` the Hertz
+    half-width along grid x), ``P = p / p_h`` and ``H = h R_x / a_x^2`` (``h`` the film including the elastic deformation),
+    all shaped as the grid (axis 0 = rolling). Scalars: ``a_y_over_a_x`` (the Hertz half-width across the rolling direction
+    over ``a_x``, ``nan`` for a line), ``H_c``, ``H_m``, ``x_min``, ``y_min`` (in half-widths), ``converged``, ``line``, the
+    SlipPY ``rtol_pressure`` and the three commits ``commit_<repo>`` of the solve (as in ``EhlResult.record()``, so that a figure
+    refuses a field of another run). Figures read this file and never call the solver (``studies.outputs.l300_lubrication``).
+
+    Raises
+    ------
+    ValueError
+        ``path`` does not end in ``.npz`` (numpy would append it and the returned path would not be the file).
+    """
+    path = Path(path)
+    if path.suffix != ".npz":
+        raise ValueError(f"write_field: {path} is not a .npz path")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    a_x, g = result.a_x, result.grid
+    a_y = half_extents(result.hertz, result.hertz.psi, g.angle)[1]
+    np.savez_compressed(path, X=g.X / a_x, Y=g.Y / a_x, P=result.p / result.hertz.p0_Pa, H=result.gap * result.R_x / a_x**2,
+                        a_y_over_a_x=a_y / a_x if math.isfinite(a_y) else math.nan, H_c=result.H_c, H_m=result.H_m,
+                        x_min=result.x_min / a_x, y_min=result.y_min / a_x, converged=result.converged,
+                        line=result.contact.geometry.line, rtol_pressure=result.settings["rtol_pressure"],
+                        **{f"commit_{k}": v for k, v in result.commits.items()})
+    return path
+
+
+def read_field(path) -> dict:
+    """The arrays and scalars :func:`write_field` stored, as a dict (scalars as Python floats / bools / str)."""
+    with np.load(path) as z:
+        return {k: (v if v.ndim else v.item()) for k, v in ((k, z[k]) for k in z.files)}

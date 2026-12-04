@@ -9,7 +9,7 @@ studies/methods/
     l100_dry_contact/    elements.py (ElementContact, contact_of, bearing_contacts, gear_contacts),
                          hertz_tools.py (hertz, half_extents, pressure_field), grid.py (Grid, SPAN_X_0),
                          surfaces.py (Solid, surface_pair), static.py (Kinematics, solve, StaticResult, commits)
-    l300_lubrication/    lubricant.py (slippy_lubricant), ehl.py (solve_ehl, EhlResult, REYNOLDS, SPAN_EHL, node_scale)
+    l300_lubrication/    lubricant.py (slippy_lubricant), ehl.py (solve_ehl, EhlResult, REYNOLDS, SPAN_EHL, node_scale, write_field, read_field)
     tests/               tests of the library (builders and fixtures: tests/cases/contacts.py)
 ```
 `common/` does not exist yet (when a second level needs a function of it: `commits` stays public in `static.py`, LD-6).

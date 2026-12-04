@@ -13,7 +13,7 @@ import slippy.contact as c
 
 from studies.methods.l100_dry_contact import Grid, contact_of, hertz
 from studies.methods.l100_dry_contact.static import commits
-from studies.methods.l300_lubrication import REYNOLDS, SPAN_EHL, EhlResult, node_scale, solve_ehl
+from studies.methods.l300_lubrication import REYNOLDS, SPAN_EHL, EhlResult, node_scale, read_field, solve_ehl, write_field
 
 R, LOAD, U_MEAN, E, NU = 0.01905, 800.0, 4.0, 200e9, 0.3        # SlipPY's mixed-lubrication example
 ETA0, P0, Z, RHO0 = 0.096, 1 / 5.1e-9, 0.68, 872.0
@@ -185,3 +185,16 @@ def test_node_scale_refuses_nonsense():
         node_scale(33, (0.0, 1.5))
     with pytest.raises(ValueError, match="no a/h"):
         node_scale(34, (4.5, 1.5))                              # the two ceil step from 34 to 32 intervals together
+
+
+def test_a_stored_field_is_the_solution_in_the_scaling_of_the_sources(solved, tmp_path):
+    """``write_field`` / ``read_field`` round trip: P = p / p_h, H = h R_x / a^2, X = x / a, and the film scalars of the result."""
+    r = solved
+    f = read_field(write_field(r, tmp_path / "sub" / "f.npz"))
+    assert f["P"].shape == f["H"].shape == f["X"].shape == r.p.shape
+    assert f["P"].max() == pytest.approx(r.p_max / r.hertz.p0_Pa) and f["H"].min() == pytest.approx(r.H_m)
+    assert f["H_c"] == r.H_c and f["converged"] is True and f["line"] is False
+    assert f["X"][int(np.argmin(np.abs(f["X"][:, 0]))), 0] == 0.0 and f["a_y_over_a_x"] == pytest.approx(1.0)
+    assert {k: f[f"commit_{k}"] for k in r.commits} == r.commits
+    with pytest.raises(ValueError, match="npz"):
+        write_field(r, tmp_path / "f")

@@ -13,6 +13,7 @@ outputs/
   common/plots/      convergence.py (Newton residual history)
   l000_axisforge/    plots/shaft.py, plots/bearing_loads.py, reports/application_report.py
   l100_dry_contact/  plots/contact.py
+  l300_lubrication/  plots/ehl.py (EHL figures E1-E6), reports/readme.py (README section 9 of v301-v304)
   tests/             the index test below
 ```
 
@@ -44,3 +45,12 @@ outputs/
 | `pressure_cut` | `l100_dry_contact/plots/contact.py` | BEM `p/p0_H` along cuts through the centre vs the Hertz profile `sqrt(1 - xi^2)` | `axis`, `xi`, `p_over_p0_ref` | v101, v102, v103, s104 |
 | `load_approach` | `l100_dry_contact/plots/contact.py` | load Q [N] vs approach delta [um], log-log: BEM points (filled) on each contact's Hertz law (line), dotted slope guide (1.5) | `series`, `source`, `delta_m`, `Q_N` | s101 |
 | `stress_section` | `l100_dry_contact/plots/contact.py` | one stress component / p0 on a section, contours: closed form, numerical, difference | `x_over_a`, `z_over_a`, `closed`, `numerical`; `component`, `label`; opt. caption | v108 |
+| `profiles` | `l300_lubrication/plots/ehl.py` | E1: P and H against X at Y = 0 and against Y at X = 0, P left axis and H right axis, one line style per variant, Hertz pressure dotted (VL2000 Fig. 6.17); monochrome, source variables | stored fields (`read_field`: `X`, `Y`, `P`, `H`, `a_y_over_a_x`) | v301, v302 |
+| `line_profile` | `l300_lubrication/plots/ehl.py` | E1L: line contact, (a) P and H against X, (b) H zoomed on the centre and the exit constriction (VB1994 Figs 3-4) | one stored field | v303 |
+| `film_map` | `l300_lubrication/plots/ehl.py` | E2: contour of H with the Hertz outline, h_c (+) and h_min (x) marked, and the pseudo-interferometry picture (VL2000 Eq. 6.55) in grey | one stored field, `delta_H` (stated in the caption); opt. `fringe` | v301, v302 |
+| `surfaces` | `l300_lubrication/plots/ehl.py` | E3: P and H over (X, Y) as grey shaded surfaces (notebooks only) | one stored field | v301, v302 |
+| `against_reference` | `l300_lubrication/plots/ehl.py` | E4: relative error [%] of each compared quantity (symmetric-log axis), tolerance band shaded, PASS / MISS written (a judged row without a value: MISS (no value)), RECORD open | check rows: `id`, `quantity`, `rel_err`, `tol`, `verdict`; opt. `system`, `label` | v301, v302, v303, v304 |
+| `grid_convergence` | `l300_lubrication/plots/ehl.py` | E5: `abs(H - H_finest)` over `H_finest` against dX (log-log) with dX^1 and dX^2 guides, the G2 tolerance shaded for scale and the table of levels (VB1994 Table 1) | `n_x`, `dX`, `H_c`, `H_m` per series | v304 |
+| `settings` | `l300_lubrication/plots/ehl.py` | E6: change of H_c and H_m with rtol and with the inlet length, relative to the judged setting | `rtol` or `inlet`, `H_c`, `H_m`; `judged_rtol`, `judged_inlet` | v304 |
+| `readme_results` | `l300_lubrication/reports/readme.py` | text of README section 9 of a v300 case: commits (clean only), settings, counts, every check row, the figure index | `<case>_ehl.csv`, `<case>_check.csv`, `figures.csv` | v301, v302, v303, v304 |
+| `write_readme_results` | `l300_lubrication/reports/readme.py` | writes that text between the markers of the README (`--readme`) | as above | v301, v302, v303, v304 |

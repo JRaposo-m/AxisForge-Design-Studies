@@ -1,5 +1,6 @@
 """Fast tests of v302: the printed groups, the ellipse scale, the verdict logic, one small solve through check, the rows."""
 import dataclasses
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -87,3 +88,37 @@ def test_a_line_contact_is_refused(small):
     line = dataclasses.replace(small, contact=SimpleNamespace(geometry=SimpleNamespace(line=True)))
     with pytest.raises(ValueError):
         check(line, CASES["A"])
+
+
+README = Path(__file__).resolve().parents[1] / "README.md"
+
+
+def _criteria() -> tuple[str, dict]:
+    """README section 6 as text and its table rows by id, each as its cells (the first is the id, the last the tolerance; a cell
+    holding ``|...|`` in backticks is split, which moves neither)."""
+    section = README.read_text(encoding="utf-8").split("## 6.")[1].split("## 7.")[0]
+    rows = ([c.strip() for c in line.strip().strip("|").split("|")] for line in section.splitlines() if line.startswith("| "))
+    return section, {cells[0]: cells for cells in rows}
+
+
+def _e(x: float) -> str:
+    """``1e-05`` as ``1e-5`` (how the README writes a tolerance)."""
+    return f"{x:.0e}".replace("e-0", "e-")
+
+
+def test_the_criteria_constants_are_the_readme_table():
+    """LC2-R7: the tolerances and the judged grid of ``check`` are the ones section 6 states (criteria fixed before the run)."""
+    section, rows = _criteria()
+    assert rows["C0"][-1].startswith(f"{_e(LOAD_TOL)} ")
+    assert rows["C1"][-1] == f"{100 * TOL_HC:g} %" and rows["C2"][-1] == f"{100 * TOL_HM:g} %"
+    assert f"`n_x` {JUDGED_N_X}" in section and f"level {REFERENCE_LEVEL}" in rows["C1"][2]
+
+
+def test_the_run_stores_fields_and_draws_its_figures(tmp_path):
+    """LC2-R10 on a small grid (33 nodes, no judged run): fields stored, E1-E4 drawn from the stored results and indexed."""
+    from studies.references.v_numerical.v300_lubrication.v302_ehl_smooth_ellipse.study import figures, run
+    run(tmp_path, grids=(33,))
+    assert len(list((tmp_path / "fields").iterdir())) == len(CASES)
+    index = figures(tmp_path, n_x=33)
+    assert [r["id"] for r in index] == ["E1", "E2", "E3", "E2", "E3", "E4"]
+    assert all((tmp_path / r["file"]).exists() and r["caption"] for r in index)

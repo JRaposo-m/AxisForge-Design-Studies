@@ -22,9 +22,9 @@ TOL_DOMAIN = 0.005           # [-] G3: change of H_c, H_m from inlet 4.5 to 6 ha
 TOL_RTOL = 1e-3              # [-] G4: change of H_c, H_m from rtol 1e-6 to 1e-7
 LOAD_TOL = 1e-5              # [-] load balance of a judged solve (as v301, v303)
 JUDGED_TRIPLE = {False: (33, 65, 129), True: (113, 225, 449)}      # n_x of the judged grids of the point and the line
-INLETS = (3.0, 4.5, 6.0)     # [half-widths] G3; 3.0 (not 3.5) so that dX is the same on the three grids (each is a whole number of nodes)
-_JUDGED_INLETS = (4.5, 6.0)  # [half-widths] the judged pair of G3; 3.0 -> 4.5 is RECORD
-_JUDGED_RTOLS = (1e-6, 1e-7)  # [-] the judged pair of G4; 1e-5 -> 1e-6 is RECORD
+INLETS = (3.5, 4.5, 6.0)     # [half-widths] G3 (LC2-R2); each is a whole number of nodes at one dX, so the inlet actually reached is 3.5625 for 3.5
+_JUDGED_INLETS = (4.5, 6.0)  # [half-widths] the judged pair of G3; 3.5 -> 4.5 is RECORD
+_JUDGED_RTOLS = (1e-6, 1e-7)  # [-] the judged pair of G4, on the finest judged grid of each case (LC2-R1); 1e-5 -> 1e-6 is RECORD
 _FINEST = {False: 513, True: 28673}   # n_x of the book's converged reference: VL2000 512 x 512, VB level 12
 
 
@@ -88,10 +88,10 @@ def domain_effect(results: dict, case: EhlCase) -> list[dict]:
     """G3 rows: the change of ``H_c`` and ``H_m`` of the point case with the inlet span at one ``dX`` (``{inlet: result}``).
 
     Judged: 4.5 -> 6 half-widths within 0.5 % (the span ``SPAN_EHL`` is enough); a solve of that pair that fails C0 is a MISS. The
-    3 -> 4.5 change is RECORD (what a shorter inlet costs). Needs the inlets of ``INLETS``.
+    3.5 -> 4.5 change is RECORD (what a shorter inlet costs). Needs the inlets of ``INLETS``.
     """
     rows = []
-    for (a, b), judged in ((_JUDGED_INLETS, True), ((3.0, 4.5), False)):
+    for (a, b), judged in ((_JUDGED_INLETS, True), ((INLETS[0], INLETS[1]), False)):
         ra, rb = results[a], results[b]
         ok = _ok(ra) and _ok(rb)
         for q, fa, fb in (("H_c", ra.H_c, rb.H_c), ("H_m", ra.H_m, rb.H_m)):
@@ -103,27 +103,30 @@ def domain_effect(results: dict, case: EhlCase) -> list[dict]:
     return rows
 
 
-def tolerance_effect(results: dict, case: EhlCase) -> list[dict]:
+def tolerance_effect(results: dict, case: EhlCase, *, judged: bool) -> list[dict]:
     """G4 rows: the change of ``H_c`` and ``H_m`` with the pressure and interference tolerance (``{rtol: result}``, one grid).
 
-    Judged: 1e-6 -> 1e-7 within 0.1 % (1e-6 is converged: it is what ``REYNOLDS`` sets). The 1e-5 -> 1e-6 change is RECORD (what the
-    looser tolerance hides, LP-13). A run that did not converge is a MISS for the judged pair.
+    Judged when ``judged`` (the finest judged grid of the case, LC2-R1): 1e-6 -> 1e-7 within 0.1 % (1e-6 is converged: it is what
+    ``REYNOLDS`` sets); otherwise RECORD. The 1e-5 -> 1e-6 change, when 1e-5 was run, is RECORD (what the looser tolerance hides,
+    LP-13). A run that did not converge is a MISS for the judged pair.
     """
     rows = []
-    for (a, b), judged in ((_JUDGED_RTOLS, True), ((1e-5, 1e-6), False)):
+    pairs = ((_JUDGED_RTOLS, judged),) + ((((1e-5, 1e-6), False),) if 1e-5 in results else ())     # 1e-5 is run on the RECORD grids only
+    for (a, b), is_judged in pairs:
         ra, rb = results[a], results[b]
         ok = _ok(ra) and _ok(rb)
         for q, fa, fb in (("H_c", ra.H_c, rb.H_c), ("H_m", ra.H_m, rb.H_m)):
             err = fb / fa - 1.0
-            verdict = ("PASS" if ok and abs(err) <= TOL_RTOL else "MISS") if judged else "RECORD"
+            verdict = ("PASS" if ok and abs(err) <= TOL_RTOL else "MISS") if is_judged else "RECORD"
             rows.append(_row({"case": "v304", "system": case.name, "n_x": ra.grid.X.shape[0], "rtol_from": a, "rtol_to": b},
                              "G4", q, fb, fa, err, TOL_RTOL, verdict, f"README section 6 (rtol {a:g} -> {b:g})"))
     return rows
 
 
 def check(runs: dict) -> list[dict]:
-    """Every row of the runs ``study`` makes: ``{"point_grids", "line_grids"}`` (lists, coarse first), ``"point_inlets"`` and
-    ``"point_rtols"`` (dicts, see :func:`domain_effect`, :func:`tolerance_effect`), the last two optional, and ``"line_rtols"``.
+    """Every row of the runs ``study`` makes: ``{"point_grids", "line_grids"}`` (lists, coarse first), ``"point_inlets"`` (a dict, see
+    :func:`domain_effect`) and ``"point_rtols"``, ``"line_rtols"`` (``{n_x: {rtol: result}}``, see :func:`tolerance_effect`; judged
+    at the last grid of ``JUDGED_TRIPLE``), the last three optional; a tolerance sweep given without its judged grid raises.
 
     First one C0 row per distinct solve (a solve shared by two sequences, such as the ``n_x`` 65 grid that is also inlet 4.5 and
     rtol 1e-6, is counted once): PASS / MISS for the solves of the judged triples and pairs, RECORD for the others.
@@ -132,8 +135,9 @@ def check(runs: dict) -> list[dict]:
     tagged = [(r, case, r.grid.X.shape[0] in JUDGED_TRIPLE[case.line], f"{key}_grids")
               for key, case in (("point", POINT), ("line", LINE)) for r in runs[f"{key}_grids"]]
     tagged += [(r, POINT, inlet in _JUDGED_INLETS, f"point_inlet {inlet:g}") for inlet, r in runs.get("point_inlets", {}).items()]
-    tagged += [(r, case, t in _JUDGED_RTOLS, f"{key}_rtol {t:g}") for key, case in (("point", POINT), ("line", LINE))
-               for t, r in runs.get(f"{key}_rtols", {}).items()]
+    tagged += [(r, case, n == JUDGED_TRIPLE[case.line][-1] and t in _JUDGED_RTOLS, f"{key}_rtol {t:g} (n_x {n})")
+               for key, case in (("point", POINT), ("line", LINE)) for n, by in runs.get(f"{key}_rtols", {}).items()
+               for t, r in by.items()]
     for r, case, judged, sequence in tagged:
         solves.setdefault(id(r), [r, case, False, sequence])[2] |= judged
     rows = [_row({"case": "v304", "system": case.name, "n_x": r.grid.X.shape[0], "sequence": sequence}, "C0", "err_load",
@@ -143,6 +147,8 @@ def check(runs: dict) -> list[dict]:
     if "point_inlets" in runs:
         rows += domain_effect(runs["point_inlets"], POINT)
     for key, case in (("point_rtols", POINT), ("line_rtols", LINE)):
-        if key in runs:
-            rows += tolerance_effect(runs[key], case)
+        if key in runs and JUDGED_TRIPLE[case.line][-1] not in runs[key]:
+            raise ValueError(f"check: {key} has no sweep on the judged grid n_x {JUDGED_TRIPLE[case.line][-1]} (LC2-R1)")
+        for n, by in runs.get(key, {}).items():
+            rows += tolerance_effect(by, case, judged=n == JUDGED_TRIPLE[case.line][-1])
     return rows
